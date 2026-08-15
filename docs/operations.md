@@ -116,18 +116,21 @@ stale un-merged duplicates.
   `2160p`/`1080p`/`720p` markers win over fuzzy "4K"/"UHD" words.
 - `status` is served entirely from local state (never the API); statuses only
   refresh on a day-timescale to respect the 50-requests/day budget.
-- **Upload source URLs are the DIRECT HF resolve URL with the real filename**
-  (`upload_source_url` → `https://huggingface.co/buckets/<bucket>/resolve/<real filename>?download=true`).
-  This is the exact URL shape verified in vidmoly's remote-upload box, and
-  every file that successfully made it to vidmoly (Matrix, The Prestige, EWS,
-  Social Network, …) was pulled this way. Two schemes that DID NOT work:
+- **Upload source URLs are the WORKER's `/api/dl/<real filename>`**
+  (`upload_source_url` → `https://<worker>/api/dl/<url-encoded real filename>`,
+  worker base overridable with `TENBIT_WORKER_URL`). The worker's real-filename
+  fast path (any path with a file extension) serves the file straight from the
+  bucket WITHOUT the D1 manifest rebuild — so no 1102 CPU-limit risk — and
+  vidmoly gets a proper `.mkv` filename. One scheme that DID NOT work:
   - *Slug URLs* (`/api/dl/home?version=2160p-eb2b`): vidmoly names the queued
     file from the URL's last path segment + query, producing an extension-less
     name → "FS: Not video file".
-  - *Worker relay* (`/api/dl/<filename>` with per-chunk CDN re-resolution):
-    blows the free plan's 10ms CPU budget mid-stream ("Worker exceeded CPU
-    time limit" → 502 → vidmoly deletes the upload). The worker's
-    `/api/dl` now uses the simple single-fetch passthrough again.
+  - Direct HF resolve URLs work too (the original scheme) but go around the
+    worker entirely; the worker URL keeps transfers on Cloudflare's network.
+    NEVER use per-chunk CDN re-resolution in the worker — it blows the free
+    plan's 10ms CPU budget mid-stream ("Worker exceeded CPU time limit" → 502
+    → vidmoly deletes the upload). `/api/dl` uses the simple single-fetch
+    passthrough.
 - **Filenames must contain NO special characters** (`#` especially). vidmoly's
   downloader decodes `%23` back to `#`, which starts a URL fragment and
   truncates the path, so the pull downloads garbage → "FS: Not video file".

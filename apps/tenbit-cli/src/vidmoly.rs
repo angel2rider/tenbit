@@ -1307,27 +1307,25 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 
 /// Build the source URL vidmoly's downloader will fetch.
 ///
-/// Hands vidmoly the REAL filename through HF's DIRECT resolve endpoint
-/// (`https://huggingface.co/buckets/<bucket>/resolve/<filename>?download=true`).
-/// This is the exact URL shape verified to work in vidmoly's remote-upload
-/// box, and every file that successfully made it to vidmoly (Matrix, The
-/// Prestige, EWS, Social Network, …) was pulled this way.
+/// Hands vidmoly the REAL filename through the WORKER's `/api/dl/` endpoint
+/// (`https://<worker>/api/dl/<url-encoded real filename>`). The worker has a
+/// fast path for real filenames (any path with a file extension skips the D1
+/// manifest rebuild entirely), so vidmoly gets:
+/// - a proper `.mkv` filename (slug URLs produced an extension-less name,
+///   `home?version=2160p-eb2b`, that vidmoly's file server rejected as
+///   "FS: Not video file"), and
+/// - a stream relayed through Cloudflare's network instead of HF's direct
+///   CDN URL, which is exactly the single-fetch passthrough (no chunked
+///   re-resolution — that blew the free plan's 10ms CPU budget with 1102s).
 ///
-/// Why not the worker (`/api/dl/<slug>`)? Two proven failures:
-/// 1. Slug URLs produced an extension-less name (`home?version=2160p-eb2b`)
-///    that vidmoly's file server rejected as "FS: Not video file".
-/// 2. Worker-relayed transfers (chunked CDN re-resolution) blow the free
-///    plan's 10ms CPU budget mid-stream ("Worker exceeded CPU time limit"
-///    → 502 → vidmoly deletes the upload).
-///
-/// Also: the filename must contain NO special characters (`#` especially) —
+/// The filename must contain NO special characters (`#` especially) —
 /// vidmoly's downloader decodes `%23` back to `#`, which starts a URL
 /// fragment and truncates the path, so the pull downloads garbage. Filenames
 /// with a `#` should be renamed in the bucket (Xet dedup makes the copy
 /// instant) before uploading.
 pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
-    let bucket =
-        std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let worker = std::env::var("TENBIT_WORKER_URL")
+        .unwrap_or_else(|_| "https://tenbit-web.vivekpereiraalbert.workers.dev".to_string());
     let stream = match version_id {
         Some(vid) if !vid.is_empty() => movie
             .versions
@@ -1337,11 +1335,7 @@ pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
             .unwrap_or_else(|| movie.stream.clone()),
         _ => movie.stream.clone(),
     };
-    format!(
-        "https://huggingface.co/buckets/{}/resolve/{}?download=true",
-        bucket,
-        urlencode_path(&stream)
-    )
+    format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(&stream))
 }
 
 /// `tenbit vidmoly status` — show account + per-movie vidmoly state.
