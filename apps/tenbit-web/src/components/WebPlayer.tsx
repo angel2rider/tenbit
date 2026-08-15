@@ -1,7 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Movie, MovieVersion, SubtitleTrack, AudioTrack } from '../types';
-import { fetchProgress, saveProgressRemote } from '../lib/api';
 
 interface WebPlayerProps {
   movie: Movie;
@@ -76,40 +75,6 @@ export default function WebPlayer({ movie, version, streamUrl, posterUrl, onClos
       if (hideControlsTimeout.current !== null) window.clearTimeout(hideControlsTimeout.current);
     };
   }, [isPlaying, activeMenu]);
-
-  // Load progress from D1 (source of truth) with localStorage as a fast
-  // fallback — playback resumes across devices at the same spot.
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    let cancelled = false;
-    const apply = (time: number) => {
-      if (!cancelled && video && time > 0 && (video.duration === 0 || time < video.duration)) {
-        video.currentTime = time;
-      }
-    };
-    const local = localStorage.getItem(`tenbit_progress_${movie.id}`);
-    if (local) apply(parseFloat(local));
-    fetchProgress()
-      .then((entries) => {
-        const entry = entries.find((e) => e.movieId === movie.id);
-        if (entry && entry.position > 0) apply(entry.position);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [movie.id, streamUrl]);
-
-  const saveProgress = (time: number) => {
-    // Local cache first (instant), then persist to D1 so other devices resume.
-    localStorage.setItem(`tenbit_progress_${movie.id}`, time.toString());
-    saveProgressRemote(movie.id, {
-      versionId: version?.id || undefined,
-      position: time,
-      duration: videoRef.current?.duration || 0,
-    });
-  };
 
   // Playback Engine & Vidmoly Integration
   // The selected version may have its own vidmoly encode; fall back to the
@@ -240,9 +205,6 @@ export default function WebPlayer({ movie, version, streamUrl, posterUrl, onClos
         setBuffered((bufEnd / dur) * 100);
       }
 
-      if (Math.floor(time) % 5 === 0) {
-        saveProgress(time);
-      }
     }
   };
 

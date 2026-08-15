@@ -96,18 +96,6 @@ export default {
       if (request.method === "DELETE") return handleFavoriteToggle(movieId, false, env);
     }
 
-    // GET /api/progress — watch progress for all movies
-    if (path === "/api/progress") {
-      return handleProgress(env);
-    }
-
-    // PUT/DELETE /api/progress/:id — save/clear watch progress
-    if (path.startsWith("/api/progress/")) {
-      const movieId = decodeURIComponent(path.replace("/api/progress/", ""));
-      if (request.method === "PUT") return handleProgressUpsert(movieId, request, env);
-      if (request.method === "DELETE") return handleProgressDelete(movieId, env);
-    }
-
     // GET /api/trailer/:slug - Resolve a trailer path from the live bucket
     // listing, so a freshly-uploaded trailer works instantly (no sync needed)
     if (path.startsWith("/api/trailer/")) {
@@ -536,70 +524,6 @@ async function handleFavoriteToggle(movieId: string, add: boolean, env: Env): Pr
     } else {
       await env.DB.prepare("DELETE FROM favorites WHERE movie_id = ?").bind(movieId).run();
     }
-    return jsonResponse({ success: true });
-  } catch (e) {
-    return jsonResponse({ success: false, error: String(e) }, 500);
-  }
-}
-
-/// GET /api/progress — watch progress for all movies (most recent first).
-async function handleProgress(env: Env): Promise<Response> {
-  if (!env.DB) {
-    return jsonResponse({ success: true, data: { entries: [] } });
-  }
-  try {
-    const res = await env.DB
-      .prepare(
-        "SELECT movie_id, version_id, position, duration, updated_at \
-         FROM watch_progress ORDER BY updated_at DESC"
-      )
-      .all();
-    const entries = (res.results || []).map((r: any) => ({
-      movieId: r.movie_id,
-      versionId: r.version_id,
-      position: r.position,
-      duration: r.duration,
-      updatedAt: r.updated_at,
-    }));
-    return jsonResponse({ success: true, data: { entries } });
-  } catch (e) {
-    return jsonResponse({ success: false, error: String(e) }, 500);
-  }
-}
-
-/// PUT /api/progress/:id — upsert watch progress for a movie.
-async function handleProgressUpsert(
-  movieId: string,
-  request: Request,
-  env: Env
-): Promise<Response> {
-  if (!env.DB) return jsonResponse({ success: false, error: "D1 not configured" }, 500);
-  try {
-    const body: any = await request.json();
-    const versionId = String(body?.versionId || "");
-    const position = Number(body?.position) || 0;
-    const duration = Number(body?.duration) || 0;
-    await env.DB
-      .prepare(
-        "INSERT INTO watch_progress (movie_id, version_id, position, duration, updated_at) \
-         VALUES (?, ?, ?, ?, ?) \
-         ON CONFLICT(movie_id) DO UPDATE SET version_id = excluded.version_id, \
-           position = excluded.position, duration = excluded.duration, \
-           updated_at = excluded.updated_at"
-      )
-      .bind(movieId, versionId, position, duration, new Date().toISOString())
-      .run();
-    return jsonResponse({ success: true });
-  } catch (e) {
-    return jsonResponse({ success: false, error: String(e) }, 500);
-  }
-}
-
-/// DELETE /api/progress/:id — clear watch progress for a movie.
-async function handleProgressDelete(movieId: string, env: Env): Promise<Response> {
-  if (!env.DB) return jsonResponse({ success: false, error: "D1 not configured" }, 500);
-  try {
-    await env.DB.prepare("DELETE FROM watch_progress WHERE movie_id = ?").bind(movieId).run();
     return jsonResponse({ success: true });
   } catch (e) {
     return jsonResponse({ success: false, error: String(e) }, 500);

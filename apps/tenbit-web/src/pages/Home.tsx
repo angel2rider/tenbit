@@ -1,7 +1,6 @@
-import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { motion } from 'framer-motion';
-import { fetchMovies, fetchProgress, type ProgressEntry } from '../lib/api';
+import { fetchMovies } from '../lib/api';
 import type { Movie } from '../types';
 import HeroSection from '../components/HeroSection';
 import MovieCard from '../components/MovieCard';
@@ -14,7 +13,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [progressEntries, setProgressEntries] = useState<ProgressEntry[]>([]);
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -45,16 +43,6 @@ export default function Home() {
     };
     load();
 
-    // Continue Watching — D1 watch progress joined with the catalog.
-    const loadProgress = () => {
-      fetchProgress()
-        .then((entries) => {
-          if (!cancelled) setProgressEntries(entries);
-        })
-        .catch(() => {});
-    };
-    loadProgress();
-
     // Live refresh: pick up syncs / admin edits without a manual reload
     const interval = window.setInterval(load, 15_000);
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
@@ -69,19 +57,6 @@ export default function Home() {
   }, []);
 
   const featuredMovie = movies.length > 0 ? movies[featuredIndex] : null;
-
-  // Join D1 watch progress with the catalog; hide entries at/over 95%
-  // (treated as finished).
-  const continueWatching = useMemo(() => {
-    const byId = new Map(movies.map((m) => [m.id, m]));
-    return progressEntries
-      .filter(
-        (e) =>
-          e.position > 0 && !(e.duration > 0 && e.position / e.duration >= 0.95)
-      )
-      .map((e) => byId.get(e.movieId))
-      .filter((m): m is Movie => !!m);
-  }, [movies, progressEntries]);
 
   const cycleHero = (direction: 'prev' | 'next') => {
     if (movies.length === 0) return;
@@ -213,30 +188,6 @@ export default function Home() {
             )}
           </div>
         </section>
-      )}
-
-      {/* Continue Watching — D1-synced watch progress */}
-      {continueWatching.length > 0 && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
-            transition={{ duration: 0.8, ease: CINEMATIC_EASE }}
-          >
-            <div className="mb-6">
-              <h2 className="section-title mb-3">Continue Watching</h2>
-              <div className="section-accent-line" />
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 sm:gap-6">
-              {continueWatching.map((movie, i) => (
-                <Link key={movie.id} to={`/movie/${encodeURIComponent(movie.id)}`} className="block">
-                  <MovieCard movie={movie} index={i} />
-                </Link>
-              ))}
-            </div>
-          </motion.div>
-        </div>
       )}
 
       {/* All Movies — single grid */}

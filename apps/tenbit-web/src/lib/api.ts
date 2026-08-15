@@ -158,14 +158,6 @@ export async function searchMovies(q: string): Promise<Movie[]> {
   return [];
 }
 
-export interface ProgressEntry {
-  movieId: string;
-  versionId?: string;
-  position: number;
-  duration: number;
-  updatedAt?: string;
-}
-
 /** Favorite ids, synced from D1 (falls back to localStorage). */
 export async function fetchFavorites(): Promise<string[]> {
   try {
@@ -188,46 +180,5 @@ export async function setFavoriteRemote(movieId: string, add: boolean): Promise<
     });
   } catch {
     // D1 unavailable — localStorage still tracks it locally
-  }
-}
-
-/** Watch progress for all movies, synced from D1. */
-export async function fetchProgress(): Promise<ProgressEntry[]> {
-  try {
-    const response = await fetch(`${API_BASE}/progress`);
-    if (response.ok) {
-      const data = await response.json();
-      if (data.success && data.data?.entries) return data.data.entries;
-    }
-  } catch {
-    // fall through
-  }
-  return [];
-}
-
-/** Upsert watch progress in D1 (fire-and-forget). */
-export async function saveProgressRemote(
-  movieId: string,
-  p: { versionId?: string; position: number; duration: number }
-): Promise<void> {
-  try {
-    await fetch(`${API_BASE}/progress/${encodeURIComponent(movieId)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(p),
-    });
-  } catch {
-    // D1 unavailable — the caller's localStorage backup still applies
-  }
-}
-
-/** Clear watch progress in D1 (fire-and-forget). */
-export async function clearProgressRemote(movieId: string): Promise<void> {
-  try {
-    await fetch(`${API_BASE}/progress/${encodeURIComponent(movieId)}`, {
-      method: 'DELETE',
-    });
-  } catch {
-    // ignore
   }
 }
