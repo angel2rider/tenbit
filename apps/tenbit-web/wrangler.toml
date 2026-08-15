@@ -9,12 +9,20 @@ directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
-# KV Namespace for manifest storage
+# KV Namespace for manifest storage (kept as a cache during the D1 transition)
 # Create the namespace: wrangler kv:namespace create "MANIFEST"
 # For local dev, wrangler creates a local KV automatically with --local flag
 [[kv_namespaces]]
 binding = "MANIFEST"
 id = "5014c9be679146ce8e0d333eb2feb61a"
+
+# D1 database — source of truth for the catalog (movies/versions/tracks/vidmoly)
+# Create/migrate: npx wrangler d1 migrations apply tenbit --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "tenbit"
+database_id = "a1b495ba-380f-42d7-8ddf-4808d76cdb34"
+migrations_dir = "migrations"
 
 # Environment variables
 [vars]

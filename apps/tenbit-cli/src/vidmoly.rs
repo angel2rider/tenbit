@@ -1271,6 +1271,17 @@ pub async fn push_to_kv(state: &VidmolyState) -> Result<(), anyhow::Error> {
     crate::scanner::push_kv_value("vidmoly", &json).await
 }
 
+/// Publish the vidmoly state to BOTH Cloudflare KV (JSON blob, cache) and D1
+/// (relational rows) so the Worker sees it strongly-consistently. KV errors
+/// propagate (the caller logs them); D1 is best-effort on top of KV.
+pub async fn publish_state(state: &VidmolyState) -> Result<(), anyhow::Error> {
+    push_to_kv(state).await?;
+    if let Err(e) = crate::d1::push_vidmoly_to_d1(state).await {
+        crate::log::emit_line(format!("~ D1 vidmoly write skipped: {}", e));
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // CLI commands
 // ---------------------------------------------------------------------------
@@ -1625,7 +1636,7 @@ pub async fn run_sync(force: bool) -> Result<()> {
     state.save()?;
 
     // 8. Push to KV (best-effort).
-    match push_to_kv(&state).await {
+    match publish_state(&state).await {
         Ok(()) => {
             println!("  {} Vidmoly state pushed to KV (live site updated)", "✓".bright_green());
         }
@@ -1703,7 +1714,7 @@ pub async fn run_upload(movie_query: &str) -> Result<()> {
     );
     state.save()?;
 
-    match push_to_kv(&state).await {
+    match publish_state(&state).await {
         Ok(()) => println!("  {} Vidmoly state pushed to KV", "✓".bright_green()),
         Err(e) => println!("  {} KV push skipped: {}", "~".bright_yellow(), e),
     }
@@ -1756,7 +1767,7 @@ pub async fn run_link(movie_query: &str, file_code: &str) -> Result<()> {
     let mut state = VidmolyState::load().unwrap_or_default();
     state.set(movie.stream.clone(), entry);
     state.save()?;
-    match push_to_kv(&state).await {
+    match publish_state(&state).await {
         Ok(()) => println!("  {} Vidmoly state pushed to KV", "✓".bright_green()),
         Err(e) => println!("  {} KV push skipped: {}", "~".bright_yellow(), e),
     }
@@ -1834,7 +1845,7 @@ pub async fn run_mark_ready(movie_query: Option<&str>) -> Result<()> {
             .bright_black()
     );
 
-    match push_to_kv(&state).await {
+    match publish_state(&state).await {
         Ok(()) => println!("  {} Vidmoly state pushed to KV (live site updated)", "✓".bright_green()),
         Err(e) => println!("  {} KV push skipped: {}", "~".bright_yellow(), e),
     }
@@ -1865,7 +1876,7 @@ pub async fn run_unlink(movie_query: &str) -> Result<()> {
         movie.title.bright_white(),
         removed
     );
-    match push_to_kv(&state).await {
+    match publish_state(&state).await {
         Ok(()) => println!("  {} Vidmoly state pushed to KV", "✓".bright_green()),
         Err(e) => println!("  {} KV push skipped: {}", "~".bright_yellow(), e),
     }
@@ -1885,7 +1896,7 @@ pub async fn run_prune_failed() -> Result<()> {
         removed.to_string().bright_white(),
         " (no API calls made)".bright_black()
     );
-    match push_to_kv(&state).await {
+    match publish_state(&state).await {
         Ok(()) => println!("  {} Vidmoly state pushed to KV (live site updated)", "✓".bright_green()),
         Err(e) => println!("  {} KV push skipped: {}", "~".bright_yellow(), e),
     }

@@ -16,9 +16,11 @@ tenbit/
 │   │   │   ├── server.rs    # the admin panel HTTP server (port 8788) + /api/analyze
 │   │   │   ├── analyze.rs   # filename analyzer: rules + bitrate heuristics + Gemini AI
 │   │   │   ├── vidmoly.rs   # Vidmoly remote-upload integration
+│   │   │   ├── d1.rs        # Cloudflare D1 publishing (upserts manifest + vidmoly rows)
 │   │   │   └── probe.rs     # ffprobe-over-HTTP media probing
 │   ├── tenbit-web/          # Cloudflare Worker + React (the public site)
-│   │   ├── worker/index.ts  # the Worker: API routes, media proxy, KV reads, vidmoly
+│   │   ├── worker/index.ts  # the Worker: API routes, media proxy, D1/KV reads, vidmoly
+│   │   ├── migrations/      # D1 SQL migrations (0001_init.sql = catalog schema)
 │   │   └── src/             # React SPA (home, movie details, dark/light themes)
 │   └── tenbit-admin/        # React admin panel, built to dist/ and served by tenbit serve
 │
@@ -50,20 +52,28 @@ tenbit/
 5b. **Gemini smart-match:** when TMDb's rules-based search finds nothing,
    Gemini (`GEMINI_API_KEY`) identifies the movie from the raw filename and
    the search is retried with the canonical title (`analyze::gemini_identify_movie`).
-6. The manifest is written to `manifest.json` locally **and pushed to Cloudflare KV**
-   (`wrangler`-style REST with CF_API_TOKEN) — the KV key `manifest` is what the
-   Worker serves.
+6. The manifest is written to `manifest.json` locally and **published to Cloudflare**
+   via REST (CF_API_TOKEN): the full JSON goes to KV (key `manifest`, a cache) and
+   the rows are upserted into **D1** (the source of truth) — movies, versions,
+   audio/subtitle tracks, plus `meta` counters. Vidmoly state is mirrored the same
+   way (KV key `vidmoly` + `vidmoly_links` rows).
 7. Trailers: the CLI reads the bucket's `trailers/` folder, matches trailer files to
    movies by slug/name, and writes the `trailer` field into the manifest.
 
 ## Data flow: serve (the Worker)
 
 The public site is one Cloudflare Worker serving static assets + an API. All routes
-in `apps/tenbit-web/worker/index.ts`:
+in `apps/tenbit-web/worker/index.ts`.
+
+**Manifest/vidmoly reads are D1-first** (`fetchManifestFromD1` reassembles the exact
+manifest JSON shape from the relational rows — verified byte-identical to the KV
+copy). D1 is strongly consistent, so an admin edit appears on the live site
+instantly, with no KV propagation lag. KV remains as a cache fallback, then the HF
+bucket as a last resort:
 
 | Route | Purpose |
 |---|---|
-| `/api/manifest` | raw manifest from KV |
+| `/api/manifest` | raw manifest (D1 → KV → bucket) |
 | `/api/movies` | movies list (with versions merged, badges, trailer info) |
 | `/api/movies/:path` | single movie detail |
 | `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
@@ -127,9 +137,10 @@ tab and via `tenbit analyze <filename>` in the CLI. Two passes:
 
 | File | Owner | Purpose |
 |---|---|---|
-| `manifest.json` | CLI (in CWD) | generated catalog; pushed to KV |
+| `manifest.json` | CLI (in CWD) | generated catalog; published to KV + D1 |
 | `overrides.json` | CLI / admin panel | manual corrections, always win |
-| KV key `manifest` | CLI `kv` push | what the Worker serves |
+| **D1 database `tenbit`** | CLI `d1.rs` | **source of truth** — movies/versions/tracks/vidmoly rows; what the Worker serves |
+| KV key `manifest` | CLI `kv` push | cache (D1 fallback) |
 | KV key `vidmoly` | serve | cached Vidmoly status/embed map |
 | `~/.tenbit/logs/serve.log` | launchd | admin panel logs |
 | `apps/tenbit-cli/.probe-cache.json` (if present) | scanner | ffprobe cache to skip re-probing |

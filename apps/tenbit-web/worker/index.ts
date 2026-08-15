@@ -6,6 +6,7 @@
 interface Env {
   ASSETS: any;
   MANIFEST: any;
+  DB?: any;
   HF_TOKEN: string;
   HF_BUCKET: string;
   TMDB_API_KEY?: string;
@@ -170,9 +171,28 @@ function bucketUrl(bucket: string, filePath: string): string {
   return `${HF_API_BASE}/buckets/${bucket}/resolve/${encodedPath}?download=true`;
 }
 
-/** Fetch manifest from KV first, fall back to HF bucket */
+/**
+ * Fetch the manifest. Source order:
+ * 1. D1 (source of truth) — strongly consistent, so admin edits appear
+ *    instantly (no KV propagation lag). Assembled from relational rows.
+ * 2. KV (cache written by the CLI alongside D1) — covers D1 failures and
+ *    the transition period before D1 is populated.
+ * 3. HF bucket manifest.json — last-resort fallback.
+ */
 async function fetchManifestData(env: Env): Promise<unknown> {
-  // Try KV first
+  // 1. D1 first
+  if (env.DB) {
+    try {
+      const fromD1 = await fetchManifestFromD1(env.DB);
+      if (fromD1) {
+        return fromD1;
+      }
+    } catch (e) {
+      // D1 failed — fall through to KV
+    }
+  }
+
+  // 2. KV cache
   try {
     const kvData = await env.MANIFEST.get(MANIFEST_KV_KEY);
     if (kvData) {
@@ -182,7 +202,7 @@ async function fetchManifestData(env: Env): Promise<unknown> {
     // KV failed silently — fall through to bucket
   }
 
-  // Fallback: fetch from HF bucket
+  // 3. Fallback: fetch from HF bucket
   const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
   const url = bucketUrl(bucket, "manifest.json");
   const response = await fetch(url, {
@@ -192,6 +212,115 @@ async function fetchManifestData(env: Env): Promise<unknown> {
     throw new Error(`Manifest not found in bucket: ${response.status}`);
   }
   return response.json();
+}
+
+/**
+ * Reassemble the manifest JSON shape (same as the CLI's manifest.json) from
+ * the D1 relational rows. Returns null when D1 isn't populated yet, so the
+ * caller falls back to KV/bucket.
+ */
+async function fetchManifestFromD1(db: any): Promise<any> {
+  const [metaRes, movieRes, versionRes, audioRes, subRes] = await db.batch([
+    db.prepare("SELECT key, value FROM meta"),
+    db.prepare("SELECT * FROM movies ORDER BY sort_order"),
+    db.prepare("SELECT * FROM versions ORDER BY movie_id, sort_order"),
+    db.prepare(
+      "SELECT owner_type, owner_id, idx, codec, language, channels, bitrate, is_default FROM audio_tracks"
+    ),
+    db.prepare(
+      "SELECT owner_type, owner_id, idx, language, codec, is_default, forced, vtt_url FROM subtitle_tracks"
+    ),
+  ]);
+
+  const meta = new Map<string, string>();
+  for (const r of metaRes.results || []) meta.set(r.key, r.value);
+  if (!meta.has("generated_at")) return null; // not published to D1 yet
+
+  const versionRows = versionRes.results || [];
+  const audioRows = audioRes.results || [];
+  const subRows = subRes.results || [];
+
+  const toAudio = (r: any) => ({
+    index: r.idx,
+    codec: r.codec,
+    language: r.language,
+    channels: r.channels,
+    bitrate: r.bitrate ?? null,
+    isDefault: !!r.is_default,
+  });
+  const toSub = (r: any) => ({
+    index: r.idx,
+    language: r.language,
+    codec: r.codec,
+    isDefault: !!r.is_default,
+    forced: !!r.forced,
+    ...(r.vtt_url ? { vttUrl: r.vtt_url } : {}),
+  });
+
+  const movies = (movieRes.results || []).map((r: any) => {
+    const versions = versionRows
+      .filter((v: any) => v.movie_id === r.id)
+      .map((v: any) => ({
+        id: v.id,
+        label: v.label,
+        stream: v.stream,
+        resolution: v.resolution,
+        codec: v.codec,
+        bitrate: v.bitrate,
+        fps: v.fps,
+        hdr: !!v.hdr,
+        dolbyVision: !!v.dolby_vision,
+        container: v.container,
+        fileSize: v.file_size,
+        audioTracks: audioRows
+          .filter((a: any) => a.owner_type === "version" && a.owner_id === v.id)
+          .map(toAudio),
+        subtitleTracks: subRows
+          .filter((s: any) => s.owner_type === "version" && s.owner_id === v.id)
+          .map(toSub),
+        badges: JSON.parse(v.badges || "[]"),
+      }));
+    return {
+      id: r.id,
+      title: r.title,
+      year: r.year,
+      duration: r.duration,
+      resolution: r.resolution,
+      codec: r.codec,
+      bitrate: r.bitrate,
+      fps: r.fps,
+      hdr: !!r.hdr,
+      dolbyVision: !!r.dolby_vision,
+      container: r.container,
+      fileSize: r.file_size,
+      audioTracks: audioRows
+        .filter((a: any) => a.owner_type === "movie" && a.owner_id === r.id)
+        .map(toAudio),
+      subtitleTracks: subRows
+        .filter((s: any) => s.owner_type === "movie" && s.owner_id === r.id)
+        .map(toSub),
+      stream: r.stream,
+      trailer: r.trailer,
+      poster: r.poster,
+      backdrop: r.backdrop,
+      tmdbId: r.tmdb_id,
+      overview: r.overview,
+      genres: r.genres ? JSON.parse(r.genres) : null,
+      rating: r.rating,
+      tmdbPosterUrl: r.tmdb_poster_url,
+      tmdbBackdropUrl: r.tmdb_backdrop_url,
+      badges: JSON.parse(r.badges || "[]"),
+      versions,
+    };
+  });
+
+  return {
+    version: Number(meta.get("manifest_version") || 1),
+    generated_at: meta.get("generated_at") || "",
+    total_movies: Number(meta.get("total_movies") || movies.length),
+    total_size: Number(meta.get("total_size") || 0),
+    movies,
+  };
 }
 
 async function handleManifest(env: Env): Promise<Response> {
@@ -447,9 +576,32 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-/** Fetch the vidmoly encode map from KV (published by the CLI after every
- *  upload/link/refresh). Falls back to an empty map. */
+/** Fetch the vidmoly encode map (published by the CLI after every
+ *  upload/link/refresh). D1 first (strongly consistent), then KV, then an
+ *  empty map. */
 async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>> {
+  // 1. D1
+  if (env.DB) {
+    try {
+      const res = await env.DB.prepare(
+        "SELECT stream_path, file_code, embed_url, status, canplay FROM vidmoly_links"
+      ).all();
+      const entries: Record<string, VidmolyEntry> = {};
+      for (const r of res.results || []) {
+        entries[r.stream_path] = {
+          file_code: r.file_code,
+          embed_url: r.embed_url,
+          status: r.status,
+          canplay: !!r.canplay,
+        };
+      }
+      return entries;
+    } catch (e) {
+      // D1 failed — fall through to KV
+    }
+  }
+
+  // 2. KV
   try {
     const kvData = await env.MANIFEST.get("vidmoly");
     if (kvData) {

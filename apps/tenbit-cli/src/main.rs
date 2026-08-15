@@ -10,6 +10,7 @@ mod server;
 mod vidmoly;
 mod analyze;
 mod trailer;
+mod d1;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};

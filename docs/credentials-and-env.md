@@ -19,6 +19,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | `CF_API_TOKEN` | `cfut_rpuQf9FgFsyeYeehyIbRJ3WxqCyj4euYVrZcEeun29c4aed5` | CLI KV push |
 | `CF_ACCOUNT_ID` | `cc4668baab24a44ebe315a3807279d15` | CLI KV push |
 | `CF_KV_NAMESPACE_ID` | `5014c9be679146ce8e0d333eb2feb61a` | CLI KV push, wrangler.toml |
+| `CF_D1_DATABASE_ID` | `a1b495ba-380f-42d7-8ddf-4808d76cdb34` | CLI D1 push (d1.rs) — source of truth |
 | `TENBIT_ADMIN_TOKEN` | `8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613` | admin panel auth (Mac). VPS has its own value in `/opt/tenbit/.env` |
 | `VIDMOLY_API_KEY` | `628936mepii9gpp8xwbtwk` | serve (remote uploads + auto-linking) |
 | `TENBIT_WORKER_URL` | `https://tenbit-web.vivekpereiraalbert.workers.dev` | serve (dl links) |
@@ -42,7 +43,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | TMDb | api.themoviedb.org | free key; used for posters/backdrops/metadata |
 | Vidmoly | vidmoly.me (API key above) | **50 API requests/day** — cache everything; encodes take days; files > ~10GB often fail remote upload |
 | Gemini | generativelanguage.googleapis.com | optional AI pass for the filename analyzer; rate limits apply |
-| Cloudflare | Workers + KV + Tunnel + Access | worker: `tenbit-web.vivekpereiraalbert.workers.dev`; KV namespace above; tunnel: `tenbit-admin-v2` → `thegt.dpdns.org` |
+| Cloudflare | Workers + KV + D1 + Tunnel | worker: `tenbit-web.vivekpereiraalbert.workers.dev`; KV namespace above; **D1 db `tenbit`** (`a1b495ba-…`, APAC) — catalog source of truth; tunnel: `tenbit-admin-v2` → `thegt.dpdns.org` |
 | Google OAuth | the client json in repo root | registered redirect for the public admin hostname only (disabled locally) |
 | Oracle Cloud VPS | `140.245.223.105` (ubuntu, 1GB micro) | runs `tenbit serve` + cloudflared; SSH key in `~/.ssh/tenbit-vps` |
 
@@ -57,7 +58,7 @@ TMDB_API_KEY=...             # enrichment (recommended)
 TENBIT_ADMIN_TOKEN=...       # serve only — bearer token for the panel
 TENBIT_WORKER_URL=...        # serve — worker base for dl links
 VIDMOLY_API_KEY=...          # serve — vidmoly integration
-CF_API_TOKEN / CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID  # sync --push-to-kv
+CF_API_TOKEN / CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID / CF_D1_DATABASE_ID  # publish (KV cache + D1 source of truth)
 TENBIT_UI_DIR=...            # serve — override admin UI dist dir
 GEMINI_API_KEY=...           # analyze — enables the AI pass (optional)
 GEMINI_MODEL=...             # analyze — default gemini-3.6-flash (override when Google retires models)

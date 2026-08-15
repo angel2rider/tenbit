@@ -1124,7 +1124,15 @@ async fn rebuild_and_push_kv() -> Result<(), anyhow::Error> {
         .flat_map(|m| m.versions.iter().map(|v| v.fileSize))
         .sum();
     manifest.generated_at = Utc::now().to_rfc3339();
-    crate::scanner::push_to_kv(&manifest).await
+    crate::scanner::push_to_kv(&manifest).await?;
+
+    // Mirror into D1 (source of truth) so the Worker reads are strongly
+    // consistent — an admin edit appears on the live site instantly, no KV
+    // propagation lag. Best-effort: KV still covers reads on failure.
+    if let Err(e) = crate::d1::push_manifest_to_d1(&manifest).await {
+        log::emit_line(format!("~ D1 write skipped: {}", e));
+    }
+    Ok(())
 }
 
 /// Fire-and-forget publish: rebuild + push to KV in the background and log

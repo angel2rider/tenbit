@@ -37,6 +37,7 @@ TMDB_API_KEY="d67b9d3c45a34b9aee9a231b6b87a8db"
 CF_API_TOKEN="cfut_rpuQf9FgFsyeYeehyIbRJ3WxqCyj4euYVrZcEeun29c4aed5"
 CF_ACCOUNT_ID="cc4668baab24a44ebe315a3807279d15"
 CF_KV_NAMESPACE_ID="5014c9be679146ce8e0d333eb2feb61a"
+CF_D1_DATABASE_ID="a1b495ba-380f-42d7-8ddf-4808d76cdb34"
 TENBIT_ADMIN_TOKEN="8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613"
 VIDMOLY_API_KEY="628936mepii9gpp8xwbtwk"
 TENBIT_WORKER_URL="https://tenbit-web.vivekpereiraalbert.workers.dev"
@@ -84,6 +85,8 @@ write_serve_plist() {
         <string>$CF_ACCOUNT_ID</string>
         <key>CF_KV_NAMESPACE_ID</key>
         <string>$CF_KV_NAMESPACE_ID</string>
+        <key>CF_D1_DATABASE_ID</key>
+        <string>$CF_D1_DATABASE_ID</string>
         <key>TENBIT_ADMIN_TOKEN</key>
         <string>$TENBIT_ADMIN_TOKEN</string>
         <key>VIDMOLY_API_KEY</key>

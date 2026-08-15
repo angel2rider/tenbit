@@ -607,6 +607,27 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
             log::emit_line(format!("~ KV upload skipped: {}", e));
         }
     }
+
+    // Step 5b: Mirror the manifest into D1 (source of truth for the Worker).
+    // Best-effort like the KV push — a failure leaves KV covering reads.
+    let d1_result = crate::d1::push_manifest_to_d1(&manifest).await;
+    match d1_result {
+        Ok(()) => {
+            println!(
+                "    {} Manifest written to D1 (strongly consistent)",
+                "✓".bright_green()
+            );
+            log::emit_line("✓ Manifest written to D1 (strongly consistent)".to_string());
+        }
+        Err(e) => {
+            println!(
+                "    {} D1 write skipped: {}",
+                "~".bright_yellow(),
+                e.to_string().bright_white()
+            );
+            log::emit_line(format!("~ D1 write skipped: {}", e));
+        }
+    }
     println!();
 
     // Summary
@@ -868,6 +889,12 @@ fn merge_movie_group(mut movies: Vec<Movie>) -> Movie {
         .enumerate()
         .max_by_key(|(_, m)| {
             let mut score: u32 = 0;
+            // A TMDb-matched entry is the canonical parent — it carries real
+            // metadata and its ID identifies the film. Scoring it far above
+            // everything else also makes the choice deterministic: when an
+            // unmatched duplicate ties on metadata, the matched entry always
+            // wins regardless of (HashMap-randomized) group order.
+            if m.tmdbId.is_some() { score += 100; }
             if m.overview.is_some() { score += 10; }
             if m.poster.is_some() || m.tmdbPosterUrl.is_some() { score += 5; }
             if m.backdrop.is_some() || m.tmdbBackdropUrl.is_some() { score += 3; }

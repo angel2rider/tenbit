@@ -83,19 +83,21 @@ HF_TOKEN=... HF_BUCKET=Angelrider/test TMDB_API_KEY=... cargo run -- <cmd>
 Every admin-panel edit (metadata, TMDb rematch, trailer, version label/hide,
 overrides) is written to `overrides.json` and **immediately republished to the
 live site** — the server rebuilds the manifest with overrides applied (the
-same merge pipeline sync uses, so re-matches merge instantly) and pushes it
-to Cloudflare KV in the background (`spawn_kv_publish`). The public worker
-reads from KV, so the site reflects the change within seconds; no `sync` is
-required. The admin library list + detail views run the same merge pipeline,
-so the panel itself never shows stale un-merged duplicates.
+same merge pipeline sync uses, so re-matches merge instantly) and publishes it
+in the background (`spawn_kv_publish`): the JSON blob goes to Cloudflare KV
+(cache) AND the rows are upserted into **D1** (source of truth). The public
+worker reads **D1 first** — strongly consistent — so the edit is visible on
+the live site immediately; no `sync` is required. The admin library list +
+detail views run the same merge pipeline, so the panel itself never shows
+stale un-merged duplicates.
 
-- `POST /api/publish` does the same rebuild+push **synchronously** — the admin
-  UI uses it to confirm "Published to live site ✓" after saving, and the
-  Dashboard's **🔄 Republish site** button forces it anytime.
+- `POST /api/publish` does the same rebuild+publish **synchronously** — the
+  admin UI uses it to confirm "Published to live site ✓" after saving, and
+  the Dashboard's **🔄 Republish site** button forces it anytime.
 - Only bucket-level changes need a `sync`: new/renamed files, re-probing,
   TMDb enrichment, version merging, trailers re-match.
-- Note: Cloudflare KV reads are eventually consistent — give it ~5–10s after
-  a save before judging the live site.
+- KV is now just the cache: D1 is the source of truth, so there is no more
+  eventual-consistency lag to wait out after a save.
 
 ### Vidmoly policy (video host)
 
@@ -129,6 +131,23 @@ tenbit analyze "Oppenheimer.2023.2160p.UHD.BluRay.REMUX.HEVC.DV.TrueHD.Atmos.7.1
 # With Gemini AI (needs GEMINI_API_KEY):
 GEMINI_API_KEY=... tenbit analyze "Movie.2024.2160p.HDR10.HEVC.x265.mkv" --size 5600000000
 ```
+
+## D1 (Cloudflare database) — catalog source of truth
+
+- The catalog lives in the **D1 database `tenbit`** (`a1b495ba-380f-42d7-8ddf-4808d76cdb34`, APAC).
+  The CLI (`src/d1.rs`) upserts movies/versions/audio/subtitle rows + `meta` on every
+  publish (sync, admin edit, republish); the Worker reassembles the exact manifest
+  JSON from those rows and serves it D1-first. Verified byte-identical to the KV copy.
+- Schema is in `apps/tenbit-web/migrations/0001_init.sql`. Apply/evolve with:
+  `cd apps/tenbit-web && npx wrangler d1 migrations apply tenbit --remote`.
+- The Worker binding (`DB`) is in `wrangler.toml`; the CLI needs `CF_D1_DATABASE_ID`
+  (same `CF_API_TOKEN`/`CF_ACCOUNT_ID` as KV — the token already has D1 Write).
+- Env var locations: `run-mac.sh`, `sync.sh`, `/opt/tenbit/.env` (VPS).
+- **Why:** D1 reads are strongly consistent — admin edits (poster/title/trailer
+  re-matches) appear on the live site instantly, ending the KV eventual-consistency
+  lag that caused "edit saved but site still shows old data". KV stays as a cache
+  fallback (and the vidmoly map is still served from KV while `vidmoly_links` rows
+  only populate on the next vidmoly refresh — vidmoly API budget is scarce).
 
 ## Public site (tenbit-web)
 
