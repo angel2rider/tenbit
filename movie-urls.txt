@@ -1,0 +1,116 @@
+# American Psycho [720p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv
+# American Psycho [4K HDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv?version=2160p-hdr
+# Athiradi [1080p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv
+# Athiradi [4K SDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv?version=2160p
+# Avengers: Age of Ultron [720p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Avengers.Age.of.Ultron.2015.1080p.BluRay.x265.10Bit.DD%2B7.1-Pahe.in.mkv
+# Avengers: Age of Ultron [4K HDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Avengers.Age.of.Ultron.2015.1080p.BluRay.x265.10Bit.DD%2B7.1-Pahe.in.mkv?version=2160p-hdr
+# Avengers: Endgame [1080p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Avengers-Endgame%20%282019%29%20IMAX%201080p%2010bit%20DSNP%20WEB-DL%20Org%20DDP%205.1%20Hindi-English%20Atmos%20H.265-TombDoc.mkv
+# Avengers: Endgame [4K HDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Avengers-Endgame%20%282019%29%20IMAX%201080p%2010bit%20DSNP%20WEB-DL%20Org%20DDP%205.1%20Hindi-English%20Atmos%20H.265-TombDoc.mkv?version=2160p-hdr
+# Avengers: Infinity War [1080p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Avengers-Infinity%20War%202018%20IMAX%201080p%2010bit%20DSNP%20WEB-DL%20Org%20BD%205.1%20Hindi-English%20Atmos%20H.265-TombDoc.mkv
+# Avengers: Infinity War [4K HDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Avengers-Infinity%20War%202018%20IMAX%201080p%2010bit%20DSNP%20WEB-DL%20Org%20BD%205.1%20Hindi-English%20Atmos%20H.265-TombDoc.mkv?version=2160p-hdr
+# Blade Runner 2049 [720p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Blade.Runner.2049.2017.1080p.Blu-Ray.DUAL.x264.AAC.ESub-SkymoviesHD.Nexus.mkv
+# Blade Runner 2049 [4K HDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Blade.Runner.2049.2017.1080p.Blu-Ray.DUAL.x264.AAC.ESub-SkymoviesHD.Nexus.mkv?version=2160p-hdr
+# Drishyam
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Drishyam.2013.1080p.BluRay.HIN.MAL.2.0.ESub.x264.mkv
+# Drishyam 2 [4K SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Drishyam.2.2021.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv
+# Drishyam 2 [720p SDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Drishyam.2.2021.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv?version=800p
+# Drishyam 3 [720p SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Drishyam%203%20%282026%29%20DS4K%20Dual%20Audio%20%28Hindi%20%28HQ%20Dub%29%20%2B%20Malayalam%29%20Movie%20HD%20ESub%201080p%20HEVC%2010bit%20-%20MoviesDrives.CV.mkv
+# Drishyam 3 [4K SDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Drishyam%203%20%282026%29%20DS4K%20Dual%20Audio%20%28Hindi%20%28HQ%20Dub%29%20%2B%20Malayalam%29%20Movie%20HD%20ESub%201080p%20HEVC%2010bit%20-%20MoviesDrives.CV.mkv?version=2160p
+# Dune
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Dune%20-%20Part%20One%202021%202160p%2010Bit%20HDR%20BluRay%20HEVC%20%5BHindi%20NF%20DDP%205.1%20-%20English%20DDP%207.1%5D%20x265%20Pahe-XDMovies.mkv
+# Dune: Part Two
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Dune%20-%20Part%20Two%202024%202160p%2010Bit%20DV%20HDR%20BluRay%20HEVC%20%5BHindi%20AMZN%20DDP%205.1%20-%20English%20DDP%20Atmos%205.1%5D%20x265%20Pahe-XDMovies.mkv
+# Fight Club
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Fight%20Club%20%281999%29%201080p%20%5BHindi%20DD%202.0%20%2B%20English%20DTS%205.1%5D%20x264%20%28CtrlHD-HiQVE%29.mkv
+# Ford v Ferrari
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Ford%20v%20Ferrari%202019%201080p%2010bit%20DS4K%20MA%20WEBRip%20HEVC%20x265%20%5B%20BD%20Hindi%20DD%205.1%20~%20448kbps%20%2B%20English%20DDP5.1%20Atmos%20%5D%20ESub%20~%20LUCi%20~%20StOiC.mkv
+# Ghajini
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv
+# Inception
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Inception%20%282010%29%202160p%20HDR%2010bit%20Bluray%20%20HEVC%20%5BDD%205.1%20Hindi%20%2B%20DD%207.1%20English%5D%20x265-UHDMovies.mkv
+# Interstellar
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Interstellar%20%282014%29%20IMAX%202160p%20UHD%20BluRay%20DV%20HDR%2010bit%20HEVC%20%5BHindi%20DDP%205.1%20%2B%20English%20DDP%205.1%5D%20x265%20%28Weasley%20HONE-XDMovies%29.mkv
+# John Wick: Chapter 4
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/John.Wick.Chapter.4.2023.2160p.AMZN.SDR.WEB-DL.HEVC.%5BHindi.DD.5.1.-.Eng.DD.5.1%5D-Vegamovies.to.mkv
+# K.G.F: Chapter 1
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/K.G.F%20-%20Chapter%201%20%282018%29%201080p%20AMZN%20WEB-DL%20AVC%20x264%20%5BTamil%20DD%2B%205.1%20-%20640kbps%29%5D%20ESub.mkv
+# K.G.F: Chapter 2
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/K.G.F-%20Chapter%202%202022.MULTI.4K.SDR.HEVC.WEBRip.DDP5.1-%5BVegamovies.NL%5D%20DUS-IcTv_.mkv
+# Kantara
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Kantara.A.Legend.2022.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv
+# Kantara - A Legend: Chapter 1
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Kantara.A.Legend.Chapter.1.2025.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv
+# Mad Max: Fury Road
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Mad%20Max%20-%20Fury%20Road%202015%202160p%204K%20UHD%20SDR%20BluRay%20x265%2010bit%20HEVC%20%5BOrg%20Hindi%20BD%20DTS%205.1%20~%20768Kbps%20%2B%20English%20AAC%207.1%5D%20MSubs%20~%20Vegamovies.NL.mkv
+# Manichitrathazhu
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Manichithrathazhu.1993.1080p.JHS.WEB-DL.AAC2.0.H.264-PMi-XDMovies.mkv
+# Manjummel Boys
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Manjummel.Boys.2024.HQ.2160p.DSNP.WEB.DL.DoVi-HDR10.HEVC.Multi.DDP5.1.Atmos.768k-DDH%20%281%29.mkv
+# Marco
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Marco.2024.HQ.1080p.Hindi.WEB-DL.DD5.1.x264-HDHub4u.Tv.mkv
+# Michael [4K SDR] (default)
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Michael%20%282026%29%202160p%20iT%20WEB-DL%20SDR%2010bit%20HEVC%20%5BHindi%20DDP%205.1%20%20English%20DDP%205.1%5D%20x265%20%28AOC-UHDMovies%29.mkv
+# Michael [1080p SDR]
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Michael%20%282026%29%202160p%20iT%20WEB-DL%20SDR%2010bit%20HEVC%20%5BHindi%20DDP%205.1%20%20English%20DDP%205.1%5D%20x265%20%28AOC-UHDMovies%29.mkv?version=1080p
+# Obsession
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Obsession%20%282026%29%202160p%20MA%20WEB-DL%20SDR%20HEVC%20x265%20%5B%20AMZN%20Hindi%20DDP5.1%20%2B%20English%20DDP5.1%20Atmos%20%5D%20ESub-%28XDmovies-BYNDR%29.mkv
+# Om Shanti Om
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Om.Shanti.Om.2007.1080p.NF.WEB-DL.DDP5.1.H.265-XDMovies.mkv
+# Oppenheimer
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Oppenheimer.2023.IMAX.2160p.4K.UHD.SDR.BluRay.x265.10bit.HEVC.%5BOrg.AMZN.Hindi.DDP.5.1.~.640Kbps.%2B.English.AAC.5.1%5D.ESub.Vegamovies.To.mkv
+# Pallichattambi
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv
+# Premalu
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Premalu.2024.2160p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv
+# Premam
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Premam.2015.1080p.AMZN.WEB-DL.DDP2.0.H.264-XDMovies.mkv
+# Pulp Fiction
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Pulp.Fiction.1994.1080p.AMZN.WEB-DL.DDP5.1.H.264-PrimeFix.mkv
+# RRR
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/RRR.2022.1080p.NF.Hindi.TRUE-WEB-DL.5.1.ESub.x264-HDHub4u.Tv.mkv
+# Sarvam Maya
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Sarvam.Maya.2025.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv
+# Terrifier
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv
+# Terrifier 2
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Terrifier%202%202022%201080p%2010bit%20BluRay%20HEVC%20x265%20%5BHindi%20AMZN%20DDP%202.0%20224kbps%20%2B%20English%20DDP%205.1%5D%20ESub%20~%20R%E2%88%86G%E2%88%86%20~%20Tigole.mkv
+# Terrifier 3
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Terrifier%203%20%282024%29%202160p%20UHD%20BluRay%20DV%20HDR%2010bit%20HEVC%20%5BHindi%20DDP%202.0%20%2B%20English%20DDP%205.1%5D%20x265%20%28hallowed-UHDMovies%29.mkv
+# The Avengers
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The%20Avengers%202012%202160p%20BluRay%20x265%20HEVC%2010bit%20HDR%20EAC3%205.1%20Hindi%20Vegamovies.NL.mkv
+# The Dark Knight
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The%20Dark%20Knight%202008%20-%204K%20HDR%20-%20IMAX%20Bluray%20-%20Multi%20Audio%20-%20x265%20%5BTam-Tel-Hin%20DD%2B%202.0%20224Kbps%5D%20%2B%20%5BEng%20DD%205.1%20640Kbps%5D%20ESubs%20By%20~%20Vegamov.mkv
+# The Godfather
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The.Godfather.1972.1080p.NF.WEB-DL.AAC2.0.DV.HDR.H.265-PrimeFix.mkv
+# The Matrix
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The%20Matrix%20%281999%29%202160p%20UHD%20BluRay%20DV%20HDR%2010bit%20HEVC%20%5BHindi%20DDP%205.1%20%2B%20English%20DDP%207.1%5D%20x265%20%28HONE-UHDMovies%29.mkv
+# The Prestige
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The%20Prestige%202006%202160p%20MA%20WEB-DL%20SDR%2010bit%20HEVC%20%5BHindi%20DD%202.0%20%2B%20English%20DTS-HD%20MA%205.1%5D%20x265-XDMovies.mkv
+# The Shawshank Redemption
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The%20Shawshank%20Redemption%20%281994%29%202160p%20UHD%20BluRay%20DV%20HDR%2010bit%20HEVC%20%5BHindi%20DDP%202.0%20%2B%20English%20DDP%205.1%5D%20x265%20%28Hallowed-XDMovies%29.mkv
+# The Truman Show
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The.Truman.Show.1998.1080p.Bluray.DTS.x264-PerfectionHD.mkv
+# The Wolf of Wall Street
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/The%20Wolf%20of%20Wall%20Street%202013%202160p%204K%20UHD%20HDR10%20BluRay%20x265%2010bit%20HEVC%20%5BOrg%20AMZN%20Hindi%20DD%205.1%20~%20640Kbps%20%2B%20English%20DTS-HD%20Master%20Audio%205.1%5D%20ESub%20~%20SW.mkv
+# Thor: Ragnarok
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Thor%20-%20Ragnarok%20%282017%29%20UHD%202160p%20HDR%2010bit%20BluRay%20HEVC%20%5BHindi-Tamil-Telugu%20DDP%205.1%20%2B%20English%20AAC%207.1%5D%20x265%20%28Tigole-XDMovies%29.mkv
+# Top Gun Maverick : Le phénomène
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Top.Gun.Maverick.2022.IMAX.2160p.AMZN.WEB-DL.x265.10bit.HDR10Plus.DDP5.1.Atmos-NOGRP.mkv
+# Vikram
+https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/Vikram.2022.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv

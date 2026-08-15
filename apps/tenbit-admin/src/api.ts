@@ -1,0 +1,261 @@
+// Thin API client for the tenbit admin server.
+// If the server requires a token, we send it as a Bearer header. 401 responses
+// bubble up so the UI can show the login screen.
+
+import type {
+  AudioTrack,
+  CommandSpec,
+  LogResponse,
+  Movie,
+  MovieOverride,
+  MovieVersion,
+  MoviesResponse,
+  StatusResponse,
+  SubtitleTrack,
+  SyncState,
+  TmdbSearchHit,
+  TrailersResponse,
+  VersionOverride,
+  MovieView,
+  VidmolyOverview,
+  VidmolyActionResponse,
+  VidmolyQuota,
+  VidmolyMovie,
+  AnalyzeResult,
+} from './types';
+
+export type {
+  AudioTrack,
+  CommandSpec,
+  LogResponse,
+  Movie,
+  MovieOverride,
+  MovieVersion,
+  MoviesResponse,
+  StatusResponse,
+  SubtitleTrack,
+  SyncState,
+  TmdbSearchHit,
+  TrailersResponse,
+  VersionOverride,
+  MovieView,
+  VidmolyOverview,
+  VidmolyActionResponse,
+  VidmolyQuota,
+  VidmolyMovie,
+  AnalyzeResult,
+};
+
+export interface LogLine {
+  seq: number;
+  ts: string;
+  text: string;
+}
+
+const TOKEN_KEY = 'tenbit_admin_token';
+
+export function getToken(): string {
+  return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setToken(token: string) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  const token = getToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  // Cache-bust GETs: the admin tunnel sits behind a Cloudflare zone whose
+  // cache rules previously served 4h-old JSON (the stale-poster bug). The
+  // server now sends `no-store` on every /api response, but an already-
+  // cached edge copy can still be served until its TTL expires — a unique
+  // query param forces every request to re-hit the origin.
+  const bustedPath = options.method && options.method !== 'GET'
+    ? path
+    : `${path}${path.includes('?') ? '&' : '?'}_ts=${Date.now()}`;
+  const res = await fetch(bustedPath, { ...options, headers });
+  if (res.status === 401) {
+    throw new ApiError(401, 'Unauthorized');
+  }
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json();
+      if (body?.error) message = body.error;
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(res.status, message);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  status: () => request<StatusResponse>('/api/status'),
+
+  logout: () =>
+    request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+
+  logs: (after: number) =>
+    request<LogResponse>(`/api/logs?after=${after}`),
+
+  commands: () => request<CommandSpec[]>('/api/commands'),
+
+  /** Run any catalog command, e.g. run('vidmoly sync', { force: true }) or
+   *  run('vidmoly upload', { target: 'Interstellar' }). */
+  run: (
+    commandId: string,
+    opts: { force?: boolean; target?: string; file_code?: string; url?: string } = {}
+  ) =>
+    request<{ started: boolean; command: string }>('/api/run', {
+      method: 'POST',
+      body: JSON.stringify(runPayload(commandId, opts)),
+    }),
+
+  movies: () => request<MoviesResponse>('/api/movies'),
+
+  movie: (id: string) => request<MovieView>(`/api/movies/${encodeMovieId(id)}`),
+
+  patchMovie: (id: string, patch: Partial<MovieOverride>) =>
+    request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deleteMovieOverride: (id: string) =>
+    request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}`, { method: 'DELETE' }),
+
+  splitMovie: (id: string) =>
+    request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}/split`, { method: 'POST' }),
+
+  versionEdit: (id: string, stream: string, edit: { label?: string; hidden?: boolean }) =>
+    request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ stream, ...edit }),
+    }),
+
+  tmdbSearch: (q: string, year?: number) =>
+    request<{ results: TmdbSearchHit[] }>(
+      `/api/tmdb/search?q=${encodeURIComponent(q)}${year ? `&year=${year}` : ''}`
+    ),
+
+  tmdbRematch: (movieId: string, tmdbId: number) =>
+    request<{ ok: boolean; message: string }>('/api/tmdb/rematch', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, tmdb_id: tmdbId }),
+    }),
+
+  trailers: () => request<TrailersResponse>('/api/trailers'),
+
+  /** Rebuild + push the manifest to the live site (no sync needed). */
+  publish: () =>
+    request<{ ok: boolean; error?: string }>('/api/publish', {
+      method: 'POST',
+    }),
+
+  assignTrailer: (movieId: string, trailer: string) =>
+    request<{ ok: boolean }>('/api/trailers/assign', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, trailer }),
+    }),
+
+  vidmoly: () => request<VidmolyOverview>('/api/vidmoly'),
+
+  vidmolyUpload: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/vidmoly/upload', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+
+  vidmolyRefresh: (force = false) =>
+    request<VidmolyActionResponse>(
+      `/api/vidmoly/refresh${force ? '?force=1' : ''}`,
+      { method: 'POST' }
+    ),
+
+  vidmolyMarkReady: (movieId?: string) =>
+    request<VidmolyActionResponse>('/api/vidmoly/mark-ready', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId ?? '' }),
+    }),
+
+  vidmolyLink: (movieId: string, fileCode: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/vidmoly/link', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
+    }),
+
+  vidmolyUnlink: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/vidmoly/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+
+  vidmolyRemoveFailed: () =>
+    request<VidmolyActionResponse>('/api/vidmoly/remove-failed', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  /** Guess a video's quality from its filename, size and duration. */
+  analyze: (input: {
+    filename: string;
+    size?: number;
+    duration?: number;
+    no_ai?: boolean;
+  }) =>
+    request<AnalyzeResult>('/api/analyze', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+};
+
+// Movie ids are file paths (contain slashes) — they ride in the URL as a
+// multi-segment wildcard (`/api/movies/{*rest}`), so `/` is preserved while
+// everything else is percent-encoded. Encoding is REQUIRED for special
+// characters: a raw `#` in the id would start a URL fragment and truncate
+// the request (`/api/movies/#Home…` → server sees an empty id → "movie not
+// found"). The server decodes the wildcard, so the id round-trips intact.
+function encodeMovieId(id: string): string {
+  return id
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+/** Convert a catalog command id ('vidmoly sync') into the /api/run payload. */
+function runPayload(
+  commandId: string,
+  opts: { force?: boolean; target?: string; file_code?: string; url?: string }
+): Record<string, unknown> {
+  const parts = commandId.split(' ');
+  const payload: Record<string, unknown> = {
+    command: parts[0],
+    force: !!opts.force,
+  };
+  if (parts[1]) payload.sub = parts[1];
+  if (opts.target) payload.target = opts.target;
+  if (opts.file_code) payload.file_code = opts.file_code;
+  if (opts.url) payload.url = opts.url;
+  return payload;
+}
+

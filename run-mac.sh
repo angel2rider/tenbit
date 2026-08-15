@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ── tenbit on macOS ───────────────────────────────────────────────────────
+#   Runs the admin panel (`tenbit serve`) on the Mac as a launchd
+#   LaunchAgent, so it:
+#     • survives terminal/session closes and reboots (auto-start at login)
+#     • auto-restarts within seconds if it crashes (KeepAlive)
+#     • is managed by ONE command: this script.
+#
+#   Usage:
+#     ./run-mac.sh            start everything (installs deps on first run)
+#     ./run-mac.sh stop       stop everything (launchctl unload)
+#     ./run-mac.sh restart    stop + start
+#     ./run-mac.sh status     show what's running
+#     ./run-mac.sh reload     re-register agent after editing the plist
+#
+#   Access the panel at  http://127.0.0.1:8788
+#   (login with the bearer token printed at start)
+#
+#   Auth note: Google OAuth is disabled locally (its redirect URI is
+#   registered for the public domain). The panel uses TENBIT_ADMIN_TOKEN.
+# ────────────────────────────────────────────────────────────────────────────
+
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CLI_DIR="$ROOT_DIR/apps/tenbit-cli"
+SERVE_PORT=8788
+LOG_DIR="$HOME/.tenbit/logs"
+LAUNCH_DIR="$HOME/Library/LaunchAgents"
+SERVE_PLIST="$LAUNCH_DIR/com.tenbit.serve.plist"
+mkdir -p "$LOG_DIR"
+
+# ── credentials (hardcoded — matches sync.sh / the VPS .env) ───────────────
+HF_TOKEN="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"
+HF_BUCKET="Angelrider/test"
+TMDB_API_KEY="d67b9d3c45a34b9aee9a231b6b87a8db"
+CF_API_TOKEN="cfut_rpuQf9FgFsyeYeehyIbRJ3WxqCyj4euYVrZcEeun29c4aed5"
+CF_ACCOUNT_ID="cc4668baab24a44ebe315a3807279d15"
+CF_KV_NAMESPACE_ID="5014c9be679146ce8e0d333eb2feb61a"
+TENBIT_ADMIN_TOKEN="8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613"
+VIDMOLY_API_KEY="628936mepii9gpp8xwbtwk"
+TENBIT_WORKER_URL="https://tenbit-web.vivekpereiraalbert.workers.dev"
+# Gemini API key — enables AI-assisted filename analysis in the admin panel.
+GEMINI_API_KEY="AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw"
+
+say()  { printf '\033[1;33m%s\033[0m\n' "$*"; }
+ok()   { printf '\033[1;32m✓ %s\033[0m\n' "$*"; }
+fail() { printf '\033[1;31m✗ %s\033[0m\n' "$*"; exit 1; }
+
+# --------------------------------------------------------------------------
+# launchd helper — the ONLY way this script starts/stops the service.
+# --------------------------------------------------------------------------
+
+write_serve_plist() {
+  cat > "$SERVE_PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.tenbit.serve</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$CLI_DIR/target/release/tenbit</string>
+        <string>serve</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>$SERVE_PORT</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>$CLI_DIR</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HF_TOKEN</key>
+        <string>$HF_TOKEN</string>
+        <key>HF_BUCKET</key>
+        <string>$HF_BUCKET</string>
+        <key>TMDB_API_KEY</key>
+        <string>$TMDB_API_KEY</string>
+        <key>CF_API_TOKEN</key>
+        <string>$CF_API_TOKEN</string>
+        <key>CF_ACCOUNT_ID</key>
+        <string>$CF_ACCOUNT_ID</string>
+        <key>CF_KV_NAMESPACE_ID</key>
+        <string>$CF_KV_NAMESPACE_ID</string>
+        <key>TENBIT_ADMIN_TOKEN</key>
+        <string>$TENBIT_ADMIN_TOKEN</string>
+        <key>VIDMOLY_API_KEY</key>
+        <string>$VIDMOLY_API_KEY</string>
+        <key>TENBIT_WORKER_URL</key>
+        <string>$TENBIT_WORKER_URL</string>
+        <key>GEMINI_API_KEY</key>
+        <string>$GEMINI_API_KEY</string>
+        <key>PATH</key>
+        <string>/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>$LOG_DIR/serve.log</string>
+    <key>StandardErrorPath</key>
+    <string>$LOG_DIR/serve.log</string>
+</dict>
+</plist>
+EOF
+  plutil -lint "$SERVE_PLIST" >/dev/null || fail "invalid serve plist"
+}
+
+# Re-write the plist (keeps credentials in sync with this script) and load it.
+install_agent() {
+  write_serve_plist
+  launchctl unload "$SERVE_PLIST" 2>/dev/null || true
+  launchctl load "$SERVE_PLIST" && ok "launchd agent: com.tenbit.serve"
+}
+
+# --------------------------------------------------------------------------
+# build (runs only when the release binary is missing)
+# --------------------------------------------------------------------------
+
+build_cli() {
+  if [ ! -x "$CLI_DIR/target/release/tenbit" ]; then
+    say "Building tenbit release binary (one-time)…"
+    (cd "$CLI_DIR" && cargo build --release)
+  fi
+}
+
+# --------------------------------------------------------------------------
+# lifecycle
+# --------------------------------------------------------------------------
+
+stop_all() {
+  say "Stopping tenbit…"
+  launchctl unload "$SERVE_PLIST" 2>/dev/null || true
+  ok "stopped (launchd agent unloaded)"
+}
+
+start_all() {
+  build_cli
+  install_agent
+  echo
+  say "🎬 Tenbit is live — open http://127.0.0.1:$SERVE_PORT"
+  say "   (login token: $TENBIT_ADMIN_TOKEN)"
+  echo "   Logs: $LOG_DIR/serve.log   |   Stop: ./run-mac.sh stop"
+}
+
+status() {
+  echo "── tenbit on macOS (launchd) ──────────────────────"
+  if curl -s "http://127.0.0.1:$SERVE_PORT/api/status" --max-time 2 > /dev/null; then
+    ok "tenbit panel :$SERVE_PORT  →  http://127.0.0.1:$SERVE_PORT"
+  elif launchctl list 2>/dev/null | grep -q "com.tenbit.serve"; then
+    say "tenbit panel registered, starting… (check again in a few seconds)"
+  else
+    fail "tenbit panel not running (start with ./run-mac.sh)"
+  fi
+  echo "   agents: $(launchctl list | grep tenbit | awk '{print $3}' | tr '\n' ' ')"
+}
+
+case "${1:-start}" in
+  start)   start_all ;;
+  stop)    stop_all ;;
+  restart) stop_all; sleep 1; start_all ;;
+  status)  status ;;
+  reload)  install_agent ;;
+  *)
+    echo "Usage: $0 [start|stop|restart|status|reload]"
+    exit 1
+    ;;
+esac

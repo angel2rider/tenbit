@@ -1,0 +1,28 @@
+name = "tenbit-web"
+main = "worker/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Static assets configuration
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# KV Namespace for manifest storage
+# Create the namespace: wrangler kv:namespace create "MANIFEST"
+# For local dev, wrangler creates a local KV automatically with --local flag
+[[kv_namespaces]]
+binding = "MANIFEST"
+id = "5014c9be679146ce8e0d333eb2feb61a"
+
+# Environment variables
+[vars]
+HF_TOKEN = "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"
+HF_BUCKET = "Angelrider/test"
+TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
+
+# Routes that should be handled by the Worker (API proxy)
+# routes = [
+#   { pattern = "api/*", zone_name = "yourdomain.com" }
+# ]

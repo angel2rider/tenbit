@@ -1,0 +1,263 @@
+//! Metadata overrides store.
+//!
+//! The auto-detected metadata (from filename, ffprobe, TMDb) is usually right,
+//! but sometimes wrong (wrong TMDb match, wrong year, bad title). Rather than
+//! editing the scanner, users should be able to *correct* metadata and have
+//! those corrections survive every future sync.
+//!
+//! This module provides a persistent `overrides.json` file, keyed by movie id
+//! (the first version's stream path — stable as long as the file exists).
+//! Overrides are applied *after* enrichment and merging, so they always win
+//! over auto-detected data.
+//!
+//! Supported corrections:
+//! - title, year, tmdbId (re-match), overview, genres, rating
+//! - poster / backdrop (explicit URLs or bucket paths)
+//! - badges (replacement list)
+//! - trailer (explicit assignment)
+//! - hidden (exclude from library entirely)
+//! - noMerge (never merge this movie with others sharing a TMDb id)
+//! - per-version: label + hidden
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+
+use crate::manifest::Movie;
+
+pub const OVERRIDES_FILE: &str = "overrides.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Overrides {
+    pub version: u32,
+    #[serde(default)]
+    pub movies: HashMap<String, MovieOverride>,
+}
+
+impl Default for Overrides {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            movies: HashMap::new(),
+        }
+    }
+}
+
+/// CamelCase fields are intentional — the overrides JSON is shared with the
+/// admin UI (MovieOverride + VersionOverride).
+#[allow(non_snake_case)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MovieOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub year: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tmdbId: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overview: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genres: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poster: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backdrop: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub badges: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trailer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub noMerge: Option<bool>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub versions: HashMap<String, VersionOverride>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct VersionOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
+}
+
+impl Overrides {
+    /// Load overrides from disk. Missing file -> empty overrides.
+    pub fn load() -> Result<Self> {
+        match std::fs::read_to_string(OVERRIDES_FILE) {
+            Ok(content) => {
+                let overrides: Overrides = serde_json::from_str(&content)
+                    .context("Failed to parse overrides.json")?;
+                Ok(overrides)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e).context("Failed to read overrides.json"),
+        }
+    }
+
+    /// Save overrides to disk (pretty-printed).
+    pub fn save(&self) -> Result<()> {
+        let json = serde_json::to_string_pretty(self).context("Failed to serialize overrides")?;
+        std::fs::write(OVERRIDES_FILE, json).context("Failed to write overrides.json")?;
+        Ok(())
+    }
+
+    /// Remove any overrides whose movie id no longer exists in the bucket
+    /// (the physical source of truth — unlike the manifest, this is not
+    /// affected by hidden/merged filtering). Returns the number removed.
+    ///
+    /// `live_paths` should be every file path present in the bucket. Movie ids
+    /// are file paths, so an override survives only while its file exists.
+    pub fn prune_missing(&mut self, live_paths: &HashSet<String>) -> usize {
+        let before = self.movies.len();
+        self.movies.retain(|id, _| live_paths.contains(id));
+        before - self.movies.len()
+    }
+}
+
+/// Resolve the override that applies to a movie.
+///
+/// Overrides are keyed by the *first version's stream path* (movie id). Because
+/// merging can promote a different movie to be the parent, we also fall back to
+/// any of the movie's version stream paths — so an override keyed by any of the
+/// physical files still applies after a merge.
+pub fn resolve_override<'a>(
+    overrides: &'a Overrides,
+    movie: &Movie,
+) -> Option<&'a MovieOverride> {
+    if let Some(ov) = overrides.movies.get(&movie.id) {
+        return Some(ov);
+    }
+    for v in &movie.versions {
+        if let Some(ov) = overrides.movies.get(&v.stream) {
+            return Some(ov);
+        }
+    }
+    None
+}
+
+/// Apply a single movie override onto a Movie, mutating it in place.
+pub fn apply_movie_override(movie: &mut Movie, ov: &MovieOverride) {
+    if let Some(t) = &ov.title {
+        movie.title = t.clone();
+    }
+    if let Some(y) = ov.year {
+        movie.year = y;
+    }
+    if let Some(t) = ov.tmdbId {
+        movie.tmdbId = Some(t);
+    }
+    if let Some(o) = &ov.overview {
+        movie.overview = Some(o.clone());
+    }
+    if let Some(g) = &ov.genres {
+        movie.genres = Some(g.clone());
+    }
+    if let Some(r) = ov.rating {
+        movie.rating = Some(r);
+    }
+    if let Some(p) = &ov.poster {
+        movie.poster = Some(p.clone());
+        movie.tmdbPosterUrl = Some(p.clone());
+    }
+    if let Some(b) = &ov.backdrop {
+        movie.backdrop = Some(b.clone());
+        movie.tmdbBackdropUrl = Some(b.clone());
+    }
+    if let Some(b) = &ov.badges {
+        movie.badges = b.clone();
+    }
+    if let Some(t) = &ov.trailer {
+        movie.trailer = Some(t.clone());
+    }
+
+    // Version-level overrides keyed by stream path. Hidden versions are marked
+    // with a `-hidden` suffix on the version id so filtering is stable across
+    // syncs (they're dropped from the final manifest by the callers).
+    for version in &mut movie.versions {
+        if let Some(vov) = ov.versions.get(&version.stream) {
+            if let Some(label) = &vov.label {
+                version.label = label.clone();
+            }
+            if let Some(hidden) = vov.hidden {
+                if hidden && !version.id.ends_with("-hidden") {
+                    version.id = format!("{}-hidden", version.id);
+                }
+                if !hidden {
+                    version.id = version.id.trim_end_matches("-hidden").to_string();
+                }
+            }
+        }
+    }
+}
+
+/// Set of movie ids that must never be merged with others (noMerge).
+///
+/// Resolved through the same `resolve_override` fallback used everywhere else,
+/// so a noMerge override keyed by *any* of the movie's stream paths is honored
+/// during merge — not just one keyed by the primary movie id.
+pub fn no_merge_ids(movies: &[Movie], overrides: &Overrides) -> HashSet<String> {
+    movies
+        .iter()
+        .filter(|m| {
+            resolve_override(overrides, m)
+                .and_then(|ov| ov.noMerge)
+                .unwrap_or(false)
+        })
+        .map(|m| m.id.clone())
+        .collect()
+}
+
+/// Apply title / year / tmdbId / noMerge overrides *before* merging so merge
+/// decisions use corrected values. Mutates movies in place.
+///
+/// Title + year are applied too, not just tmdbId: the admin panel lets a user
+/// rename a mis-detected duplicate to match the "real" movie (e.g. two Jawan
+/// files detected as two movies), and the title-based merge fallback in the
+/// scanner needs to see that corrected name to group them.
+pub fn apply_pre_merge(movies: &mut [Movie], overrides: &Overrides) {
+    for movie in movies.iter_mut() {
+        if let Some(ov) = resolve_override(overrides, movie) {
+            if let Some(t) = &ov.title {
+                movie.title = t.clone();
+            }
+            if let Some(y) = ov.year {
+                movie.year = y;
+            }
+            if let Some(t) = ov.tmdbId {
+                movie.tmdbId = Some(t);
+            }
+        }
+    }
+}
+
+/// Apply full overrides to a list of movies in place (post-merge), then remove
+/// hidden versions and hidden movies.
+pub fn apply_post_merge(movies: &mut Vec<Movie>, overrides: &Overrides) {
+    for movie in movies.iter_mut() {
+        if let Some(ov) = resolve_override(overrides, movie) {
+            apply_movie_override(movie, ov);
+        }
+        // Remove hidden versions
+        movie.versions.retain(|v| !v.id.ends_with("-hidden"));
+    }
+    // Remove hidden movies
+    movies.retain(|m| {
+        !resolve_override(overrides, m)
+            .and_then(|ov| ov.hidden)
+            .unwrap_or(false)
+    });
+}
+
+/// Clone of a movie with its override applied (for preview without syncing).
+pub fn effective_movie(movie: &Movie, ov: Option<&MovieOverride>) -> Movie {
+    let mut clone = movie.clone();
+    if let Some(ov) = ov {
+        apply_movie_override(&mut clone, ov);
+        clone.versions.retain(|v| !v.id.ends_with("-hidden"));
+    }
+    clone
+}

@@ -1,0 +1,135 @@
+# Architecture
+
+## The apps
+
+```
+tenbit/
+├── apps/
+│   ├── tenbit-cli/          # Rust CLI — the brain (sync, serve, analyze, trailers)
+│   │   ├── src/
+│   │   │   ├── main.rs      # command dispatch: sync/validate/doctor/trailers/serve/analyze
+│   │   │   ├── scanner.rs   # bucket scan + media probing + TMDb enrich + manifest gen
+│   │   │   ├── hf.rs        # Hugging Face bucket API client (tree listing, resolve URLs)
+│   │   │   ├── tmdb.rs      # TMDb search/details client + smart matching
+│   │   │   ├── manifest.rs  # manifest types (movies, versions, audio/subtitle tracks)
+│   │   │   ├── overrides.rs # overrides.json read/apply (manual corrections win)
+│   │   │   ├── server.rs    # the admin panel HTTP server (port 8788) + /api/analyze
+│   │   │   ├── analyze.rs   # filename analyzer: rules + bitrate heuristics + Gemini AI
+│   │   │   ├── vidmoly.rs   # Vidmoly remote-upload integration
+│   │   │   └── probe.rs     # ffprobe-over-HTTP media probing
+│   ├── tenbit-web/          # Cloudflare Worker + React (the public site)
+│   │   ├── worker/index.ts  # the Worker: API routes, media proxy, KV reads, vidmoly
+│   │   └── src/             # React SPA (home, movie details, dark/light themes)
+│   └── tenbit-admin/        # React admin panel, built to dist/ and served by tenbit serve
+│
+├── docs/                    # this documentation
+├── run-mac.sh               # launchd-managed start/stop/restart of the admin panel (Mac)
+├── sync.sh                  # one-shot CLI sync with hardcoded credentials
+├── download-trailers.sh     # yt-dlp + ffmpeg trailer pipeline (run on a VPS)
+└── shared/types/            # shared TS types used by web + admin
+```
+
+## Data flow: ingest
+
+1. `tenbit sync` lists the HF bucket tree (`/api/buckets/.../tree?recursive=1`).
+2. Movie **folders** are grouped by folder name; files inside are classified
+   (video, poster, nfo, trailer, subtitle).
+3. Each video file is **probed without downloading**: ffprobe reads remote media
+   over HTTP range requests (only headers + index at the start of the file).
+   Probes are cached so unchanged movies are never re-probed.
+4. Movies are **enriched with TMDb**: the filename is parsed (title/year), TMDb is
+   searched, and the best match's poster/backdrop/overview/rating/genres are stored.
+   `overrides.json` corrections are applied afterwards and always win.
+5. **Multiple versions** (different qualities of the same movie, e.g. 1080p + 4K)
+   are merged into one movie entry with a `versions` array when they share a
+   TMDb id **or** the same title + year (title fallback — covers duplicates that
+   never matched TMDb). The merge pipeline is shared between sync and the admin
+   publish path (`apply_merges_and_overrides`), so a TMDb re-match in the admin
+   panel merges instantly, without a sync. Same-titled movies matched to
+   different TMDb entries are never merged by title.
+5b. **Gemini smart-match:** when TMDb's rules-based search finds nothing,
+   Gemini (`GEMINI_API_KEY`) identifies the movie from the raw filename and
+   the search is retried with the canonical title (`analyze::gemini_identify_movie`).
+6. The manifest is written to `manifest.json` locally **and pushed to Cloudflare KV**
+   (`wrangler`-style REST with CF_API_TOKEN) — the KV key `manifest` is what the
+   Worker serves.
+7. Trailers: the CLI reads the bucket's `trailers/` folder, matches trailer files to
+   movies by slug/name, and writes the `trailer` field into the manifest.
+
+## Data flow: serve (the Worker)
+
+The public site is one Cloudflare Worker serving static assets + an API. All routes
+in `apps/tenbit-web/worker/index.ts`:
+
+| Route | Purpose |
+|---|---|
+| `/api/manifest` | raw manifest from KV |
+| `/api/movies` | movies list (with versions merged, badges, trailer info) |
+| `/api/movies/:path` | single movie detail |
+| `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
+| `/api/vidmoly` | cached Vidmoly status/embed map for movies |
+| `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co |
+| `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN) |
+
+Everything the browser sees comes from `https://tenbit-web.vivekpereiraalbert.workers.dev`
+— the HF domain is only used server-side inside the worker.
+
+## Data flow: admin panel
+
+`tenbit serve` (port 8788) is a single Rust binary serving both the API and the
+built `tenbit-admin` UI. It:
+
+- runs `sync`/`validate`/`doctor`/`trailers`/`inspect` as child processes and streams
+  their output to a live console (`/api/logs` polling),
+- applies metadata corrections → `overrides.json`,
+- re-matches movies to the correct TMDb id,
+- assigns trailers from the bucket,
+- manages Vidmoly remote uploads + auto-linking (`/api/vidmoly/*`),
+- exposes `/api/analyze` (POST filename + optional size/duration) for the
+  **filename analyzer** tab.
+
+Auth is `Authorization: Bearer TENBIT_ADMIN_TOKEN`. On the VPS it's additionally
+behind a Cloudflare Tunnel; Google OAuth is wired for the public hostname.
+
+## Filename analyzer (`analyze.rs`)
+
+A quality guesser for any video filename — used in the admin panel's **Analyze**
+tab and via `tenbit analyze <filename>` in the CLI. Two passes:
+
+1. **Rules (always, deterministic):**
+   - Resolution tier + exact dimensions from `2160P`/`1080P`/… and `WxH` tokens.
+   - Codec (HEVC / H.264 / AV1 / VP9), HDR flavor (SDR / HDR10 / HDR10+ / Dolby
+     Vision / HLG), bit depth, audio codec + channels (Atmos, TrueHD, DTS-HD MA,
+     EAC3, AC3, AAC…), source (REMUX / BluRay / WEB-DL / WEBRip / HDTV / CAM),
+     container, clean title + year.
+   - **Bitrate estimate** from size ÷ duration (or ~2h assumed runtime) plus a
+     **size-tier sanity check**: it flags when a file's implied bitrate is far
+     above the typical range for its resolution (likely a remux) or far below
+     (likely a soft re-encode).
+   - Composite **quality score (0–100)** → Reference / Premium / High / Good /
+     Fair / Low, plus badges and a confidence figure.
+2. **Gemini AI (optional):** when `GEMINI_API_KEY` is set, the filename + size +
+   duration are sent to Gemini for a structured second opinion. The AI **only
+   fills gaps** — it never overrides a rule-parsed value. Transient errors
+   (429/500/503) fall back silently. Model default `gemini-3.6-flash`, overridable
+   with `GEMINI_MODEL` (Google retires models periodically — see
+   `docs/credentials-and-env.md`).
+
+## Where each piece runs
+
+| Piece | Production home | Why |
+|---|---|---|
+| tenbit serve (admin) | Oracle VPS `140.245.223.105` (systemd, `tenbit`), also the Mac | always-on, small footprint |
+| tenbit-web worker | Cloudflare edge | global, cheap, proxied media |
+| CLI sync | anywhere with the creds (Mac, VPS, CI) | stateless against the bucket |
+
+## Versioning & state files
+
+| File | Owner | Purpose |
+|---|---|---|
+| `manifest.json` | CLI (in CWD) | generated catalog; pushed to KV |
+| `overrides.json` | CLI / admin panel | manual corrections, always win |
+| KV key `manifest` | CLI `kv` push | what the Worker serves |
+| KV key `vidmoly` | serve | cached Vidmoly status/embed map |
+| `~/.tenbit/logs/serve.log` | launchd | admin panel logs |
+| `apps/tenbit-cli/.probe-cache.json` (if present) | scanner | ffprobe cache to skip re-probing |

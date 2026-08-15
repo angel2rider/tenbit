@@ -1,0 +1,2534 @@
+//! Admin web server (`tenbit serve`).
+//!
+//! A small self-contained HTTP server that:
+//! - serves the built admin UI (`apps/tenbit-admin/dist` by default)
+//! - runs CLI commands (sync / validate / doctor) as child processes and
+//!   streams their output to the log bus for live progress in the UI
+//! - exposes the overrides API so metadata can be corrected from the browser
+//! - exposes TMDb search / re-match and trailer assignment endpoints
+//!
+//! Optional auth: set `TENBIT_ADMIN_TOKEN` and every `/api/*` request must
+//! include `Authorization: Bearer <token>`. The UI itself can additionally be
+//! locked behind Cloudflare Access in front of the tunnel.
+
+use std::os::unix::fs::OpenOptionsExt;
+use std::process::Stdio;
+use std::sync::Arc;
+
+use anyhow::{Context, Result};
+use axum::extract::{Path as AxPath, Query, State};
+use axum::http::{header, StatusCode};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use chrono::Utc;
+use rust_embed::RustEmbed;
+use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::sync::Mutex;
+
+use crate::log;
+use crate::manifest::{self, Manifest, Movie};
+use crate::overrides::{self, Overrides};
+use crate::tmdb::TmdbClient;
+use crate::vidmoly;
+
+/// The built admin UI, embedded into the binary at compile time.
+/// Built from `apps/tenbit-admin` with `npm run build`.
+#[derive(RustEmbed)]
+#[folder = "../tenbit-admin/dist/"]
+struct AdminAssets;
+
+// ---------------------------------------------------------------------------
+// App state
+// ---------------------------------------------------------------------------
+
+/// Google OAuth configuration, loaded from env:
+///   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI / GOOGLE_ALLOWED_EMAIL
+#[derive(Clone)]
+pub struct GoogleAuth {
+    pub client_id: String,
+    pub client_secret: String,
+    pub redirect_uri: String,
+    pub allowed_email: Option<String>,
+}
+
+impl GoogleAuth {
+    /// Build config from env — `None` if Google login is not configured.
+    fn from_env() -> Option<Self> {
+        let client_id = std::env::var("GOOGLE_CLIENT_ID").ok()?;
+        let client_secret = std::env::var("GOOGLE_CLIENT_SECRET").ok()?;
+        let redirect_uri = std::env::var("GOOGLE_REDIRECT_URI")
+            .unwrap_or_else(|_| "https://admin.thegt.dpdns.org/api/auth/callback".to_string());
+        let allowed_email = std::env::var("GOOGLE_ALLOWED_EMAIL").ok();
+        Some(Self {
+            client_id,
+            client_secret,
+            redirect_uri,
+            allowed_email,
+        })
+    }
+}
+
+/// An active admin session (created after Google login).
+/// Persisted to `sessions.json` so restarts don't log the user out.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub email: String,
+    pub expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Clone)]
+pub struct AppState {
+    pub sync: Arc<Mutex<SyncState>>,
+    pub token: Option<String>,
+    pub google: Option<GoogleAuth>,
+    pub sessions: Arc<Mutex<std::collections::HashMap<String, Session>>>,
+    pub pending_states: Arc<Mutex<std::collections::HashMap<String, chrono::DateTime<chrono::Utc>>>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Default)]
+pub struct SyncState {
+    pub running: bool,
+    pub command: Option<String>,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+    pub last_ok: Option<bool>,
+}
+
+
+// ---------------------------------------------------------------------------
+// Request / response models
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+pub struct RunRequest {
+    /// Top-level CLI command: sync | validate | doctor | trailers | manifest | inspect | vidmoly
+    pub command: String,
+    /// Vidmoly subcommand: status | sync | upload | link | unlink | mark-ready
+    #[serde(default)]
+    pub sub: Option<String>,
+    /// Movie ID or title (inspect / vidmoly upload / link / unlink / mark-ready)
+    #[serde(default)]
+    pub target: Option<String>,
+    /// Vidmoly file code (vidmoly link)
+    #[serde(default)]
+    pub file_code: Option<String>,
+    /// YouTube URL (trailer fetch)
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub force: bool,
+}
+
+impl RunRequest {
+    /// Full command id, e.g. "vidmoly sync" — matches a CommandSpec id.
+    fn full_id(&self) -> String {
+        match &self.sub {
+            Some(s) if !s.is_empty() => format!("{} {}", self.command, s),
+            _ => self.command.clone(),
+        }
+    }
+}
+
+/// A CLI command the admin UI can run, described for the generic runner.
+/// `group`/`why`/`effects`/`cost` are plain-language strings the admin UI
+/// renders so the user understands what a command does *before* running it.
+#[derive(Debug, Serialize)]
+pub struct CommandSpec {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    /// Grouping shown in the admin UI (Library / Diagnostics / Trailers / Vidmoly).
+    pub group: &'static str,
+    /// When you'd use this — plain language.
+    pub why: &'static str,
+    /// What running it actually does.
+    pub effects: &'static str,
+    /// Time / API budget / side-effect cost.
+    pub cost: &'static str,
+    #[serde(default)]
+    pub force: bool,
+    /// Require an extra "tap again to confirm" in the UI (destructive / irreversible).
+    #[serde(default)]
+    pub confirm: bool,
+    #[serde(default)]
+    pub args: Vec<CommandArgSpec>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CommandArgSpec {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub placeholder: &'static str,
+    #[serde(default)]
+    pub required: bool,
+}
+
+/// Catalog of every CLI command exposed to the admin panel. Adding a new CLI
+/// command here (plus a `build_args` arm) makes it available in the admin UI
+/// automatically — no per-command endpoints needed.
+pub fn command_catalog() -> Vec<CommandSpec> {
+    vec![
+        CommandSpec {
+            id: "sync",
+            label: "Sync library",
+            description: "Scan the HF bucket, probe media, enrich with TMDb and publish the library to the live site.",
+            group: "Library",
+            why: "You added, renamed or removed a movie file (or trailer) in the bucket and want the website to reflect it.",
+            effects: "Scans the bucket, probes every media file, matches TMDb metadata, regenerates the manifest, and publishes everything to Cloudflare KV — the live site updates instantly.",
+            cost: "Takes a few minutes with a full library. No vidmoly API cost. New/changed files only (incremental).",
+            force: true,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "validate",
+            label: "Validate manifest",
+            description: "Check the manifest for broken entries, missing posters and missing movie files.",
+            group: "Diagnostics",
+            why: "Something looks broken — a movie page fails, posters are missing, or metadata seems off.",
+            effects: "Checks every manifest entry against the bucket and reports issues. Changes nothing.",
+            cost: "Free, read-only, usually fast.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "doctor",
+            label: "System doctor",
+            description: "Check the environment: HF token, bucket access, TMDb key, ffprobe.",
+            group: "Diagnostics",
+            why: "The admin panel or website isn't working and you're not sure why.",
+            effects: "Verifies every credential and tool the system needs (Hugging Face, TMDb, ffprobe) and reports what's missing or broken.",
+            cost: "Free, read-only, seconds.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "trailers",
+            label: "Trailer status",
+            description: "Show which movies have trailers and the exact filename each movie needs.",
+            group: "Trailers",
+            why: "You want to know which movies still need a trailer, or the exact filename a trailer must have before uploading it to the trailers/ folder.",
+            effects: "Lists every movie, its current trailer, and the exact filename to use. Safe to run any time.",
+            cost: "Free, read-only.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "trailer fetch",
+            label: "Fetch trailer from YouTube",
+            description: "Download a YouTube trailer (max 1080p, mp4) and upload it to the bucket's trailers/ folder automatically.",
+            group: "Trailers",
+            why: "You found a trailer on YouTube and want it on the site without manually downloading, renaming and uploading.",
+            effects: "Downloads the YouTube video with yt-dlp (capped at 1080p, mp4), uploads it to trailers/<slug>.mp4 in the bucket using the hf CLI, and deletes the temp file. Run Sync afterwards to publish it.",
+            cost: "Downloads ~20–100 MB. Requires yt-dlp and the hf CLI on the server.",
+            force: false,
+            confirm: false,
+            args: vec![
+                CommandArgSpec {
+                    key: "url",
+                    label: "YouTube URL",
+                    placeholder: "https://www.youtube.com/watch?v=…",
+                    required: true,
+                },
+                CommandArgSpec {
+                    key: "target",
+                    label: "Movie (id or title)",
+                    placeholder: "e.g. Interstellar — sets the trailer filename",
+                    required: true,
+                },
+            ],
+        },
+        CommandSpec {
+            id: "manifest",
+            label: "Regenerate manifest",
+            description: "Generate manifest.json from existing data without a full rescan.",
+            group: "Library",
+            why: "You fixed metadata in the admin panel and want the manifest rebuilt from existing data without re-probing everything.",
+            effects: "Rebuilds manifest.json from cached data (no media probing) and publishes to KV.",
+            cost: "Fast. Uses existing probe data.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "inspect",
+            label: "Inspect a movie",
+            description: "Show a movie's full technical + metadata details.",
+            group: "Diagnostics",
+            why: "A movie's page shows wrong info (resolution, HDR, audio tracks) and you want the raw technical details.",
+            effects: "Prints the movie's complete technical and metadata details to the console below.",
+            cost: "Free, read-only.",
+            force: false,
+            confirm: false,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie",
+                placeholder: "Movie ID or title",
+                required: true,
+            }],
+        },
+        CommandSpec {
+            id: "vidmoly status",
+            label: "Vidmoly status",
+            description: "Show account info + per-movie encode status.",
+            group: "Vidmoly",
+            why: "You want to see which movies have in-browser encodes and what state they're in.",
+            effects: "Shows vidmoly account usage plus the encode status of every movie (from cached local state).",
+            cost: "Free — served from local state, no API calls.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "vidmoly sync",
+            label: "Vidmoly sync",
+            description: "Fetch file list, auto-link movies, refresh statuses, push to KV.",
+            group: "Vidmoly",
+            why: "You want to check all encodes for updates, auto-link new files to movies, and refresh statuses.",
+            effects: "Fetches the file list (cached), auto-links movies to matching encodes, refreshes stale statuses in one batched request, prunes dead entries and publishes to KV.",
+            cost: "~1–3 vidmoly API requests when caches are stale, 0 when fresh. Force bypasses cooldowns and spends more (50/day limit).",
+            force: true,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "vidmoly upload",
+            label: "Vidmoly upload",
+            description: "Queue a remote upload to vidmoly (spends 1 API request). Multi-version movies use the SMALLEST file.",
+            group: "Vidmoly",
+            why: "You want a movie to be watchable in the browser — vidmoly downloads it from your worker and encodes it.",
+            effects: "Queues a remote upload. Vidmoly fetches the movie from your worker and encodes it — typically hours to days. Movies with multiple versions automatically upload the smallest file, so the encode finishes faster.",
+            cost: "Spends 1 API request (50/day).",
+            force: false,
+            confirm: false,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie",
+                placeholder: "Movie ID or title",
+                required: true,
+            }],
+        },
+        CommandSpec {
+            id: "vidmoly link",
+            label: "Vidmoly link",
+            description: "Link a movie to an existing vidmoly file code.",
+            group: "Vidmoly",
+            why: "You have a file code from the vidmoly dashboard and want to attach it to a movie manually (e.g. the auto-link matched the wrong encode).",
+            effects: "Links the movie to the given file code so the site can play it. Status is refreshed on the next sync.",
+            cost: "Free to set — no API call.",
+            force: false,
+            confirm: false,
+            args: vec![
+                CommandArgSpec {
+                    key: "target",
+                    label: "Movie",
+                    placeholder: "Movie ID or title",
+                    required: true,
+                },
+                CommandArgSpec {
+                    key: "file_code",
+                    label: "File code",
+                    placeholder: "e.g. a1b2c3d4e5f6",
+                    required: true,
+                },
+            ],
+        },
+        CommandSpec {
+            id: "vidmoly unlink",
+            label: "Vidmoly unlink",
+            description: "Remove the vidmoly link for a movie.",
+            group: "Vidmoly",
+            why: "A movie is linked to the wrong encode, or you want to remove its Watch-in-Browser button.",
+            effects: "Removes the vidmoly entry for the movie and publishes the change to the live site.",
+            cost: "Free.",
+            force: false,
+            confirm: false,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie",
+                placeholder: "Movie ID or title",
+                required: true,
+            }],
+        },
+        CommandSpec {
+            id: "vidmoly mark-ready",
+            label: "Vidmoly mark ready",
+            description: "Force-mark entries as ready (no API calls). Leave Movie empty to mark ALL entries.",
+            group: "Vidmoly",
+            why: "You verified an encode works on the vidmoly dashboard but the site still shows it as encoding.",
+            effects: "Force-marks the movie's entries as ready so the Watch-in-Browser button appears. With no movie, marks EVERY entry ready and publishes to KV.",
+            cost: "Free — no API calls.",
+            force: false,
+            confirm: true,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie (optional)",
+                placeholder: "Movie ID or title — empty = all",
+                required: false,
+            }],
+        },
+    ]
+}
+
+/// Validate a RunRequest against the catalog; returns an error message on failure.
+fn run_request_error(req: &RunRequest) -> Option<String> {
+    let id = req.full_id();
+    let spec = command_catalog().into_iter().find(|s| s.id == id)?;
+    for a in &spec.args {
+        if !a.required {
+            continue;
+        }
+        let present = match a.key {
+            "target" => req.target.as_deref().map(|t| !t.trim().is_empty()).unwrap_or(false),
+            "file_code" => req.file_code.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false),
+            "url" => req.url.as_deref().map(|u| !u.trim().is_empty()).unwrap_or(false),
+            _ => true,
+        };
+        if !present {
+            return Some(format!("{} requires '{}'", id, a.label));
+        }
+    }
+    None
+}
+
+#[derive(Debug, Serialize)]
+pub struct RunAccepted {
+    pub started: bool,
+    pub command: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LogResponse {
+    pub lines: Vec<log::LogLine>,
+    pub next: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StatusResponse {
+    pub version: &'static str,
+    pub auth_required: bool,
+    pub google_auth: bool,
+    pub authed: bool,
+    pub hf_token_set: bool,
+    pub hf_bucket: String,
+    pub tmdb_configured: bool,
+    pub ffprobe_present: bool,
+    pub ui_built: bool,
+    pub manifest: Option<ManifestSummary>,
+    pub sync: SyncState,
+    pub overrides_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ManifestSummary {
+    pub generated_at: String,
+    pub total_movies: usize,
+    pub total_size: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MoviesResponse {
+    pub movies: Vec<MovieView>,
+    pub manifest_generated_at: Option<String>,
+}
+
+/// `noMerge` is camelCase on purpose — the admin UI reads it as-is.
+#[allow(non_snake_case)]
+#[derive(Debug, Serialize)]
+pub struct MovieView {
+    #[serde(flatten)]
+    pub movie: Movie,
+    pub overridden: bool,
+    pub hidden: bool,
+    /// From the override: whether this movie is flagged no-merge (split).
+    #[serde(default)]
+    pub noMerge: bool,
+}
+
+/// CamelCase fields are intentional — MoviePatch mirrors the admin UI's
+/// JSON payloads (and MovieView's flatten of Movie).
+#[allow(non_snake_case)]
+#[derive(Debug, Deserialize)]
+pub struct MoviePatch {
+    pub title: Option<String>,
+    pub year: Option<u32>,
+    pub tmdbId: Option<u32>,
+    pub overview: Option<String>,
+    pub genres: Option<Vec<String>>,
+    pub rating: Option<f64>,
+    pub poster: Option<String>,
+    pub backdrop: Option<String>,
+    pub badges: Option<Vec<String>>,
+    pub trailer: Option<String>,
+    pub hidden: Option<bool>,
+    pub noMerge: Option<bool>,
+    pub versions: Option<std::collections::HashMap<String, overrides::VersionOverride>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TmdbSearchQuery {
+    pub q: String,
+    pub year: Option<u32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TmdbSearchHit {
+    pub id: u32,
+    pub title: String,
+    pub year: Option<u32>,
+    pub overview: String,
+    pub poster: Option<String>,
+    pub rating: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RematchRequest {
+    pub movie_id: String,
+    pub tmdb_id: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RematchResponse {
+    pub ok: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AssignTrailerRequest {
+    pub movie_id: String,
+    pub trailer: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TrailersResponse {
+    pub movies: Vec<TrailerStatus>,
+    pub available: Vec<String>,
+    pub overrides: std::collections::HashMap<String, Option<String>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TrailerStatus {
+    pub id: String,
+    pub title: String,
+    pub current: Option<String>,
+    pub expected: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VersionEditRequest {
+    pub stream: String,
+    pub label: Option<String>,
+    pub hidden: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VidmolyOverview {
+    pub account: Option<VidmolyAccountView>,
+    pub movies: Vec<VidmolyMovieView>,
+    pub updated_at: Option<String>,
+    pub quota: Option<VidmolyQuotaView>,
+    /// True when VIDMOLY_API_KEY is set on the server. Independent of the
+    /// account cache — the cache can be empty (budget exhausted / not synced
+    /// yet) even though the key is configured.
+    pub configured: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VidmolyQuotaView {
+    pub limit: u32,
+    pub used_today: u32,
+    pub remaining_today: i64,
+    pub date: String,
+    pub exhausted: bool,
+    /// True when the reading is stale (old date / old age) — vidmoly only
+    /// reports the real counters in 429-exhausted responses, so between
+    /// daily resets the recorded numbers can be from yesterday. When stale,
+    /// "exhausted" is meaningless and a probe call is allowed.
+    pub stale: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VidmolyAccountView {
+    pub login: String,
+    pub email: String,
+    pub storage_used: u64,
+    pub storage_left: u64,
+    pub files: usize,
+    /// True when `storage_used` is our own estimate (sum of source file sizes
+    /// mirrored to vidmoly) rather than vidmoly's reported number. Vidmoly's
+    /// `account/info` storage figures are unreliable (it reported ~113 MB for
+    /// an account holding dozens of multi-GB films), so we prefer our data.
+    pub storage_estimated: bool,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Serialize)]
+pub struct VidmolyMovieView {
+    pub id: String,
+    pub title: String,
+    pub year: u32,
+    pub poster: Option<String>,
+    pub backdrop: Option<String>,
+    pub tmdbPosterUrl: Option<String>,
+    pub tmdbBackdropUrl: Option<String>,
+    pub versions: Vec<VidmolyVersionView>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VidmolyVersionView {
+    pub id: String,
+    pub label: String,
+    pub resolution: String,
+    pub stream: String,
+    pub vidmoly: Option<vidmoly::VidmolyEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VidmolyUploadRequest {
+    pub movie_id: String,
+    /// Optional version stream path. Defaults to the movie's primary stream.
+    pub version_stream: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VidmolyLinkRequest {
+    pub movie_id: String,
+    pub file_code: String,
+    pub version_stream: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VidmolyUnlinkRequest {
+    pub movie_id: String,
+    pub version_stream: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Server entry point
+// ---------------------------------------------------------------------------
+
+pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Result<()> {
+    log::reset();
+    log::emit_line(format!(
+        "🎬 tenbit admin server starting (v{})",
+        env!("CARGO_PKG_VERSION")
+    ));
+
+    let token = std::env::var("TENBIT_ADMIN_TOKEN").ok();
+    let google = GoogleAuth::from_env();
+
+    let sessions = load_sessions();
+    if !sessions.is_empty() {
+        log::emit_line(format!(
+            "Auth: {} persisted session(s) restored",
+            sessions.len()
+        ));
+    }
+    let state = AppState {
+        sync: Arc::new(Mutex::new(SyncState::default())),
+        token,
+        google,
+        sessions: Arc::new(Mutex::new(sessions)),
+        pending_states: Arc::new(Mutex::new(std::collections::HashMap::new())),
+    };
+
+    let ui_built = AdminAssets::get("index.html").is_some();
+    log::emit_line(format!("Serving admin UI from embedded assets (built: {})", ui_built));
+
+    // Auth: these routes are public (needed to start the login flow).
+    // status is public too so the UI can show the right login screen.
+    let public_api = Router::new()
+        .route("/status", get(status_handler))
+        .route("/auth/login", get(google_login_handler))
+        .route("/auth/callback", get(google_callback_handler))
+        .route("/auth/logout", post(google_logout_handler))
+        .with_state(state.clone());
+
+    // Note: axum can't have a `{*id}` catch-all followed by more segments,
+    // so all `/movies/*` routes (detail, patch, delete, split, versions) are
+    // handled by `movies_router` which dispatches on method + path suffix.
+    let protected_api = Router::new()
+        .route("/logs", get(logs_handler))
+        .route("/run", post(run_handler))
+        .route("/commands", get(commands_handler))
+        .route("/movies", get(movies_handler))
+        .route("/movies/{*rest}", axum::routing::any(movies_router))
+        .route("/tmdb/search", get(tmdb_search_handler))
+        .route("/tmdb/rematch", post(tmdb_rematch_handler))
+        .route("/analyze", post(analyze_handler))
+        .route("/trailers", get(trailers_handler))
+        .route("/trailers/assign", post(trailers_assign_handler))
+        .route("/publish", post(publish_handler))
+        .route("/vidmoly", get(vidmoly_overview_handler))
+        .route("/vidmoly/upload", post(vidmoly_upload_handler))
+        .route("/vidmoly/refresh", post(vidmoly_refresh_handler))
+        .route("/vidmoly/mark-ready", post(vidmoly_mark_ready_handler))
+        .route("/vidmoly/link", post(vidmoly_link_handler))
+        .route("/vidmoly/unlink", post(vidmoly_unlink_handler))
+        .route("/vidmoly/remove-failed", post(vidmoly_remove_failed_handler))
+        .with_state(state.clone());
+
+    // Protect the API only if some auth method is configured.
+    let auth_enabled = state.token.is_some() || state.google.is_some();
+    let protected_api = if auth_enabled {
+        protected_api.layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            auth_middleware,
+        ))
+    } else {
+        protected_api
+    };
+
+    let api = public_api
+        .merge(protected_api)
+        // Never let Cloudflare (or any proxy/browser) cache API responses.
+        // The admin tunnel sits behind a Cloudflare zone whose cache rules
+        // were serving 4-hour-old JSON (the stale-poster bug: a rematch
+        // updated the server but the edge kept answering with the old movie).
+        // API data must always be fetched fresh from the server.
+        .layer(axum::middleware::from_fn(no_store_middleware));
+
+    // Static UI: serve embedded assets with SPA fallback to index.html
+    let app = Router::new()
+        .nest("/api", api)
+        .fallback(serve_embedded_ui);
+
+    let addr = format!("{}:{}", host, port);
+    let listener = tokio::net::TcpListener::bind(&addr)
+        .await
+        .with_context(|| format!("Failed to bind {addr}"))?;
+
+    log::emit_line(format!("Listening on http://{addr}"));
+    if let Some(g) = &state.google {
+        log::emit_line(format!(
+            "Auth: Google login enabled (redirect: {})",
+            g.redirect_uri
+        ));
+    } else if state.token.is_some() {
+        log::emit_line("Auth: bearer token required (TENBIT_ADMIN_TOKEN set)".to_string());
+    } else {
+        log::emit_line("Auth: none (set TENBIT_ADMIN_TOKEN or GOOGLE_CLIENT_ID to protect the API)".to_string());
+    }
+    log::emit_line("Ready. 🍿".to_string());
+
+    axum::serve(listener, app)
+        .await
+        .context("Server terminated")?;
+    Ok(())
+}
+
+/// Serve a file from the embedded admin UI. Falls back to `index.html` for
+/// any path without a matching asset (SPA routing).
+async fn serve_embedded_ui(req: axum::extract::Request) -> Response {
+    let path = req.uri().path().trim_start_matches('/');
+    let path = if path.is_empty() { "index.html" } else { path };
+
+    let asset = AdminAssets::get(path).or_else(|| AdminAssets::get("index.html"));
+
+    match asset {
+        Some(file) => {
+            let mime = mime_for_path(path);
+            let body = file.data.into_owned();
+            ([(header::CONTENT_TYPE, mime)], body).into_response()
+        }
+        None => {
+            let msg = ui_not_built_html();
+            (
+                [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+                msg,
+            )
+                .into_response()
+        }
+    }
+}
+
+fn mime_for_path(path: &str) -> &'static str {
+    let ext = path.rsplit('.').next().unwrap_or("").to_lowercase();
+    match ext.as_str() {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript",
+        "css" => "text/css",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        _ => "application/octet-stream",
+    }
+}
+
+fn ui_not_built_html() -> String {
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Tenbit Admin</title>\n<style>body{font-family:system-ui;background:#0c0a09;color:#f0ede8;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}\n.card{text-align:center;padding:40px;border:1px solid rgba(200,148,92,.2);border-radius:20px;background:rgba(200,148,92,.04)}\nh1{color:#c8945c;margin-top:0}code{background:rgba(255,255,255,.06);padding:2px 8px;border-radius:6px}</style></head>\n<body><div class=\"card\"><h1>🎬 Tenbit Admin</h1>\n<p>The admin UI is not built yet — rebuild it and recompile:</p>\n<p><code>cd apps/tenbit-admin && npm install && npm run build</code></p>\n</div></body></html>".to_string()
+}
+
+// ---------------------------------------------------------------------------
+// No-store middleware: force every /api/* response to bypass caches.
+// ---------------------------------------------------------------------------
+
+async fn no_store_middleware(req: axum::extract::Request, next: Next) -> Response {
+    let mut resp = next.run(req).await;
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store, max-age=0"),
+    );
+    resp
+}
+
+// Auth middleware
+// ---------------------------------------------------------------------------
+
+async fn auth_middleware(
+    State(state): State<AppState>,
+    req: axum::extract::Request,
+    next: Next,
+) -> Response {
+    if is_authed(&state, req.headers()).await {
+        next.run(req).await
+    } else {
+        (StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "error": "unauthorized" }))).into_response()
+    }
+}
+
+/// Is this request authenticated? Either a valid bearer token (TENBIT_ADMIN_TOKEN)
+/// or a valid Google session cookie.
+async fn is_authed(state: &AppState, headers: &axum::http::HeaderMap) -> bool {
+    // No auth configured → everything is allowed.
+    if state.token.is_none() && state.google.is_none() {
+        return true;
+    }
+
+    // Bearer token path
+    if let Some(expected) = &state.token {
+        let provided = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .map(|t| t.to_string());
+        if provided.as_deref() == Some(expected.as_str()) {
+            return true;
+        }
+    }
+
+    // Google session cookie path
+    if state.google.is_some() {
+        if let Some(sid) = session_cookie_value(headers) {
+            let sessions = state.sessions.lock().await;
+            if let Some(s) = sessions.get(&sid) {
+                if s.expires_at > chrono::Utc::now() {
+                    return true;
+                }
+            }
+        }
+    }
+
+    false
+}
+
+/// Read the `tenbit_session` cookie value from a request, if present.
+fn session_cookie_value(headers: &axum::http::HeaderMap) -> Option<String> {
+    let cookie = headers.get(header::COOKIE)?.to_str().ok()?;
+    for part in cookie.split(';') {
+        let part = part.trim();
+        if let Some((k, v)) = part.split_once('=') {
+            if k.trim() == "tenbit_session" {
+                return Some(v.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Handlers
+// ---------------------------------------------------------------------------
+
+async fn status_handler(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> impl IntoResponse {
+    let manifest = load_manifest().ok();
+    let overrides = Overrides::load().unwrap_or_default();
+    let sync = state.sync.lock().await.clone();
+    let authed = is_authed(&state, &headers).await;
+
+    Json(StatusResponse {
+        version: env!("CARGO_PKG_VERSION"),
+        auth_required: state.token.is_some() || state.google.is_some(),
+        google_auth: state.google.is_some(),
+        authed,
+        hf_token_set: std::env::var("HF_TOKEN").is_ok(),
+        hf_bucket: std::env::var("HF_BUCKET")
+            .unwrap_or_else(|_| "Angelrider/test".to_string()),
+        tmdb_configured: std::env::var("TMDB_API_KEY").is_ok(),
+        ffprobe_present: ffprobe_present(),
+        ui_built: AdminAssets::get("index.html").is_some(),
+        manifest: manifest.as_ref().map(|m| ManifestSummary {
+            generated_at: m.generated_at.clone(),
+            total_movies: m.total_movies,
+            total_size: m.total_size,
+        }),
+        sync,
+        overrides_count: overrides.movies.len(),
+    })
+}
+
+async fn logs_handler(Query(q): Query<std::collections::HashMap<String, String>>) -> impl IntoResponse {
+    let after = q.get("after").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let lines = log::lines_after(after);
+    let next = log::latest_seq();
+    Json(LogResponse { lines, next })
+}
+
+/// GET /api/commands — the catalog of runnable CLI commands for the admin UI.
+async fn commands_handler() -> Response {
+    Json(command_catalog()).into_response()
+}
+
+async fn run_handler(
+    State(state): State<AppState>,
+    Json(req): Json<RunRequest>,
+) -> Response {
+    // Whitelist commands against the catalog — never pass user input to a shell.
+    if let Some(err) = run_request_error(&req) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": err })),
+        )
+            .into_response();
+    }
+
+    let mut sync = state.sync.lock().await;
+    if sync.running {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "a command is already running" })),
+        )
+            .into_response();
+    }
+
+    let command = req.full_id();
+
+    *sync = SyncState {
+        running: true,
+        command: Some(command.clone()),
+        started_at: Some(Utc::now().to_rfc3339()),
+        finished_at: None,
+        last_ok: None,
+    };
+    drop(sync);
+
+    let command_for_task = command.clone();
+    let state_for_task = state.clone();
+    tokio::spawn(async move {
+        let args = build_args(&req);
+        log::emit_line(format!(
+            "▶ Running `tenbit {}`",
+            args.join(" ")
+        ));
+        let result = spawn_and_stream(&state_for_task, &command_for_task, &args).await;
+        log::emit_line(if result {
+            "✅ Command finished OK".to_string()
+        } else {
+            "❌ Command finished with errors".to_string()
+        });
+
+        let mut sync = state_for_task.sync.lock().await;
+        sync.running = false;
+        sync.finished_at = Some(Utc::now().to_rfc3339());
+        sync.last_ok = Some(result);
+    });
+
+    Json(RunAccepted {
+        started: true,
+        command,
+    })
+    .into_response()
+}
+
+/// Build the argv for `tenbit <...>` from a validated RunRequest.
+fn build_args(req: &RunRequest) -> Vec<String> {
+    // trailer fetch has a dedicated shape: trailer-fetch <url> --movie <target>
+    if req.command == "trailer" && req.sub.as_deref() == Some("fetch") {
+        let mut args = vec!["trailer-fetch".to_string()];
+        if let Some(u) = &req.url {
+            if !u.trim().is_empty() {
+                args.push(u.trim().to_string());
+            }
+        }
+        if let Some(t) = &req.target {
+            if !t.trim().is_empty() {
+                args.push("--movie".to_string());
+                args.push(t.trim().to_string());
+            }
+        }
+        return args;
+    }
+
+    let mut args = vec![req.command.clone()];
+    if let Some(s) = &req.sub {
+        if !s.is_empty() {
+            args.push(s.clone());
+        }
+    }
+    if let Some(t) = &req.target {
+        if !t.trim().is_empty() {
+            args.push(t.trim().to_string());
+        }
+    }
+    if let Some(c) = &req.file_code {
+        if !c.trim().is_empty() {
+            args.push(c.trim().to_string());
+        }
+    }
+    if req.force {
+        args.push("--force".to_string());
+    }
+    args
+}
+
+/// Spawn `tenbit <args>` as a child process and stream its stdout + stderr
+/// into the log bus line by line. Returns true if the exit status was success.
+async fn spawn_and_stream(_state: &AppState, _command: &str, args: &[String]) -> bool {
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => {
+            log::emit_line(format!("✗ Cannot find own binary: {e}"));
+            return false;
+        }
+    };
+
+    let mut child = match tokio::process::Command::new(&exe)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            log::emit_line(format!("✗ Failed to spawn `tenbit {}`: {e}", args.join(" ")));
+            return false;
+        }
+    };
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    let mut tasks = Vec::new();
+    if let Some(out) = stdout {
+        tasks.push(tokio::spawn(async move {
+            let mut reader = BufReader::new(out).lines();
+            while let Ok(Some(line)) = reader.next_line().await {
+                log::emit_line(clean_line(&line));
+            }
+        }));
+    }
+    if let Some(err) = stderr {
+        tasks.push(tokio::spawn(async move {
+            let mut reader = BufReader::new(err).lines();
+            while let Ok(Some(line)) = reader.next_line().await {
+                log::emit_line(clean_line(&line));
+            }
+        }));
+    }
+
+    let status = child.wait().await;
+    for t in tasks {
+        let _ = t.await;
+    }
+
+    match status {
+        Ok(s) => s.success(),
+        Err(e) => {
+            log::emit_line(format!("✗ Command failed to run: {e}"));
+            false
+        }
+    }
+}
+
+/// Progress bars use \r and ANSI codes — strip to plain text for the UI.
+fn clean_line(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\r' {
+            continue;
+        }
+        if c == '\u{1b}' {
+            // consume until 'm' (ANSI color sequence) or other terminator
+            while let Some(&n) = chars.peek() {
+                chars.next();
+                if n == 'm' || n == 'K' || n == 'A' || n == 'B' || n == 'J' {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out.trim().to_string()
+}
+
+// ---------------------------------------------------------------------------
+// Movies + overrides
+// ---------------------------------------------------------------------------
+
+fn load_manifest() -> Result<Manifest> {
+    manifest::read_manifest("manifest.json")
+}
+
+/// POST /api/publish — rebuild the manifest from disk + current overrides and
+/// push it to Cloudflare KV **synchronously**, so the admin UI can confirm
+/// "the live site is updated" right away (no sync needed).
+///
+/// This is the same work the background `spawn_kv_publish` does after every
+/// metadata edit — exposed as a route so the user can (a) see it succeed or
+/// fail, and (b) republish manually whenever they want.
+async fn publish_handler() -> Response {
+    match rebuild_and_push_kv().await {
+        Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "ok": false, "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+/// Rebuild the manifest from disk + current overrides and publish it to
+/// Cloudflare KV so the live site reflects admin edits instantly — no sync
+/// needed. Runs the same merge + override pipeline as sync, so a re-match
+/// (e.g. setting the same title/TMDb id on two duplicates) merges them into
+/// one movie immediately, without waiting for the next full sync.
+///
+/// `generated_at` is bumped so clients that poll on it detect the change.
+async fn rebuild_and_push_kv() -> Result<(), anyhow::Error> {
+    let mut manifest = load_manifest()?;
+    let overrides = Overrides::load().unwrap_or_default();
+    let movies = std::mem::take(&mut manifest.movies);
+    manifest.movies = crate::scanner::apply_merges_and_overrides(movies, &overrides);
+    manifest.total_movies = manifest.movies.len();
+    manifest.total_size = manifest
+        .movies
+        .iter()
+        .flat_map(|m| m.versions.iter().map(|v| v.fileSize))
+        .sum();
+    manifest.generated_at = Utc::now().to_rfc3339();
+    crate::scanner::push_to_kv(&manifest).await
+}
+
+/// Fire-and-forget publish: rebuild + push to KV in the background and log
+/// the outcome. Never fails the mutation that triggered it — if KV env vars
+/// are missing (e.g. local dev) it just logs and moves on.
+fn spawn_kv_publish() {
+    tokio::spawn(async {
+        match rebuild_and_push_kv().await {
+            Ok(()) => log::emit_line("✓ Published metadata to KV (live site updated)".to_string()),
+            Err(e) => log::emit_line(format!("~ KV publish skipped: {}", e)),
+        }
+    });
+}
+
+/// Merge a partial patch into the overrides store for a movie id.
+fn apply_patch(movie_id: &str, patch: MoviePatch) -> Result<Overrides> {
+    let mut overrides = Overrides::load()?;
+    let entry = overrides.movies.entry(movie_id.to_string()).or_default();
+
+    if let Some(v) = patch.title {
+        entry.title = Some(v);
+    }
+    if let Some(v) = patch.year {
+        entry.year = Some(v);
+    }
+    if let Some(v) = patch.tmdbId {
+        entry.tmdbId = Some(v);
+    }
+    if let Some(v) = patch.overview {
+        entry.overview = Some(v);
+    }
+    if let Some(v) = patch.genres {
+        entry.genres = Some(v);
+    }
+    if let Some(v) = patch.rating {
+        entry.rating = Some(v);
+    }
+    // Empty string means "clear the override so the auto/TMDb value wins".
+    if let Some(v) = patch.poster {
+        entry.poster = if v.is_empty() { None } else { Some(v) };
+    }
+    if let Some(v) = patch.backdrop {
+        entry.backdrop = if v.is_empty() { None } else { Some(v) };
+    }
+    if let Some(v) = patch.badges {
+        entry.badges = Some(v);
+    }
+    if let Some(v) = patch.trailer {
+        entry.trailer = Some(v);
+    }
+    if let Some(v) = patch.hidden {
+        entry.hidden = Some(v);
+    }
+    if let Some(v) = patch.noMerge {
+        entry.noMerge = Some(v);
+    }
+    if let Some(v) = patch.versions {
+        for (stream, vov) in v {
+            let ve = entry.versions.entry(stream).or_default();
+            if let Some(label) = vov.label {
+                ve.label = Some(label);
+            }
+            if let Some(h) = vov.hidden {
+                ve.hidden = Some(h);
+            }
+        }
+    }
+
+    overrides.save()?;
+    Ok(overrides)
+}
+
+async fn movies_handler() -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "manifest.json not found — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+    let overrides = Overrides::load().unwrap_or_default();
+
+    // Run the same merge + override pipeline as sync/publish so the admin
+    // library reflects re-matches instantly (e.g. two duplicates renamed to
+    // the same title merge into one entry without waiting for a sync).
+    let movies = crate::scanner::apply_merges_and_overrides(manifest.movies, &overrides);
+
+    let views: Vec<MovieView> = movies
+        .iter()
+        .map(|m| {
+            let ov = overrides::resolve_override(&overrides, m);
+            let hidden = ov.and_then(|o| o.hidden).unwrap_or(false);
+            let no_merge = ov.and_then(|o| o.noMerge).unwrap_or(false);
+            MovieView {
+                movie: overrides::effective_movie(m, ov),
+                overridden: ov.is_some(),
+                hidden,
+                noMerge: no_merge,
+            }
+        })
+        .collect();
+
+    Json(MoviesResponse {
+        movies: views,
+        manifest_generated_at: Some(manifest.generated_at),
+    })
+    .into_response()
+}
+
+/// Unified handler for `/api/movies/{*rest}`.
+///
+/// The movie id is a file path (may contain slashes). We split on the last
+/// segment: `/split` and `/versions` are sub-actions; otherwise the whole
+/// rest (minus trailing slash) is the movie id. Method decides the operation.
+async fn movies_router(
+    AxPath(rest): AxPath<Vec<String>>,
+    method: axum::http::Method,
+    State(_state): State<AppState>,
+    body: axum::body::Bytes,
+) -> Response {
+    // Reconstruct the full rest path
+    let full = rest.join("/");
+
+    // Detect sub-actions by trailing segment
+    let (movie_id, action) = if let Some(stripped) = full.strip_suffix("/split") {
+        (stripped.to_string(), "split")
+    } else if let Some(stripped) = full.strip_suffix("/versions") {
+        (stripped.to_string(), "versions")
+    } else {
+        (full.clone(), "")
+    };
+
+    match (method.as_str(), action) {
+        ("GET", "") => movie_get(&movie_id),
+        ("PUT", "") => {
+            let patch: MoviePatch = match serde_json::from_slice(&body) {
+                Ok(p) => p,
+                Err(_) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "error": "invalid JSON body" })),
+                    )
+                        .into_response()
+                }
+            };
+            movie_patch(&movie_id, patch).await
+        }
+        ("DELETE", "") => movie_delete(&movie_id).await,
+        ("POST", "split") => movie_split(&movie_id).await,
+        ("POST", "versions") => {
+            let req: VersionEditRequest = match serde_json::from_slice(&body) {
+                Ok(r) => r,
+                Err(_) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "error": "invalid JSON body" })),
+                    )
+                        .into_response()
+                }
+            };
+            version_edit(&movie_id, req).await
+        }
+        _ => (
+            StatusCode::METHOD_NOT_ALLOWED,
+            Json(serde_json::json!({ "error": "method not allowed" })),
+        )
+            .into_response(),
+    }
+}
+
+fn movie_get(movie_id: &str) -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest" })),
+            )
+                .into_response()
+        }
+    };
+    let overrides = Overrides::load().unwrap_or_default();
+
+    // Same merge + override pipeline as the library list + publish, so a
+    // re-match that merges two entries is reflected in the detail view too
+    // (the merged movie keeps one of the ids; find it after merging).
+    let movies = crate::scanner::apply_merges_and_overrides(manifest.movies, &overrides);
+    let movie = movies.iter().find(|m| m.id == movie_id);
+    let movie = match movie {
+        Some(m) => m,
+        None => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": format!("movie '{movie_id}' not found") })),
+            )
+                .into_response()
+        }
+    };
+    let ov = overrides::resolve_override(&overrides, movie);
+    let hidden = ov.and_then(|o| o.hidden).unwrap_or(false);
+    let no_merge = ov.and_then(|o| o.noMerge).unwrap_or(false);
+    Json(MovieView {
+        movie: overrides::effective_movie(movie, ov),
+        overridden: ov.is_some(),
+        hidden,
+        noMerge: no_merge,
+    })
+    .into_response()
+}
+
+async fn movie_patch(movie_id: &str, patch: MoviePatch) -> Response {
+    match apply_patch(movie_id, patch) {
+        Ok(_) => {
+            spawn_kv_publish();
+            Json(serde_json::json!({ "ok": true, "movieId": movie_id })).into_response()
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn movie_delete(movie_id: &str) -> Response {
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let existed = overrides.movies.remove(movie_id).is_some();
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    Json(serde_json::json!({ "ok": true, "removed": existed })).into_response()
+}
+
+async fn movie_split(movie_id: &str) -> Response {
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let entry = overrides.movies.entry(movie_id.to_string()).or_default();
+    entry.noMerge = Some(true);
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    log::emit_line(format!(
+        "~ Split (noMerge) for \"{}\" is saved — it takes effect on the next sync (merging is a sync-time operation).",
+        movie_id
+    ));
+    Json(serde_json::json!({ "ok": true, "movieId": movie_id, "noMerge": true })).into_response()
+}
+
+async fn version_edit(movie_id: &str, req: VersionEditRequest) -> Response {
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let entry = overrides.movies.entry(movie_id.to_string()).or_default();
+    let ve = entry.versions.entry(req.stream.clone()).or_default();
+    if let Some(label) = req.label {
+        ve.label = Some(label);
+    }
+    if let Some(h) = req.hidden {
+        ve.hidden = Some(h);
+    }
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    Json(serde_json::json!({ "ok": true, "movieId": movie_id, "stream": req.stream })).into_response()
+}
+
+// ---------------------------------------------------------------------------
+// TMDb
+// ---------------------------------------------------------------------------
+
+async fn tmdb_search_handler(Query(q): Query<TmdbSearchQuery>) -> Response {
+    let key = match std::env::var("TMDB_API_KEY") {
+        Ok(k) => k,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "TMDB_API_KEY not set" })),
+            )
+                .into_response()
+        }
+    };
+    let client = match TmdbClient::new(&key) {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    // A pure-numeric query is a TMDb ID — fetch that film directly instead of
+    // running a text search, so you can search by TMDb title # (e.g.
+    // "859987") to grab the exact movie you want.
+    if let Ok(tmdb_id) = q.q.trim().parse::<u32>() {
+        match client.get_movie_details(tmdb_id).await {
+            Ok(d) => {
+                let hits = vec![TmdbSearchHit {
+                    id: d.id,
+                    title: d.title,
+                    year: crate::tmdb::TmdbClient::extract_year(&d.release_date),
+                    overview: d.overview,
+                    poster: d
+                        .poster_path
+                        .as_ref()
+                        .map(|p| TmdbClient::poster_url(p, "w342")),
+                    rating: d.vote_average,
+                }];
+                return Json(serde_json::json!({ "results": hits })).into_response();
+            }
+            Err(e) => {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({
+                        "error": format!("No TMDb movie with ID {tmdb_id}: {e}")
+                    })),
+                )
+                    .into_response();
+            }
+        }
+    }
+    match client.search_movie(&q.q, q.year).await {
+        Ok(results) => {
+            let hits: Vec<TmdbSearchHit> = results
+                .into_iter()
+                .take(10)
+                .map(|r| TmdbSearchHit {
+                    id: r.id,
+                    title: r.title,
+                    year: crate::tmdb::TmdbClient::extract_year(&r.release_date),
+                    overview: r.overview,
+                    poster: r
+                        .poster_path
+                        .as_ref()
+                        .map(|p| TmdbClient::poster_url(p, "w342")),
+                    rating: r.vote_average,
+                })
+                .collect();
+            Json(serde_json::json!({ "results": hits })).into_response()
+        }
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn tmdb_rematch_handler(Json(req): Json<RematchRequest>) -> Response {
+    let key = match std::env::var("TMDB_API_KEY") {
+        Ok(k) => k,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "TMDB_API_KEY not set" })),
+            )
+                .into_response()
+        }
+    };
+    let client = match TmdbClient::new(&key) {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let details = match client.get_movie_details(req.tmdb_id).await {
+        Ok(d) => d,
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(RematchResponse {
+                    ok: false,
+                    message: format!("TMDb lookup failed: {e}"),
+                }),
+            )
+                .into_response()
+        }
+    };
+
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(RematchResponse {
+                    ok: false,
+                    message: e.to_string(),
+                }),
+            )
+                .into_response()
+        }
+    };
+    let entry = overrides.movies.entry(req.movie_id.clone()).or_default();
+    entry.tmdbId = Some(details.id);
+    entry.title = Some(details.title.clone());
+    entry.overview = Some(details.overview.clone());
+    entry.genres = Some(details.genres.iter().map(|g| g.name.clone()).collect());
+    entry.rating = details.vote_average;
+    entry.year = TmdbClient::extract_year(&details.release_date);
+    if let Some(p) = &details.poster_path {
+        entry.poster = Some(TmdbClient::poster_url(p, "w500"));
+    }
+    if let Some(b) = &details.backdrop_path {
+        entry.backdrop = Some(TmdbClient::backdrop_url(b, "w1280"));
+    }
+
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(RematchResponse {
+                ok: false,
+                message: e.to_string(),
+            }),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+
+    Json(RematchResponse {
+        ok: true,
+        message: format!("Re-matched to {} (TMDb #{})", details.title, details.id),
+    })
+    .into_response()
+}
+
+// ---------------------------------------------------------------------------
+// Filename analyzer
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+pub struct AnalyzeRequest {
+    /// Video filename to analyze
+    pub filename: String,
+    /// File size in bytes (optional — improves bitrate estimate)
+    #[serde(default)]
+    pub size: Option<u64>,
+    /// Duration in seconds (optional — improves bitrate estimate)
+    #[serde(default)]
+    pub duration: Option<u64>,
+    /// Skip the Gemini AI pass (rules only)
+    #[serde(default)]
+    pub no_ai: bool,
+}
+
+/// POST /api/analyze — guess a video's quality from its filename, size and
+/// duration. Rule-based by default; optionally enhanced by Gemini when
+/// GEMINI_API_KEY is set. Returns the full `AnalyzeResult` JSON.
+async fn analyze_handler(Json(req): Json<AnalyzeRequest>) -> Response {
+    let filename = req.filename.trim().to_string();
+    if filename.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "missing 'filename'" })),
+        )
+            .into_response();
+    }
+    match crate::analyze::analyze(&filename, req.size, req.duration, req.no_ai).await {
+        Ok(res) => Json(res).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Trailers
+// ---------------------------------------------------------------------------
+
+async fn trailers_handler() -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest" })),
+            )
+                .into_response()
+        }
+    };
+    let overrides = Overrides::load().unwrap_or_default();
+
+    // List trailer files from the bucket (if token present)
+    let available = list_bucket_trailers().await.unwrap_or_default();
+
+    let override_trailers: std::collections::HashMap<String, Option<String>> = manifest
+        .movies
+        .iter()
+        .map(|m| {
+            let t = overrides::resolve_override(&overrides, m)
+                .and_then(|o| o.trailer.clone());
+            (m.id.clone(), t)
+        })
+        .collect();
+
+    let movies: Vec<TrailerStatus> = manifest
+        .movies
+        .iter()
+        .map(|m| TrailerStatus {
+            id: m.id.clone(),
+            title: m.title.clone(),
+            current: m.trailer.clone(),
+            expected: format!("trailers/{}.mp4", crate::hf::slugify(&m.title)),
+        })
+        .collect();
+
+    Json(TrailersResponse {
+        movies,
+        available,
+        overrides: override_trailers,
+    })
+    .into_response()
+}
+
+async fn trailers_assign_handler(Json(req): Json<AssignTrailerRequest>) -> Response {
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let entry = overrides.movies.entry(req.movie_id.clone()).or_default();
+    entry.trailer = Some(req.trailer.clone());
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "trailer": req.trailer })).into_response()
+}
+
+async fn list_bucket_trailers() -> Result<Vec<String>> {
+    let token = std::env::var("HF_TOKEN").context("HF_TOKEN not set")?;
+    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let client = crate::hf::HfClient::new(&token, &bucket)?;
+    let files = client.list_files().await?;
+    Ok(crate::hf::list_trailer_files(&files))
+}
+
+// ---------------------------------------------------------------------------
+// Vidmoly (in-browser encodes)
+// ---------------------------------------------------------------------------
+
+/// Rebuild the vidmoly overview for the admin UI.
+fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOverview> {
+    let manifest = load_manifest()?;
+    let movies = manifest
+        .movies
+        .iter()
+        .map(|m| {
+            let versions = m
+                .versions
+                .iter()
+                .map(|v| VidmolyVersionView {
+                    id: v.id.clone(),
+                    label: v.label.clone(),
+                    resolution: v.resolution.clone(),
+                    stream: v.stream.clone(),
+                    vidmoly: state.entry_for(&v.stream).cloned(),
+                })
+                .collect();
+            VidmolyMovieView {
+                id: m.id.clone(),
+                title: m.title.clone(),
+                year: m.year,
+                poster: m.poster.clone(),
+                backdrop: m.backdrop.clone(),
+                tmdbPosterUrl: m.tmdbPosterUrl.clone(),
+                tmdbBackdropUrl: m.tmdbBackdropUrl.clone(),
+                versions,
+            }
+        })
+        .collect();
+
+    // Honest storage estimate: sum the SOURCE file sizes of every stream
+    // (version or primary) that has a vidmoly entry. Vidmoly's own
+    // `account/info` numbers are unreliable — the API reported ~113 MB used
+    // for an account holding dozens of multi-GB films, and `file/list`
+    // exposes no sizes — so we compute what we actually mirrored instead of
+    // parroting that.
+    //
+    // Build a stream → size map from the manifest first (entries are keyed
+    // by stream path, and auto-links may live on the primary `movie.stream`
+    // rather than a version stream), then sum only streams that have an
+    // entry — a HashMap key dedupes shared streams across un-merged movies.
+    let mut stream_size: std::collections::HashMap<&str, u64> =
+        std::collections::HashMap::new();
+    for m in &manifest.movies {
+        if !m.stream.is_empty() {
+            stream_size.insert(m.stream.as_str(), m.fileSize);
+        }
+        for v in &m.versions {
+            if !v.stream.is_empty() {
+                stream_size.insert(v.stream.as_str(), v.fileSize);
+            }
+        }
+    }
+    let mut storage_used: u64 = 0;
+    for stream in state.entries.keys() {
+        if let Some(size) = stream_size.get(stream.as_str()) {
+            storage_used += size;
+        }
+    }
+
+    Ok(VidmolyOverview {
+        account: state.account_cache.as_ref().map(|c| VidmolyAccountView {
+            login: c.account.login.clone(),
+            email: c.account.email.clone(),
+            storage_used,
+            storage_left: c.account.storage_left,
+            files: state.files_cache.as_ref().map(|f| f.files.len()).unwrap_or(0),
+            storage_estimated: true,
+        }),
+        movies,
+        updated_at: state.updated_at.clone(),
+        quota: vidmoly::quota_view().map(|(q, stale)| VidmolyQuotaView {
+            limit: q.limit,
+            used_today: q.used_today,
+            remaining_today: q.remaining_today.max(0),
+            date: q.date,
+            exhausted: vidmoly::quota_exhausted(),
+            stale,
+        }),
+        configured: std::env::var("VIDMOLY_API_KEY")
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false),
+    })
+}
+
+/// Fire-and-forget vidmoly publish: push the vidmoly state to KV so the
+/// live site's "Watch in Browser" button appears without a sync.
+fn spawn_vidmoly_publish() {
+    tokio::spawn(async {
+        match vidmoly::VidmolyState::load() {
+            Ok(state) => match vidmoly::push_to_kv(&state).await {
+                Ok(()) => log::emit_line("✓ Published vidmoly state to KV (live site updated)".to_string()),
+                Err(e) => log::emit_line(format!("~ vidmoly KV publish skipped: {}", e)),
+            },
+            Err(e) => log::emit_line(format!("~ vidmoly state load failed: {}", e)),
+        }
+    });
+}
+
+/// GET /api/vidmoly — per-movie vidmoly status + account usage.
+///
+/// IMPORTANT: this handler is polled by the admin UI every few seconds, so it
+/// must NEVER call the vidmoly API — vidmoly enforces a hard 50-requests/day
+/// limit and even rejected calls count against it. Everything is served from
+/// the persisted state + caches written by `vidmoly sync`/`refresh`.
+async fn vidmoly_overview_handler() -> Response {
+    let state = vidmoly::VidmolyState::load().unwrap_or_default();
+    let overview = match build_vidmoly_overview(&state) {
+        Ok(o) => o,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    Json(overview).into_response()
+}
+
+/// POST /api/vidmoly/upload — queue a remote upload for a movie version.
+async fn vidmoly_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Response {
+    let client = match vidmoly::VidmolyClient::new() {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("VIDMOLY_API_KEY not set: {}", e) })),
+            )
+                .into_response()
+        }
+    };
+
+    // Uploads are the one call that MUST reach the API — refuse early if the
+    // daily budget won't allow it (an exhausted attempt still counts against it).
+    if let Err(e) = vidmoly::ensure_quota(1) {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+    let movie = match manifest.movies.iter().find(|m| m.id == req.movie_id) {
+        Some(m) => m,
+        None => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": format!("movie '{}' not found", req.movie_id) })),
+            )
+                .into_response()
+        }
+    };
+
+    // Resolve the stream path to upload: an explicitly-picked version, or the
+    // SMALLEST version by default (fastest encode — it's only a preview).
+    // The source URL uses the title slug + version id — never the raw file
+    // path — because filenames containing `#`/`%` break vidmoly's downloader
+    // (it decodes %23 -> # and the URL truncates -> worker 502).
+    let (stream, _size, version_id) = match &req.version_stream {
+        Some(ws) if !ws.is_empty() => {
+            let vid = movie
+                .versions
+                .iter()
+                .find(|v| &v.stream == ws)
+                .map(|v| v.id.clone());
+            (ws.clone(), 0, vid)
+        }
+        _ => vidmoly::pick_upload_stream(movie),
+    };
+    let source_url = vidmoly::upload_source_url(movie, version_id.as_deref());
+
+    let file_code = match client.upload_url(&source_url).await {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(serde_json::json!({ "error": format!("vidmoly upload failed: {}", e) })),
+            )
+                .into_response()
+        }
+    };
+
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+    state.set(
+        stream.clone(),
+        vidmoly::VidmolyEntry {
+            file_code: file_code.clone(),
+            embed_url: vidmoly::embed_url_for(&file_code),
+            status: vidmoly::status::UPLOADING.to_string(),
+            canplay: false,
+            requested_at: Some(chrono::Utc::now().to_rfc3339()),
+            updated_at: Some(chrono::Utc::now().to_rfc3339()),
+            checked_at: None,
+        },
+    );
+    if let Err(e) = state.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_vidmoly_publish();
+    log::emit_line(format!(
+        "↑ Queued vidmoly upload for {} ({}) — file code {}",
+        movie.title, stream, file_code
+    ));
+
+    Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "stream": stream, "file_code": file_code }))
+        .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VidmolyMarkReadyRequest {
+    /// Optional movie id — when omitted, marks ALL entries ready.
+    #[serde(default)]
+    pub movie_id: Option<String>,
+}
+
+/// POST /api/vidmoly/mark-ready — force-mark entries as `ready`.
+///
+/// This is a **user-confirmed override**: it does NOT call the vidmoly API.
+/// With no movie_id, every entry is marked ready; with a movie_id, only that
+/// movie's versions. Mirrors `tenbit vidmoly mark-ready`.
+async fn vidmoly_mark_ready_handler(Json(req): Json<VidmolyMarkReadyRequest>) -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+    let mut marked = 0usize;
+
+    let streams: Vec<String> = match &req.movie_id {
+        None => state.entries.keys().cloned().collect(),
+        Some(mid) => {
+            let movie = match manifest.movies.iter().find(|m| m.id == *mid) {
+                Some(m) => m,
+                None => {
+                    return (
+                        StatusCode::NOT_FOUND,
+                        Json(serde_json::json!({ "error": format!("movie '{}' not found", mid) })),
+                    )
+                        .into_response()
+                }
+            };
+            movie
+                .versions
+                .iter()
+                .map(|v| v.stream.clone())
+                .chain(std::iter::once(movie.stream.clone()))
+                .collect()
+        }
+    };
+
+    for s in streams {
+        if let Some(entry) = state.entries.get_mut(&s) {
+            if entry.status != vidmoly::status::READY || !entry.canplay {
+                entry.status = vidmoly::status::READY.to_string();
+                entry.canplay = true;
+                entry.updated_at = Some(Utc::now().to_rfc3339());
+                entry.checked_at = Some(Utc::now().to_rfc3339());
+                marked += 1;
+            }
+        }
+    }
+
+    if let Err(e) = state.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_vidmoly_publish();
+    log::emit_line(format!(
+        "✓ Marked {} vidmoly entr(ies) as READY (manual override — no API calls)",
+        marked
+    ));
+    Json(serde_json::json!({ "ok": true, "marked": marked })).into_response()
+}
+
+/// POST /api/vidmoly/refresh — re-check statuses + auto-link unmatched movies.
+/// `?force=1` bypasses cooldowns (spends API requests).
+async fn vidmoly_refresh_handler(
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let force = q.get("force").map(|v| v == "1").unwrap_or(false);
+    let client = match vidmoly::VidmolyClient::new() {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("VIDMOLY_API_KEY not set: {}", e) })),
+            )
+                .into_response()
+        }
+    };
+
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    // Refresh the account cache FIRST — it self-persists to vidmoly.json, so
+    // it must be written before we load `state` (the final state.save() below
+    // would otherwise clobber it). Budget-guarded + cached 24h, so this is a
+    // no-op most days.
+    if let Err(e) = client.account_info_cached().await {
+        log::emit_line(format!("~ vidmoly account cache skipped: {}", e));
+    }
+
+    // Cached file list — no API call when the cache is fresh.
+    let files = match client.list_files_cached().await {
+        Ok(f) => f,
+        Err(e) => {
+            if vidmoly::quota_exhausted() {
+                // Fall back to the cached list so auto-linking still works.
+                vidmoly::VidmolyState::load()
+                    .unwrap_or_default()
+                    .files_cache
+                    .map(|c| c.files)
+                    .unwrap_or_default()
+            } else {
+                return (
+                    StatusCode::BAD_GATEWAY,
+                    Json(serde_json::json!({ "error": format!("vidmoly file list failed: {}", e) })),
+                )
+                    .into_response();
+            }
+        }
+    };
+
+    // Load state AFTER the cached calls so their self-persisted caches
+    // (account + files) survive the final save.
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+    let mut linked = 0usize;
+
+    // Reconcile against the REAL file list — phantom uploads (codes that
+    // never materialized on vidmoly, e.g. oversized remote uploads) become
+    // `failed` instead of miscounted as encoding forever.
+    let marked_failed = vidmoly::reconcile_entries(&mut state, &files);
+    if marked_failed > 0 {
+        log::emit_line(format!(
+            "⚠ vidmoly reconcile: marked {} phantom upload(s) as failed (code not on vidmoly)",
+            marked_failed
+        ));
+    }
+
+    // Auto-link unmatched movies to vidmoly files (fuzzy title matching).
+    // Gap-fill only: never overwrite an existing link (which may be a manual
+    // one from the admin panel or a previous fix) — auto-matching must not
+    // re-steal encodes within franchises (e.g. Kantara 2022 vs Chapter 1).
+    let matches = vidmoly::match_vidmoly_files(&files, &manifest);
+    for (stream, (file_code, _score)) in &matches {
+        if state.entry_for(stream).is_some() {
+            continue;
+        }
+        state.set(
+            stream.clone(),
+            vidmoly::VidmolyEntry {
+                file_code: file_code.clone(),
+                embed_url: vidmoly::embed_url_for(file_code),
+                status: vidmoly::status::PROCESSING.to_string(),
+                canplay: false,
+                requested_at: Some(chrono::Utc::now().to_rfc3339()),
+                updated_at: Some(chrono::Utc::now().to_rfc3339()),
+                checked_at: None,
+            },
+        );
+        linked += 1;
+    }
+
+    // Refresh stale statuses — one batched request, cooldown-aware
+    // (force=true bypasses the cooldown and spends API requests).
+    let mut became_ready = 0usize;
+    match client.refresh_stale_entries(&mut state, force).await {
+        Ok((_probed, ready)) => became_ready = ready,
+        Err(e) => {
+            log::emit_line(format!(
+                "~ vidmoly status refresh skipped: {}",
+                e
+            ));
+        }
+    }
+
+    // Prune entries whose file no longer exists in the bucket
+    let live: std::collections::HashSet<String> = manifest
+        .movies
+        .iter()
+        .flat_map(|m| m.versions.iter().map(|v| v.stream.clone()))
+        .chain(manifest.movies.iter().map(|m| m.stream.clone()))
+        .collect();
+    let pruned = state.prune_missing(&live);
+    if let Err(e) = state.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_vidmoly_publish();
+    log::emit_line(format!(
+        "🔗 vidmoly refresh: linked {}, {} newly ready, pruned {}",
+        linked, became_ready, pruned
+    ));
+
+    Json(serde_json::json!({
+        "ok": true,
+        "linked": linked,
+        "became_ready": became_ready,
+        "pruned": pruned,
+        "marked_failed": marked_failed,
+        "quota": vidmoly::quota_view().map(|(q, stale)| serde_json::json!({
+            "limit": q.limit,
+            "used_today": q.used_today,
+            "remaining_today": q.remaining_today.max(0),
+            "date": q.date,
+            "exhausted": vidmoly::quota_exhausted(),
+            "stale": stale,
+        })),
+    }))
+    .into_response()
+}
+
+/// POST /api/vidmoly/link — manually link a movie to an existing file code.
+async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
+    let client = match vidmoly::VidmolyClient::new() {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("VIDMOLY_API_KEY not set: {}", e) })),
+            )
+                .into_response()
+        }
+    };
+
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest" })),
+            )
+                .into_response()
+        }
+    };
+    let movie = match manifest.movies.iter().find(|m| m.id == req.movie_id) {
+        Some(m) => m,
+        None => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": format!("movie '{}' not found", req.movie_id) })),
+            )
+                .into_response()
+        }
+    };
+    let stream = match &req.version_stream {
+        Some(ws) if !ws.is_empty() => ws.clone(),
+        _ => movie.stream.clone(),
+    };
+
+    let mut entry = vidmoly::VidmolyEntry {
+        file_code: req.file_code.clone(),
+        embed_url: vidmoly::embed_url_for(&req.file_code),
+        status: vidmoly::status::PROCESSING.to_string(),
+        canplay: false,
+        requested_at: Some(chrono::Utc::now().to_rfc3339()),
+        updated_at: Some(chrono::Utc::now().to_rfc3339()),
+        checked_at: None,
+    };
+    // Status probe is optional — skip it when the daily budget is tight.
+    if vidmoly::ensure_quota(1).is_ok() {
+        let _ = client.refresh_entry(&mut entry).await;
+    }
+
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+    state.set(stream.clone(), entry);
+    if let Err(e) = state.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_vidmoly_publish();
+    log::emit_line(format!(
+        "🔗 Linked {} to vidmoly file {}",
+        movie.title, req.file_code
+    ));
+    Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "stream": stream })).into_response()
+}
+
+/// POST /api/vidmoly/unlink — remove the vidmoly link for a movie version.
+async fn vidmoly_unlink_handler(Json(req): Json<VidmolyUnlinkRequest>) -> Response {
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+    let removed = match &req.version_stream {
+        Some(ws) if !ws.is_empty() => state.remove_stream(ws),
+        _ => state.remove_stream(&req.movie_id),
+    };
+    if let Err(e) = state.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_vidmoly_publish();
+    Json(serde_json::json!({ "ok": true, "removed": removed })).into_response()
+}
+
+/// POST /api/vidmoly/remove-failed — drop every entry marked `failed` from the
+/// vidmoly state (phantom uploads that never materialized). No API calls made;
+/// the cleaned state is published to KV so the live site reflects it.
+async fn vidmoly_remove_failed_handler() -> Response {
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+    let removed = state.prune_failed();
+    if let Err(e) = state.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_vidmoly_publish();
+    log::emit_line(format!(
+        "✗ Removed {} failed vidmoly entr(y/ies) from the state",
+        removed
+    ));
+    Json(serde_json::json!({ "ok": true, "removed": removed })).into_response()
+}
+
+// ---------------------------------------------------------------------------
+// Google OAuth
+// ---------------------------------------------------------------------------
+
+const SESSION_COOKIE_NAME: &str = "tenbit_session";
+const SESSION_TTL_SECS: i64 = 60 * 60 * 24 * 30; // 30 days
+const STATE_TTL_MINS: i64 = 10;
+const SESSIONS_FILE: &str = "sessions.json";
+
+/// Load persisted sessions from disk, dropping any that already expired.
+fn load_sessions() -> std::collections::HashMap<String, Session> {
+    let now = chrono::Utc::now();
+    let sessions: std::collections::HashMap<String, Session> =
+        match std::fs::read_to_string(SESSIONS_FILE) {
+            Ok(content) => serde_json::from_str(&content).unwrap_or_default(),
+            Err(_) => std::collections::HashMap::new(),
+        };
+    sessions
+        .into_iter()
+        .filter(|(_, s)| s.expires_at > now)
+        .collect()
+}
+
+/// Persist sessions to disk so a service restart keeps users logged in.
+///
+/// Session IDs are bearer tokens, so the file is written 0600 and atomically
+/// (temp file + rename) so a crash mid-write can't corrupt the session store.
+fn save_sessions(sessions: &std::collections::HashMap<String, Session>) {
+    let json = serde_json::to_string(sessions).unwrap_or_default();
+    let tmp = format!("{}.tmp", SESSIONS_FILE);
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)
+    {
+        if f.write_all(json.as_bytes()).is_ok() {
+            let _ = std::fs::rename(&tmp, SESSIONS_FILE);
+        }
+    }
+}
+
+/// Generate a cryptographically-random hex string (used for OAuth state + session ids).
+fn random_hex(bytes: usize) -> String {
+    let mut buf = vec![0u8; bytes];
+    let _ = getrandom::getrandom(&mut buf);
+    buf.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+/// Build the Google OAuth authorize URL for this app.
+fn google_auth_url(google: &GoogleAuth, state: &str) -> String {
+    let scope = "openid email profile".to_string();
+    let params = [("client_id", google.client_id.clone()),
+        ("redirect_uri", google.redirect_uri.clone()),
+        ("response_type", "code".to_string()),
+        ("scope", scope.clone()),
+        ("state", state.to_string()),
+        ("access_type", "online".to_string()),
+        ("prompt", "select_account".to_string())];
+    let qs = params
+        .iter()
+        .map(|(k, v)| format!("{}={}", k, urlencode(v)))
+        .collect::<Vec<_>>()
+        .join("&");
+    format!("https://accounts.google.com/o/oauth2/v2/auth?{}", qs)
+}
+
+fn urlencode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 3);
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char);
+            }
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+/// GET /api/auth/login — redirect the browser to Google's consent screen.
+async fn google_login_handler(State(state): State<AppState>) -> Response {
+    let Some(google) = state.google.clone() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "google auth not configured" })),
+        )
+            .into_response();
+    };
+
+    let state_param = random_hex(16);
+    state
+        .pending_states
+        .lock()
+        .await
+        .insert(state_param.clone(), chrono::Utc::now());
+
+    let url = google_auth_url(&google, &state_param);
+    axum::response::Redirect::temporary(&url).into_response()
+}
+
+/// GET /api/auth/callback?code=...&state=... — exchange the code, verify the
+/// user, create a session cookie and redirect back to the UI.
+async fn google_callback_handler(
+    State(state): State<AppState>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let Some(google) = state.google.clone() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "google auth not configured" })),
+        )
+            .into_response();
+    };
+
+    let code = q.get("code").cloned().unwrap_or_default();
+    let state_param = q.get("state").cloned().unwrap_or_default();
+
+    // Validate + consume the CSRF state token
+    {
+        let mut pending = state.pending_states.lock().await;
+        let created = pending.get(&state_param).copied();
+        let ok = created.map(|t| (chrono::Utc::now() - t).num_minutes() < STATE_TTL_MINS)
+            .unwrap_or(false);
+        pending.remove(&state_param);
+        if !ok {
+            return redirect_to_ui("error=state");
+        }
+    }
+
+    // Exchange the authorization code for tokens
+    let client = reqwest::Client::new();
+    let token_resp = client
+        .post("https://oauth2.googleapis.com/token")
+        .form(&[
+            ("code", code),
+            ("client_id", google.client_id.clone()),
+            ("client_secret", google.client_secret.clone()),
+            ("redirect_uri", google.redirect_uri.clone()),
+            ("grant_type", "authorization_code".to_string()),
+        ])
+        .send()
+        .await;
+
+    let token_json: serde_json::Value = match token_resp {
+        Ok(r) => match r.json().await {
+            Ok(v) => v,
+            Err(_) => return redirect_to_ui("error=token"),
+        },
+        Err(_) => return redirect_to_ui("error=network"),
+    };
+
+    let access_token = token_json
+        .get("access_token")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    if access_token.is_empty() {
+        return redirect_to_ui("error=token");
+    }
+
+    // Fetch the user's profile to get their email
+    let profile_resp = client
+        .get("https://www.googleapis.com/oauth2/v2/userinfo")
+        .bearer_auth(&access_token)
+        .send()
+        .await;
+
+    let profile: serde_json::Value = match profile_resp {
+        Ok(r) => match r.json().await {
+            Ok(v) => v,
+            Err(_) => return redirect_to_ui("error=profile"),
+        },
+        Err(_) => return redirect_to_ui("error=network"),
+    };
+
+    let email = profile.get("email").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if email.is_empty() {
+        return redirect_to_ui("error=email");
+    }
+
+    // Enforce the allowed-email allowlist if configured
+    if let Some(allowed) = &google.allowed_email {
+        if allowed.to_lowercase() != email.to_lowercase() {
+            return redirect_to_ui("error=forbidden");
+        }
+    }
+
+    // Create the session
+    let sid = random_hex(24);
+    let mut sessions = state.sessions.lock().await;
+    sessions.insert(
+        sid.clone(),
+        Session {
+            email: email.clone(),
+            expires_at: chrono::Utc::now() + chrono::Duration::seconds(SESSION_TTL_SECS),
+        },
+    );
+    save_sessions(&sessions);
+    drop(sessions);
+
+    let mut resp = Redirect::to("/").into_response();
+    resp.headers_mut().insert(
+        header::SET_COOKIE,
+        format!(
+            "{}={}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}",
+            SESSION_COOKIE_NAME, sid, SESSION_TTL_SECS
+        )
+        .parse()
+        .unwrap(),
+    );
+    resp
+}
+
+/// POST /api/auth/logout — destroy the session and clear the cookie.
+async fn google_logout_handler(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if let Some(sid) = session_cookie_value(&headers) {
+        let mut sessions = state.sessions.lock().await;
+        sessions.remove(&sid);
+        save_sessions(&sessions);
+    }
+    let mut resp = Json(serde_json::json!({ "ok": true })).into_response();
+    resp.headers_mut().insert(
+        header::SET_COOKIE,
+        format!("{}={}; Path=/; Max-Age=0", SESSION_COOKIE_NAME, "").parse().unwrap(),
+    );
+    resp
+}
+
+/// Redirect back to the UI with an error fragment (e.g. /#error=state)
+fn redirect_to_ui(fragment: &str) -> Response {
+    Redirect::to(&format!("/#{}", fragment)).into_response()
+}
+
+// ---------------------------------------------------------------------------
+// Misc helpers
+// ---------------------------------------------------------------------------
+
+fn ffprobe_present() -> bool {
+    std::process::Command::new("ffprobe")
+        .arg("-version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+

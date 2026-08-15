@@ -1,0 +1,240 @@
+# Operations
+
+## The Mac stack (`run-mac.sh`)
+
+Runs `tenbit serve` (the admin panel) as a macOS launchd LaunchAgent (auto-start at
+login, auto-restart on crash, one command for everything).
+
+```bash
+./run-mac.sh            # start (installs deps / builds on first run)
+./run-mac.sh stop       # stop (launchctl unload)
+./run-mac.sh restart    # stop + start
+./run-mac.sh status     # show what's running
+./run-mac.sh reload     # re-register the agent after editing the plist
+```
+
+- Panel: `http://127.0.0.1:8788` (bearer token printed at start)
+- Logs: `~/.tenbit/logs/serve.log`
+
+> After changing `run-mac.sh`, run `./run-mac.sh restart` (or `reload`) so launchd
+> picks up the new plist.
+
+## Sync (the "ingest" pipeline)
+
+```bash
+./sync.sh               # = cargo run -- sync with hardcoded creds
+./sync.sh --force       # ignore caches, full rebuild
+```
+
+`tenbit sync` does: scan bucket → probe media (ffprobe over HTTP ranges) →
+enrich with TMDb → apply overrides → merge versions → write manifest.json →
+push manifest to Cloudflare KV. After a sync the **public site updates
+immediately** (the Worker reads KV per request).
+
+**Incremental sync:** only files that are NEW or changed get probed. If a
+movie folder gains a version, its existing versions are carried over from the
+previous manifest untouched (no re-probing). A movie is matched to the
+previous manifest by ANY of its files (primary or version stream), so deleting
+one version and letting another become the main file doesn't lose probe data.
+`--force` ignores all caches and re-probes everything (use to heal bad data).
+
+**Version labels** (`1080p HDR`, `4K SDR`, …) are recomputed width-first from
+the probed resolution on every sync — a 1920x1038 1.85:1 rip is `1080p` (not
+`720p`), a 3840x1608 ultrawide is `4K`. Manual label overrides still win.
+
+Manual metadata corrections live in `overrides.json` and are applied on every sync —
+**do not** hand-edit KV.
+
+**Merging (multi-version):** movies are merged into one entry with a `versions`
+array when they share a TMDb id **or** the same title + year (the title fallback
+catches duplicates that never matched TMDb, e.g. two Jawan files where one got
+no TMDb match). Matching the title (and/or TMDb id) in the admin panel is enough
+to merge two entries — no hunting for IDs needed. Safety: two same-titled
+movies that matched DIFFERENT TMDb entries (a remake, e.g. Ghajini 2005 vs
+2008) are never merged by title, and `noMerge` always wins. The merge pipeline
+runs on every sync **and** on every admin-panel publish, so a re-match merges
+instantly without a sync.
+
+**Gemini smart-match:** if TMDb's own search finds nothing for a movie, the CLI
+asks Gemini (`GEMINI_API_KEY`, model `gemini-3.6-flash`) to identify the film
+from the raw filename, then retries TMDb with the canonical title. Non-fatal —
+no key or a failed call just leaves the movie unmatched.
+
+## CLI commands
+
+```bash
+cd apps/tenbit-cli
+HF_TOKEN=... HF_BUCKET=Angelrider/test TMDB_API_KEY=... cargo run -- <cmd>
+```
+
+| Command | What it does |
+|---|---|
+| `sync` | full ingest pipeline (above), incremental — only new/changed files are probed. `--force` rebuilds from scratch. Filenames with URL-special chars (`#Home...`, `?`, `%`) are percent-encoded before probing, so they ingest correctly |
+| `validate` | check manifest integrity; `--repair` fixes what it can |
+| `doctor` | check system requirements + config (HF reachability, ffmpeg, env) |
+| `inspect <movie>` | print a movie's full detail |
+| `trailers` | list trailer files in the bucket + match status |
+| `analyze <filename> [--size N] [--duration S] [--no-ai]` | guess a file's quality (rules + optional Gemini AI) |
+| `serve --host 127.0.0.1 --port 8788` | admin panel server (embedded UI + API) |
+| `vidmoly <status|sync|upload|link|unlink|mark-ready|prune-failed>` | Vidmoly encode management (see below). `prune-failed` drops every `failed` entry from the state (no API calls) |
+
+### Live metadata updates (no sync needed)
+
+Every admin-panel edit (metadata, TMDb rematch, trailer, version label/hide,
+overrides) is written to `overrides.json` and **immediately republished to the
+live site** — the server rebuilds the manifest with overrides applied (the
+same merge pipeline sync uses, so re-matches merge instantly) and pushes it
+to Cloudflare KV in the background (`spawn_kv_publish`). The public worker
+reads from KV, so the site reflects the change within seconds; no `sync` is
+required. The admin library list + detail views run the same merge pipeline,
+so the panel itself never shows stale un-merged duplicates.
+
+- `POST /api/publish` does the same rebuild+push **synchronously** — the admin
+  UI uses it to confirm "Published to live site ✓" after saving, and the
+  Dashboard's **🔄 Republish site** button forces it anytime.
+- Only bucket-level changes need a `sync`: new/renamed files, re-probing,
+  TMDb enrichment, version merging, trailers re-match.
+- Note: Cloudflare KV reads are eventually consistent — give it ~5–10s after
+  a save before judging the live site.
+
+### Vidmoly policy (video host)
+
+- **Uploads always pick the SMALLEST version** of a movie (`pick_upload_stream`) —
+  vidmoly re-encodes everything to 720p, so uploading a 4K remux is pure waste.
+  The browser preview only needs the smallest/lower-quality file.
+- **Auto-linking is resolution-aware** (`match_vidmoly_files`): a file is only
+  linked to a slot whose resolution tier ≤ the file's own tier, so a 1080p
+  encode can NEVER land on a 4K slot (that was the "4K → Ready but plays
+  1080p" bug). Slots are considered lowest-resolution-first, so a multi-
+  version movie's 1080p/720p slot wins the encode over its 4K slot.
+- **`vidmoly sync` self-heals** wrong links (`heal_wrong_resolution_links`):
+  any entry whose file's resolution (parsed from the vidmoly file title) is
+  LOWER than its slot is unlinked before auto-matching, then re-linked to the
+  right slot. Release-group noise ("DS4K", "UHDMovies") is ignored — explicit
+  `2160p`/`1080p`/`720p` markers win over fuzzy "4K"/"UHD" words.
+- `status` is served entirely from local state (never the API); statuses only
+  refresh on a day-timescale to respect the 50-requests/day budget.
+- **Failed entries** (phantom uploads that never materialized) can be dropped
+  with the admin panel's **✗ Remove failed** button or `tenbit vidmoly
+  prune-failed` — no API calls spent, state re-published to KV.
+- The admin Vidmoly **stats counter counts FILES (version slots)**, not movies
+  — a movie with a ready 4K encode AND an uploading 1080p encode shows both.
+
+Example analyze runs:
+
+```bash
+# Rule-based only:
+tenbit analyze "Oppenheimer.2023.2160p.UHD.BluRay.REMUX.HEVC.DV.TrueHD.Atmos.7.1.mkv" --size 75000000000 --duration 10800 --no-ai
+
+# With Gemini AI (needs GEMINI_API_KEY):
+GEMINI_API_KEY=... tenbit analyze "Movie.2024.2160p.HDR10.HEVC.x265.mkv" --size 5600000000
+```
+
+## Public site (tenbit-web)
+
+```bash
+cd apps/tenbit-web
+npm run dev          # Vite (5173) + wrangler dev --local (8787) concurrently
+npm run typecheck    # tsc --noEmit
+npm run build        # vite build → dist/
+npm run deploy       # vite build && wrangler deploy  (updates the live worker)
+```
+
+`wrangler.toml` holds `HF_TOKEN`/`HF_BUCKET`/`TMDB_API_KEY` in `[vars]` and the KV
+binding. Deploying is safe/idempotent; KV updates come from `sync.sh`.
+
+## Admin panel
+
+```bash
+cd apps/tenbit-admin
+npm install
+npm run build        # → dist/ (served by tenbit serve)
+npm run dev          # dev server on 5188, proxies /api → 8788
+```
+
+The panel can do **everything** the CLI can from a browser: sync, validate,
+metadata edits, TMDb re-match, trailer assignment, version management, Vidmoly
+uploads, and the **Analyze** tab (filename quality guesser with optional Gemini
+AI). See [admin-panel.md](admin-panel.md).
+
+## Trailers
+
+Trailers live in the bucket under `trailers/<name>.mp4`. The CLI matches them to
+movies by slug; the Worker proxies them at `/api/trailer/:slug`. To update a
+trailer, just re-upload the file with the same name into the bucket and re-run a
+sync (or use the admin panel's trailer tools) — no code change needed.
+
+The batch downloader (`download-trailers.sh`) reads `~/tenbit-trailers.txt`
+(`Movie Name = YouTube URL`), downloads with yt-dlp, compresses with ffmpeg
+(H.264 CRF 23, 1080p max, AAC 128k), and uploads to the bucket's `trailers/`
+folder. Run it on a machine with yt-dlp + ffmpeg (the user runs it on a VPS).
+
+### Fetching a trailer from the admin panel (`trailer fetch`)
+
+The admin panel's **Trailers** group has a **"Fetch trailer from YouTube"**
+command: paste a YouTube URL + the movie (id or title) and the server does
+everything — yt-dlp downloads it (max 1080p, locked, merged to mp4), uploads it
+to `trailers/<slug>.mp4` via the `hf` CLI, and deletes the temp file. CLI
+equivalent: `tenbit trailer-fetch <url> --movie <id-or-title> [--cookies <file>]`.
+The slug is derived from the movie title in the manifest, so the existing
+slug-matching picks it up automatically after a sync.
+
+Requirements on the server: `yt-dlp` and the `hf` CLI (`pip install
+huggingface_hub[cli]`; the server reads the token from `HF_TOKEN`). Both are
+installed on the VPS at `/usr/local/bin`. The `hf` CLI must be installed
+**system-wide** (`sudo pip3 install --break-system-packages -U
+huggingface_hub[cli]`) — not `pip install --user` — because the tenbit
+service runs as root and can't see another user's site-packages (the trailer
+fetch failed with `ModuleNotFoundError: huggingface_hub` until this was
+fixed).
+
+**Datacenter IPs and YouTube's bot check:** YouTube often answers VPS/datacenter
+IPs with "Sign in to confirm you're not a bot". The command prints a hint when
+that happens. The fix is a browser cookies file: export cookies for youtube.com
+(e.g. the "Get cookies.txt LOCALLY" extension), save it as
+`youtube-cookies.txt` next to the CLI (or `/opt/tenbit/youtube-cookies.txt` on
+the server), and retry — the command auto-detects both locations and passes
+`--cookies` to yt-dlp. On a residential IP (e.g. the Mac) downloads usually work
+without cookies thanks to the `web_embedded` player client.
+
+On the VPS this is already configured: cookies live at
+`/opt/tenbit/youtube-cookies.txt` (root-only) and `deno` is installed at
+`/usr/local/bin/deno` — YouTube's hardened player needs an external JS runtime
+to solve the "n challenge" on datacenter IPs (yt-dlp's "EJS" requirement).
+
+**Vidmoly uploads use slug URLs, never raw filenames:** the vidmoly source URL
+is built as `/api/dl/<title-slug>?version=<version-id>` — a URL with no special
+characters. Raw filenames containing `#` (e.g. `#Home.2021…`) or `%2B` broke
+vidmoly's downloader: it decodes `%23` back to `#`, the URL truncates at the
+fragment, the worker receives an empty path and answers 502. The worker also
+resolves `/api/dl/<slug>` by matching the slugified movie title, so the short
+URLs work from VLC/aria2/vidmoly alike, and HEAD requests return headers only
+(no full-body hang for probers).
+
+## Open-in-VLC (macOS)
+
+`setup-vlc-scheme.sh` registers a custom URL scheme so the site's "copy stream URL"
+links can launch VLC with one click. On the site, copy the `/api/dl/<file>` URL and
+paste it into VLC → Open Network Stream; VLC streams it through the Worker proxy
+(which handles Range requests).
+
+## Deploying to the VPS
+
+See [credentials-and-env.md](credentials-and-env.md) → "VPS layout" for the binary
+deploy commands and [admin-panel.md](admin-panel.md) for the tunnel setup.
+
+## Troubleshooting
+
+| Symptom | Likely cause / fix |
+|---|---|
+| Site shows movies but stale | KV manifest is old → run `./sync.sh` |
+| A movie's posters don't load | bucket file missing, or override points at a wrong TMDb id → re-match in admin |
+| Posters look stale after a TMDb rematch | TMDb's CDN caches images ~1yr. Both UIs cache-bust with the manifest timestamp (admin appends `?v=<generated_at>`; the worker serves images with short cache + stale-while-revalidate). The admin server also sends `Cache-Control: no-store` on every `/api/*` response and the admin UI appends `?_ts=<now>` to GETs — Cloudflare's zone cache rules on `thegt.dpdns.org` used to serve 4h-old JSON (the stale-poster bug), so never re-add long cache headers to the admin API. |
+| `VIDMOLY_API_KEY is not set` in admin | VPS `.env` missing the key → add `VIDMOLY_API_KEY=...` to `/opt/tenbit/.env`, restart service |
+| Analyze shows "AI pass failed" | Gemini model retired or key invalid → update `GEMINI_MODEL` (or `GEMINI_API_KEY`); rules still work |
+| Analyze takes a while with AI on | Gemini call adds ~1–3 s; use `--no-ai` / uncheck the AI box for instant rule-based results |
+| `/api/dl/<file>` 404s | file path in the URL must match the bucket path exactly (folder + filename), URL-encoded |
+| Admin asks to log in repeatedly | Google OAuth session cookie vs token mismatch on the public domain; check OAuth client config |
+| Admin panel shows an old poster after a rematch | Cloudflare edge cache on the tunnel (`thegt.dpdns.org`) may still hold the pre-rematch JSON until its TTL expires. The admin UI now cache-busts every API GET (`?_ts=`), so a refresh fixes it immediately; or purge the zone cache from the CF dashboard. |
+| `cargo run -- sync` KV step fails | wrong `CF_KV_NAMESPACE_ID`/token, or `wrangler kv` args mismatch — the CLI pushes via REST, not `wrangler` CLI |
+| VLC "scheme does not have a registered handler" | `setup-vlc-scheme.sh` not run, or browser not allowed to open custom schemes |

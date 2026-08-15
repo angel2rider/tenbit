@@ -1,0 +1,296 @@
+// Types for the admin UI — mirror the CLI manifest + overrides + API shapes.
+
+export interface AudioTrack {
+  index: number;
+  codec: string;
+  language: string;
+  channels: number;
+  bitrate?: number;
+  isDefault: boolean;
+}
+
+export interface SubtitleTrack {
+  index: number;
+  language: string;
+  codec: string;
+  isDefault: boolean;
+  forced: boolean;
+}
+
+export interface MovieVersion {
+  id: string;
+  label: string;
+  stream: string;
+  resolution: string;
+  codec: string;
+  bitrate: number;
+  fps?: number;
+  hdr: boolean;
+  dolbyVision: boolean;
+  container: string;
+  fileSize: number;
+  audioTracks: AudioTrack[];
+  subtitleTracks: SubtitleTrack[];
+  badges: string[];
+}
+
+export interface Movie {
+  id: string;
+  title: string;
+  year: number;
+  duration: number;
+  resolution: string;
+  codec: string;
+  bitrate: number;
+  fps: number;
+  hdr: boolean;
+  dolbyVision: boolean;
+  container: string;
+  fileSize: number;
+  audioTracks: AudioTrack[];
+  subtitleTracks: SubtitleTrack[];
+  stream: string;
+  trailer?: string;
+  poster?: string;
+  backdrop?: string;
+  tmdbId?: number;
+  overview?: string;
+  genres?: string[];
+  rating?: number;
+  tmdbPosterUrl?: string;
+  tmdbBackdropUrl?: string;
+  badges: string[];
+  versions: MovieVersion[];
+}
+
+export interface VersionOverride {
+  label?: string;
+  hidden?: boolean;
+}
+
+export interface MovieOverride {
+  title?: string;
+  year?: number;
+  tmdbId?: number;
+  overview?: string;
+  genres?: string[];
+  rating?: number;
+  poster?: string;
+  backdrop?: string;
+  badges?: string[];
+  trailer?: string;
+  hidden?: boolean;
+  noMerge?: boolean;
+  versions?: Record<string, VersionOverride>;
+}
+
+export interface MovieView {
+  // flattened Movie
+  id: string;
+  title: string;
+  year: number;
+  duration: number;
+  resolution: string;
+  codec: string;
+  bitrate: number;
+  fps: number;
+  hdr: boolean;
+  dolbyVision: boolean;
+  container: string;
+  fileSize: number;
+  audioTracks: AudioTrack[];
+  subtitleTracks: SubtitleTrack[];
+  stream: string;
+  trailer?: string;
+  poster?: string;
+  backdrop?: string;
+  tmdbId?: number;
+  overview?: string;
+  genres?: string[];
+  rating?: number;
+  tmdbPosterUrl?: string;
+  tmdbBackdropUrl?: string;
+  badges: string[];
+  versions: MovieVersion[];
+  overridden: boolean;
+  hidden: boolean;
+  /** Whether this movie is flagged no-merge (split) via the override. */
+  noMerge?: boolean;
+}
+
+export interface MoviesResponse {
+  movies: MovieView[];
+  manifest_generated_at?: string;
+}
+
+export interface LogLine {
+  seq: number;
+  ts: string;
+  text: string;
+}
+
+export interface CommandArgSpec {
+  key: string;
+  label: string;
+  placeholder: string;
+  required?: boolean;
+}
+
+export interface CommandSpec {
+  id: string;
+  label: string;
+  description: string;
+  group: string;
+  why: string;
+  effects: string;
+  cost: string;
+  force?: boolean;
+  confirm?: boolean;
+  args: CommandArgSpec[];
+}
+
+export interface LogResponse {
+  lines: LogLine[];
+  next: number;
+}
+
+export interface SyncState {
+  running: boolean;
+  command?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  last_ok?: boolean | null;
+}
+
+export interface StatusResponse {
+  version: string;
+  auth_required: boolean;
+  google_auth: boolean;
+  authed: boolean;
+  hf_token_set: boolean;
+  hf_bucket: string;
+  tmdb_configured: boolean;
+  ffprobe_present: boolean;
+  ui_built: boolean;
+  manifest: { generated_at: string; total_movies: number; total_size: number } | null;
+  sync: SyncState;
+  overrides_count: number;
+}
+
+export interface TmdbSearchHit {
+  id: number;
+  title: string;
+  year?: number | null;
+  overview: string;
+  poster?: string | null;
+  rating?: number | null;
+}
+
+export interface TrailerStatus {
+  id: string;
+  title: string;
+  current?: string | null;
+  expected: string;
+}
+
+export interface TrailersResponse {
+  movies: TrailerStatus[];
+  available: string[];
+  overrides: Record<string, string | null>;
+}
+
+export interface VidmolyEntry {
+  file_code: string;
+  embed_url: string;
+  status: 'uploading' | 'processing' | 'ready' | 'failed' | string;
+  canplay: boolean;
+}
+
+export interface VidmolyVersion {
+  id: string;
+  label: string;
+  resolution: string;
+  stream: string;
+  vidmoly?: VidmolyEntry | null;
+}
+
+export interface VidmolyMovie {
+  id: string;
+  title: string;
+  year: number;
+  poster?: string | null;
+  backdrop?: string | null;
+  tmdbPosterUrl?: string | null;
+  tmdbBackdropUrl?: string | null;
+  versions: VidmolyVersion[];
+}
+
+export interface VidmolyAccount {
+  login: string;
+  email: string;
+  storage_used: number;
+  storage_left: number;
+  files: number;
+  /** True when storage_used is our own estimate from library source sizes. */
+  storage_estimated?: boolean;
+}
+
+export interface VidmolyQuota {
+  limit: number;
+  used_today: number;
+  remaining_today: number;
+  date: string;
+  exhausted: boolean;
+  /** True when the recorded reading is from a previous day — vidmoly only
+   *  reports real counters in 429 responses, so between daily resets the
+   *  numbers can be stale. When stale, `exhausted` is meaningless. */
+  stale?: boolean;
+}
+
+export interface VidmolyOverview {
+  account: VidmolyAccount | null;
+  movies: VidmolyMovie[];
+  updated_at?: string | null;
+  quota?: VidmolyQuota | null;
+  configured: boolean;
+}
+
+export interface VidmolyActionResponse {
+  ok: boolean;
+  movieId?: string;
+  stream?: string;
+  file_code?: string;
+  removed?: boolean;
+  linked?: number;
+  became_ready?: number;
+  pruned?: number;
+  marked_failed?: number;
+  error?: string;
+}
+
+export interface AnalyzeResult {
+  filename: string;
+  title: string;
+  year?: number | null;
+  resolution: string;
+  width: number;
+  height: number;
+  codec: string;
+  hdr: string;
+  bit_depth?: number | null;
+  audio: string;
+  audio_channels?: number | null;
+  source: string;
+  container: string;
+  size_bytes?: number | null;
+  size_label?: string | null;
+  duration_secs?: number | null;
+  bitrate_mbps?: number | null;
+  bitrate_label?: string | null;
+  quality_grade: string;
+  quality_score: number;
+  badges: string[];
+  confidence: number;
+  ai_used: boolean;
+  ai_notes?: string | null;
+}

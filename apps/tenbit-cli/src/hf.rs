@@ -1,0 +1,648 @@
+use anyhow::{Context, Result};
+use chrono::Datelike;
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+pub struct HfFileEntry {
+    pub rfilename: String,
+    pub size: Option<u64>,
+}
+
+/// Raw entry shape returned by the HF bucket tree API.
+#[derive(Debug, Deserialize)]
+struct HfTreeEntry {
+    #[serde(rename = "type")]
+    entry_type: String,
+    path: String,
+    size: Option<u64>,
+}
+
+pub struct HfClient {
+    token: String,
+    repo_id: String,
+    http: reqwest::Client,
+}
+
+impl HfClient {
+    pub fn new(token: &str, repo_id: &str) -> Result<Self> {
+        let http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(60))
+            .build()
+            .context("Failed to build HTTP client")?;
+        Ok(Self {
+            token: token.to_string(),
+            repo_id: repo_id.to_string(),
+            http,
+        })
+    }
+
+    /// Get the CDN URL for a file by following the 302 redirect from the resolve endpoint.
+    /// The returned URL is self-signed and requires no auth headers — perfect for ffprobe.
+    ///
+    /// The file path is percent-encoded per segment (like the worker's proxy),
+    /// so filenames containing URL-special characters — `#` (fragment
+    /// delimiter), `?`, `%`, `&`, spaces — resolve correctly. A raw `#` in the
+    /// path would truncate the URL at the fragment and HF would 404.
+    pub async fn get_cdn_url(&self, file_path: &str) -> Result<String> {
+        let encoded = crate::vidmoly::urlencode_path(file_path);
+        let resolve_url = format!(
+            "https://huggingface.co/buckets/{}/resolve/{}?download=true",
+            self.repo_id, encoded
+        );
+
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .context("Failed to build HTTP client")?;
+
+        let response = client
+            .get(&resolve_url)
+            .header("Authorization", format!("Bearer {}", self.token))
+            .send()
+            .await
+            .context("Failed to request resolve URL")?;
+
+        // Follow the 302 redirect to get the CDN URL
+        let cdn_url = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.to_string())
+            .context(format!(
+                "No redirect from resolve URL (status: {}). Check that the file exists and the token has access.",
+                response.status()
+            ))?;
+
+        Ok(cdn_url)
+    }
+
+    /// List all files in the bucket directly via the HF HTTP API.
+    /// No external `hf` CLI needed — keeps the binary self-contained.
+    pub async fn list_files(&self) -> Result<Vec<HfFileEntry>> {
+        let url = format!(
+            "https://huggingface.co/api/buckets/{}/tree?recursive=true",
+            self.repo_id
+        );
+
+        let response = self
+            .http
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", self.token))
+            .send()
+            .await
+            .context("Failed to list bucket files")?;
+
+        if !response.status().is_success() {
+            anyhow::bail!(
+                "Bucket listing failed ({}). Check that HF_TOKEN is valid and the bucket exists.",
+                response.status()
+            );
+        }
+
+        let entries: Vec<HfTreeEntry> = response
+            .json()
+            .await
+            .context("Failed to parse bucket file listing")?;
+
+        let files = entries
+            .into_iter()
+            .filter(|e| e.entry_type == "file")
+            .map(|e| HfFileEntry {
+                rfilename: e.path,
+                size: e.size,
+            })
+            .collect();
+
+        Ok(files)
+    }
+}
+
+/// Upper bound for a plausible release year — anything newer is a title number
+/// (e.g. "2049" in Blade Runner 2049), not a release year.
+fn max_plausible_year() -> u32 {
+    chrono::Utc::now().year() as u32 + 1
+}
+
+/// Is this 4-digit number a plausible release year?
+fn is_plausible_year(n: u32) -> bool {
+    (1900..=max_plausible_year()).contains(&n)
+}
+
+/// Convert a movie title into the trailer filename slug.
+///
+/// Must match the frontend convention in `apps/tenbit-web/src/lib/api.ts`:
+/// lowercase, replace any run of non-alphanumeric characters with a single
+/// dash, then strip leading/trailing dashes.
+///   "Avengers: Endgame" -> "avengers-endgame"
+///   "K.G.F - Chapter 1" -> "k-g-f-chapter-1"
+pub fn slugify(title: &str) -> String {
+    let lower = title.to_lowercase();
+    let mut slug = String::with_capacity(lower.len());
+    let mut last_was_dash = false;
+    for c in lower.chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+            last_was_dash = false;
+        } else if !last_was_dash && !slug.is_empty() {
+            slug.push('-');
+            last_was_dash = true;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    slug
+}
+
+/// Return the bucket paths of all trailer files (anything under `trailers/`).
+pub fn list_trailer_files(files: &[HfFileEntry]) -> Vec<String> {
+    let video_extensions = ["mp4", "mkv", "mov", "webm", "m4v"];
+    files
+        .iter()
+        .map(|f| f.rfilename.as_str())
+        .filter(|p| {
+            let lower = p.to_lowercase();
+            lower.starts_with("trailers/")
+                && video_extensions.iter().any(|ext| lower.ends_with(&format!(".{}", ext)))
+        })
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Discover movie folders from the file listing
+pub fn discover_movies(files: &[HfFileEntry]) -> Vec<MovieFolder> {
+    let video_extensions = ["mkv", "mp4", "avi", "mov", "webm", "m4v"];
+    let mut folders: std::collections::HashMap<String, MovieFolder> =
+        std::collections::HashMap::new();
+
+    for file in files {
+        let filename = &file.rfilename;
+
+        // Skip trailer files — they live under trailers/ and are not movies.
+        if filename.to_lowercase().starts_with("trailers/") {
+            continue;
+        }
+
+        let is_video = video_extensions.iter().any(|ext| {
+            filename.to_lowercase().ends_with(&format!(".{}", ext))
+        });
+
+        if !is_video {
+            continue;
+        }
+
+        let movie_name = extract_movie_name(filename);
+
+        let folder = folders
+            .entry(movie_name.clone())
+            .or_insert_with(|| MovieFolder {
+                name: movie_name.clone(),
+                video_files: vec![],
+                poster: None,
+                backdrop: None,
+            });
+
+        folder.video_files.push(VideoFile {
+            path: filename.clone(),
+            filename: filename.clone(),
+            size: file.size,
+        });
+    }
+
+    folders.into_values().collect()
+}
+
+/// Parsed metadata extracted from a video filename (fallback for when probing fails)
+#[derive(Debug, Clone, Default)]
+pub struct FilenameMetadata {
+    pub resolution: String,
+    pub width: u32,
+    pub height: u32,
+    pub codec: String,
+    pub hdr: bool,
+    pub dolby_vision: bool,
+    pub container: String,
+    pub audio_codec: String,
+    pub audio_channels: u32,
+    pub source: String,
+    pub year: Option<u32>,
+}
+
+/// Parse metadata from a video filename — used as fallback when remote probing fails
+pub fn parse_filename_metadata(filename: &str) -> FilenameMetadata {
+    let upper = filename.to_uppercase();
+    let mut meta = FilenameMetadata::default();
+
+    // Container
+    if let Some(ext) = filename.rsplit('.').next() {
+        meta.container = ext.to_lowercase();
+    }
+
+    // Resolution
+    if upper.contains("2160P") || upper.contains("4K") {
+        meta.resolution = "3840x2160".to_string();
+        meta.width = 3840;
+        meta.height = 2160;
+    } else if upper.contains("1080P") {
+        meta.resolution = "1920x1080".to_string();
+        meta.width = 1920;
+        meta.height = 1080;
+    } else if upper.contains("720P") {
+        meta.resolution = "1280x720".to_string();
+        meta.width = 1280;
+        meta.height = 720;
+    } else if upper.contains("480P") {
+        meta.resolution = "854x480".to_string();
+        meta.width = 854;
+        meta.height = 480;
+    }
+
+    // Video codec
+    if upper.contains("HEVC") || upper.contains("X265") || upper.contains("H.265") {
+        meta.codec = "HEVC".to_string();
+    } else if upper.contains("X264") || upper.contains("H.264") || upper.contains("AVC") {
+        meta.codec = "H264".to_string();
+    } else if upper.contains("AV1") {
+        meta.codec = "AV1".to_string();
+    }
+
+    // HDR
+    if upper.contains("HDR") || upper.contains("HDR10") || upper.contains("DOLBY VISION") || upper.contains("DV") {
+        meta.hdr = true;
+    }
+    if upper.contains("DOLBY VISION") || upper.contains(".DV.") || upper.contains("-DV-") {
+        meta.dolby_vision = true;
+        meta.hdr = true;
+    }
+
+    // Audio codec
+    if upper.contains("ATMOS") {
+        meta.audio_codec = "Atmos".to_string();
+        meta.audio_channels = 8;
+    } else if upper.contains("DTS-HD") || upper.contains("DTS-HDMA") {
+        meta.audio_codec = "DTS-HD MA".to_string();
+        meta.audio_channels = 8;
+    } else if upper.contains("TRUEHD") {
+        meta.audio_codec = "TrueHD".to_string();
+        meta.audio_channels = 8;
+    } else if upper.contains("DDP") || upper.contains("EAC3") || upper.contains("DD+") {
+        meta.audio_codec = "EAC3".to_string();
+        meta.audio_channels = 6;
+    } else if upper.contains("DD5.1") || upper.contains("AC3") {
+        meta.audio_codec = "AC3".to_string();
+        meta.audio_channels = 6;
+    } else if upper.contains("AAC") {
+        meta.audio_codec = "AAC".to_string();
+        meta.audio_channels = 2;
+    }
+
+    // Source
+    if upper.contains("BLURAY") || upper.contains("BDRIP") || upper.contains("REMUX") {
+        meta.source = "BluRay".to_string();
+    } else if upper.contains("AMZN") || upper.contains("AMAZON") {
+        meta.source = "AMZN".to_string();
+    } else if upper.contains("NF") || upper.contains("NETFLIX") {
+        meta.source = "NF".to_string();
+    } else if upper.contains("DISNEY") || upper.contains("DSNP") {
+        meta.source = "DSNP".to_string();
+    } else if upper.contains("WEB-DL") || upper.contains("WEBDL") {
+        meta.source = "WEB-DL".to_string();
+    } else if upper.contains("WEBRIP") || upper.contains("WEB-RIP") {
+        meta.source = "WEBRip".to_string();
+    } else if upper.contains("HDTV") {
+        meta.source = "HDTV".to_string();
+    }
+
+    // Year — try multiple patterns
+    let year_str = filename
+        // Pattern 1: (YYYY) — parenthesized year
+        .rsplit_once('.')
+        .and_then(|(n, _)| {
+            n.find('(').and_then(|start| {
+                n[start..].find(')').and_then(|end| {
+                    let y = &n[start + 1..start + end];
+                    if y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()) {
+                        Some(y.to_string())
+                    } else {
+                        None
+                    }
+                })
+            })
+        })
+        // Pattern 2: .YYYY. or .YYYY (dot-separated year, common in torrent releases)
+        // Also handles _YYYY_ (underscore-separated, like Ghajini_2005_Remastered)
+        .or_else(|| {
+            // Normalize underscores to dots temporarily so both patterns are caught
+            let normalized = filename.replace('_', ".");
+            let upper = normalized.to_uppercase();
+            for year_candidate in (1900u32..=max_plausible_year()).rev() {
+                let dotted = format!(".{}.", year_candidate);
+                let starts_with = format!("{}.", year_candidate);
+                let ends_with = format!(".{}", year_candidate);
+                if upper.contains(&dotted)
+                    || upper.starts_with(&starts_with)
+                    || upper.trim_end_matches(|c: char| !c.is_ascii_alphanumeric()).ends_with(&ends_with)
+                {
+                    return Some(year_candidate.to_string());
+                }
+            }
+            None
+        });
+
+    if let Some(y) = year_str {
+        meta.year = y.parse().ok();
+    }
+
+    meta
+}
+
+/// Build technical badges from parsed filename metadata (fallback)
+pub fn badges_from_metadata(meta: &FilenameMetadata) -> Vec<String> {
+    let mut badges = Vec::new();
+
+    // Width is the primary indicator — 3840+ is 4K even if height < 2160 (ultrawide)
+    if meta.width >= 3840 || meta.height >= 2160 {
+        badges.push("4K".to_string());
+    } else if meta.height >= 1080 {
+        badges.push("1080p".to_string());
+    } else if meta.height >= 720 {
+        badges.push("720p".to_string());
+    }
+
+    match meta.codec.as_str() {
+        "HEVC" => badges.push("HEVC".to_string()),
+        "H264" => badges.push("H264".to_string()),
+        "AV1" => badges.push("AV1".to_string()),
+        _ => {}
+    }
+
+    if meta.hdr {
+        badges.push("HDR10".to_string());
+    }
+    if meta.dolby_vision {
+        badges.push("Dolby Vision".to_string());
+    }
+
+    if meta.audio_codec.contains("Atmos") {
+        badges.push("Atmos".to_string());
+    }
+    if meta.audio_codec.contains("DTS-HD") {
+        badges.push("DTS-HD".to_string());
+    }
+    if meta.audio_codec.contains("TrueHD") {
+        badges.push("TrueHD".to_string());
+    }
+
+    badges.sort();
+    badges.dedup();
+    badges
+}
+
+/// Extract a clean movie name from a filename.
+///
+/// Handles these bucket naming patterns:
+/// - "K.G.F - Chapter 1 (2018) 1080p AMZN..."         → "K.G.F - Chapter 1"
+/// - "Marco.2024.HQ.1080p.Hindi.WEB-DL..."            → "Marco"
+/// - "www.1TamilMV.cards_-_Athiradi_2026_..."         → "Athiradi"
+/// - "www.1TamilMV.rsvp_-_Marco_2024_BluRay..."        → "Marco"
+/// - "The.Godfather.1972.1080p.NF.WEB-DL.AAC2.0..."   → "The Godfather"
+pub(crate) fn extract_movie_name(filename: &str) -> String {
+    // Strip extension
+    let name = filename
+        .rsplit_once('.')
+        .map(|(n, _)| n)
+        .unwrap_or(filename);
+
+    // Normalize: replace underscores with spaces for consistent parsing
+    let normalized = name.replace('_', " ");
+    let lower = normalized.to_lowercase();
+
+    // Step 1: Remove site prefixes like "www.1TamilMV.cards - TITLE..."
+    // These follow the pattern: www.domain.xxx - TITLE_YEAR_QUALITY...
+    let cleaned = if let Some(pos) = lower.find(" - ") {
+        let prefix = &normalized[..pos];
+        let prefix_lower = prefix.to_lowercase();
+        // Check if the prefix looks like a site tag (contains www or common site names)
+        if prefix_lower.starts_with("www.")
+            || prefix_lower.contains("1tamilmv")
+            || prefix_lower.contains("tamilyogi")
+            || prefix_lower.contains("isaimini")
+            || prefix_lower.contains("moviesda")
+            || prefix_lower.contains("todaypk")
+        {
+            normalized[pos + 3..].trim().to_string()
+        } else {
+            normalized.clone()
+        }
+    } else {
+        normalized.clone()
+    };
+
+    let cleaned_str = cleaned.trim();
+    let lower_clean = cleaned_str.to_lowercase();
+
+    // Step 2: Look for (YYYY) pattern — highest priority
+    if let Some(paren_pos) = cleaned_str.find('(') {
+        if let Some(close_paren) = cleaned_str[paren_pos..].find(')') {
+            let inner = &cleaned_str[paren_pos + 1..paren_pos + close_paren];
+            if inner.len() == 4 && inner.chars().all(|c| c.is_ascii_digit()) {
+                let movie = cleaned_str[..paren_pos].trim();
+                if !movie.is_empty() {
+                    return movie.to_string();
+                }
+            }
+        }
+    }
+
+    // Step 3: Look for a standalone 4-digit year (like " YYYY " or " YYYY" at end)
+    // Try to find the year and take everything before it
+    let mut best_pos: Option<usize> = None;
+    for year in (1900u32..=max_plausible_year()).rev() {
+        let year_str = year.to_string();
+        // Match " YYYY " (year surrounded by spaces)
+        let spaced = format!(" {} ", year_str);
+        if let Some(pos) = lower_clean.find(&spaced) {
+            best_pos = Some(pos);
+            break;
+        }
+        // Match " YYYY" at end of string
+        if let Some(pos) = lower_clean.rfind(&format!(" {}", year_str)) {
+            if pos + 5 == lower_clean.len() {
+                best_pos = Some(pos);
+                break;
+            }
+        }
+    }
+
+    // Step 4: If found a year position, take everything before it
+    if let Some(pos) = best_pos {
+        let movie = cleaned_str[..pos].trim();
+        if !movie.is_empty() {
+            return movie.to_string();
+        }
+    }
+
+    // Step 5: Split on known quality/release markers (normalized with spaces)
+    let markers = [
+        " TRUE WEB-DL", " TRUE_WEB", " WEB-DL", " WEBRip", " BluRay", " BDRip", " REMUX",
+        " 1080p", " 2160p", " 720p", " 480p", " 4K ",
+        " AMZN", " AMZN ", " AMAZON", " NF ", " NETFLIX", " DSNP", " DISNEY",
+        " HDRip", " HQ ", " HC ", " HDR ",
+        " x264", " x265", " HEVC", " AVC", " AV1",
+        " [",
+    ];
+    for marker in &markers {
+        if let Some(pos) = cleaned_str.find(marker) {
+            let movie = cleaned_str[..pos].trim();
+            if !movie.is_empty() {
+                return movie.to_string();
+            }
+        }
+    }
+
+    // Check for " (" marker but only if content is NOT a duplicate number suffix
+    // macOS/Windows adds " (1)", " (2)" for duplicate filenames — ignore those
+    if let Some(paren_pos) = cleaned_str.find(" (") {
+        let rest = &cleaned_str[paren_pos + 2..];
+        // Extract what's inside the parentheses up to the closing paren
+        let close = rest.find(')').unwrap_or(rest.len());
+        let inner = &rest[..close];
+        // If the content is 1-3 digits (like "1", "2", "10"), it's a duplicate suffix — skip
+        let is_dup = inner.len() <= 3 && inner.chars().all(|c| c.is_ascii_digit());
+        if !is_dup {
+            let movie = cleaned_str[..paren_pos].trim();
+            if !movie.is_empty() {
+                return movie.to_string();
+            }
+        }
+    }
+
+    // Step 6: Handle dot-separated names.
+    // Combine consecutive title segments until hitting a year or known quality marker.
+    // e.g. "The.Godfather.1972.1080p..." → "The Godfather"
+    // e.g. "Marco.2024.HQ.1080p.Hindi..." → "Marco"
+    // e.g. "K.G.F- Chapter 2 2022.MULTI.4K..." → "K.G.F- Chapter 2"
+    let is_quality_tag = |s: &str| -> bool {
+        matches!(
+            s.to_uppercase().as_str(),
+            "1080P" | "2160P" | "720P" | "480P" | "4K"
+                | "HQ" | "HDRIP" | "HDR" | "REMUX" | "BLURAY" | "BDRIP"
+                | "WEB-DL" | "WEBDL" | "WEBRIP" | "WEB-RIP"
+                | "TRUE-WEB-DL" | "TRUE-WEB" | "TRUEWEB"
+                | "AMZN" | "NF" | "DSNP"
+                | "X264" | "X265" | "HEVC" | "AVC" | "AV1"
+                | "TRUEHD" | "DTS" | "DTS-HD" | "AAC" | "AC3" | "DDP" | "EAC3"
+                | "MULTI" | "HINDI" | "TAMIL" | "TELUGU" | "MALAYALAM" | "KANNADA"
+                | "DUBBED" | "ORG" | "ORIGINAL"
+        )
+    };
+
+    let segments: Vec<&str> = cleaned_str.split('.').collect();
+    if segments.len() >= 2 {
+        // Check if second segment is a year (like "Marco.2024...")
+        if let Some(second) = segments.get(1) {
+            if second.len() == 4 && second.chars().all(|c| c.is_ascii_digit()) {
+                if let Ok(year) = second.parse::<u32>() {
+                    if is_plausible_year(year) {
+                        let movie = segments[0].trim();
+                        if !movie.is_empty() {
+                            return movie.to_string();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Combine consecutive title segments until hitting a year or quality marker.
+        // IMPORTANT: If a segment contains spaces, it likely includes the tail of the title
+        // plus a year or quality marker in natural text form (e.g. "F- Chapter 2 2022").
+        // In that case, check if any word in the segment is a year — stop before it.
+        let mut title_parts: Vec<&str> = Vec::new();
+        for seg in &segments {
+            let seg = seg.trim();
+            // Skip empty and pure separators
+            if seg.is_empty() || seg == "-" || seg == "." {
+                continue;
+            }
+            // Skip single non-alphanumeric chars
+            if seg.len() == 1 && !seg.chars().next().unwrap().is_alphanumeric() {
+                continue;
+            }
+            // Stop at a valid year (4 digits, 1900-present)
+            if seg.len() == 4 && seg.chars().all(|c| c.is_ascii_digit()) {
+                if let Ok(year) = seg.parse::<u32>() {
+                    if is_plausible_year(year) {
+                        break;
+                    }
+                }
+            }
+            // Stop at a known quality/release tag
+            if is_quality_tag(seg) {
+                break;
+            }
+            // Handle segments that contain spaces (mixed dot/space patterns like "F- Chapter 2 2022")
+            // Check if any word in this segment is a year — stop before the year word
+            if seg.contains(' ') {
+                let words: Vec<&str> = seg.split_whitespace().collect();
+                let mut title_words: Vec<&str> = Vec::new();
+                let mut found_year_or_tag = false;
+                for word in &words {
+                    if word.len() == 4 && word.chars().all(|c| c.is_ascii_digit()) {
+                        if let Ok(year) = word.parse::<u32>() {
+                            if is_plausible_year(year) {
+                                found_year_or_tag = true;
+                                break;
+                            }
+                        }
+                    }
+                    if is_quality_tag(word) {
+                        found_year_or_tag = true;
+                        break;
+                    }
+                    title_words.push(word);
+                }
+                if !title_words.is_empty() {
+                    title_parts.push(seg[..(title_words.join(" ").len())].trim_end_matches(|c: char| c.is_whitespace() || c == '-'));
+                }
+                if found_year_or_tag {
+                    break;
+                }
+                continue;
+            }
+            title_parts.push(seg);
+        }
+
+        if !title_parts.is_empty() {
+            let movie = title_parts.join(" ");
+            if movie.len() >= 2 && !movie.chars().all(|c| c.is_ascii_digit()) {
+                return movie;
+            }
+        }
+    }
+
+    // Step 7: Take first significant part before any known separator
+    if let Some(first_part) = segments.first() {
+        let movie = first_part.trim();
+        if !movie.is_empty() && movie.len() > 2 {
+            return movie.to_string();
+        }
+    }
+
+    // Final fallback: clean up and return
+    cleaned_str.trim().to_string()
+}
+
+#[derive(Debug, Clone)]
+pub struct MovieFolder {
+    pub name: String,
+    pub video_files: Vec<VideoFile>,
+    pub poster: Option<String>,
+    pub backdrop: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct VideoFile {
+    pub path: String,
+    pub filename: String,
+    pub size: Option<u64>,
+}

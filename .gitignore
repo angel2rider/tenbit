@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.wrangler/
+.dev.vars
+
+# Rust
+target/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# TMBuild
+.tmbuild/
+
+# Manifest (generated)
+manifest.json
+
+# Freebuff / agent tool state (contains session dumps & local DBs)
+.freebuff/
+
+# Stale backups
+apps/tenbit-web.zip
