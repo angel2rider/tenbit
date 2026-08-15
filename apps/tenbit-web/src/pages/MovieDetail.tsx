@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, LayoutGroup } from 'framer-motion';
 import {
   fetchMovie,
+  fetchFavorites,
+  setFavoriteRemote,
   getDirectStreamUrl,
   getPosterUrl,
   getBackdropUrl,
@@ -12,7 +14,7 @@ import {
   resolveTrailerUrl,
   slugifyTitle,
 } from '../lib/api';
-import { isFavorite, toggleFavorite, formatDuration, formatFileSize, formatBitrate } from '../lib/storage';
+import { getFavorites, formatDuration, formatFileSize, formatBitrate } from '../lib/storage';
 import type { Movie, MovieVersion } from '../types';
 import Badge from '../components/Badge';
 import { FeaturedFilmSkeleton } from '../components/Skeleton';
@@ -188,7 +190,12 @@ export default function MovieDetail() {
     fetchMovie(id)
       .then((m) => {
         setMovie(m);
-        setFavorite(isFavorite(m.id));
+        // Favorite state is D1-backed (syncs across devices); fall back to
+        // the localStorage cache while the fetch resolves.
+        setFavorite(getFavorites().includes(m.id));
+        fetchFavorites()
+          .then((ids) => setFavorite(ids.includes(m.id)))
+          .catch(() => {});
         if (m.versions && m.versions.length > 0) {
           const first = m.versions[0];
           if (first) setSelectedVersionId(first.id);
@@ -319,7 +326,11 @@ export default function MovieDetail() {
   };
 
   const handleFavorite = () => {
-    if (movie) { toggleFavorite(movie.id); setFavorite(!favorite); }
+    if (movie) {
+      const next = !favorite;
+      setFavorite(next); // optimistic — reflects instantly
+      setFavoriteRemote(movie.id, next); // persists to D1 (localStorage mirrors)
+    }
   };
 
   const handleCopyStreamUrl = () => {

@@ -138,8 +138,20 @@ GEMINI_API_KEY=... tenbit analyze "Movie.2024.2160p.HDR10.HEVC.x265.mkv" --size 
   The CLI (`src/d1.rs`) upserts movies/versions/audio/subtitle rows + `meta` on every
   publish (sync, admin edit, republish); the Worker reassembles the exact manifest
   JSON from those rows and serves it D1-first. Verified byte-identical to the KV copy.
-- Schema is in `apps/tenbit-web/migrations/0001_init.sql`. Apply/evolve with:
+- **Incremental publish:** each movie row has a `fingerprint` (hash of its JSON);
+  unchanged movies are skipped, only changed/new ones are rewritten, and movies
+  removed from the catalog are deleted. The publish log shows the split, e.g.
+  `✓ Manifest written to D1 (0 changed, 54 skipped)` on an unchanged republish.
+- Schema is in `apps/tenbit-web/migrations/` (`0001_init.sql` = catalog,
+  `0002_state_search.sql` = fingerprint + FTS5 + favorites/watch_progress).
+  Apply/evolve with:
   `cd apps/tenbit-web && npx wrangler d1 migrations apply tenbit --remote`.
+- **Search:** the Worker's `/api/search?q=` runs FTS5 over `movies_fts`
+  (title + genres, unicode61 tokenizer, prefix match on the last token) and the
+  SearchBar uses it server-side (debounced). Favorites + watch progress live in
+  D1 (`favorites`, `watch_progress`) and sync across devices — the frontend
+  keeps localStorage as an offline cache/fallback. Home shows a **Continue
+  Watching** row from `watch_progress` (entries ≥95% are treated as finished).
 - The Worker binding (`DB`) is in `wrangler.toml`; the CLI needs `CF_D1_DATABASE_ID`
   (same `CF_API_TOKEN`/`CF_ACCOUNT_ID` as KV — the token already has D1 Write).
 - Env var locations: `run-mac.sh`, `sync.sh`, `/opt/tenbit/.env` (VPS).

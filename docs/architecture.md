@@ -69,13 +69,23 @@ in `apps/tenbit-web/worker/index.ts`.
 manifest JSON shape from the relational rows — verified byte-identical to the KV
 copy). D1 is strongly consistent, so an admin edit appears on the live site
 instantly, with no KV propagation lag. KV remains as a cache fallback, then the HF
-bucket as a last resort:
+bucket as a last resort.
+
+**Publish is incremental:** every movie row stores a `fingerprint` (hash of its
+serialized JSON). `push_manifest_to_d1` fetches the existing fingerprints, skips
+unchanged movies, rewrites only changed/new ones (in the same per-movie
+transaction as their search-index rows), and deletes movies that left the catalog
+— an admin edit rewrites one movie, not the whole catalog (verified: republish
+logs `0 changed, 54 skipped`).
 
 | Route | Purpose |
 |---|---|
 | `/api/manifest` | raw manifest (D1 → KV → bucket) |
 | `/api/movies` | movies list (with versions merged, badges, trailer info) |
 | `/api/movies/:path` | single movie detail |
+| `/api/search?q=` | **FTS5 full-text search** over titles/genres (D1 `movies_fts`), falls back to in-memory filter |
+| `/api/favorites` + `PUT/DELETE /api/favorites/:id` | D1-backed favorites (sync across devices) |
+| `/api/progress` + `PUT/DELETE /api/progress/:id` | D1-backed watch progress (continue-watching) |
 | `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
 | `/api/vidmoly` | cached Vidmoly status/embed map for movies |
 | `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co |
@@ -139,7 +149,7 @@ tab and via `tenbit analyze <filename>` in the CLI. Two passes:
 |---|---|---|
 | `manifest.json` | CLI (in CWD) | generated catalog; published to KV + D1 |
 | `overrides.json` | CLI / admin panel | manual corrections, always win |
-| **D1 database `tenbit`** | CLI `d1.rs` | **source of truth** — movies/versions/tracks/vidmoly rows; what the Worker serves |
+| **D1 database `tenbit`** | CLI `d1.rs` | **source of truth** — movies/versions/tracks/vidmoly rows + `movies_fts` (search) + `favorites`/`watch_progress` (user state); what the Worker serves |
 | KV key `manifest` | CLI `kv` push | cache (D1 fallback) |
 | KV key `vidmoly` | serve | cached Vidmoly status/embed map |
 | `~/.tenbit/logs/serve.log` | launchd | admin panel logs |

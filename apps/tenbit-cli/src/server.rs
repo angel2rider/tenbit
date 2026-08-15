@@ -1128,9 +1128,16 @@ async fn rebuild_and_push_kv() -> Result<(), anyhow::Error> {
 
     // Mirror into D1 (source of truth) so the Worker reads are strongly
     // consistent — an admin edit appears on the live site instantly, no KV
-    // propagation lag. Best-effort: KV still covers reads on failure.
-    if let Err(e) = crate::d1::push_manifest_to_d1(&manifest).await {
-        log::emit_line(format!("~ D1 write skipped: {}", e));
+    // propagation lag. Incremental: unchanged movies are skipped. Best-effort:
+    // KV still covers reads on failure.
+    match crate::d1::push_manifest_to_d1(&manifest).await {
+        Ok(stats) => {
+            log::emit_line(format!(
+                "✓ Manifest written to D1 ({} changed, {} skipped)",
+                stats.changed, stats.skipped
+            ));
+        }
+        Err(e) => log::emit_line(format!("~ D1 write skipped: {}", e)),
     }
     Ok(())
 }

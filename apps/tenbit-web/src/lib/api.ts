@@ -1,4 +1,5 @@
 import type { Movie } from '../types';
+import { getFavorites as getLocalFavorites } from './storage';
 
 const API_BASE = '/api';
 
@@ -134,4 +135,99 @@ export async function resolveTrailerUrl(movie: {
     // ignore — fall through to the legacy convention
   }
   return { url: `${API_BASE}/dl/trailers/${slug}.mp4`, authoritative: false };
+}
+
+// ============================================================
+// D1-backed state: search, favorites, watch progress
+// (D1 is the source of truth; localStorage is the offline cache)
+// ============================================================
+
+/** Full-text search over the catalog (D1 FTS5 on the worker). */
+export async function searchMovies(q: string): Promise<Movie[]> {
+  try {
+    const response = await fetch(`${API_BASE}/search?q=${encodeURIComponent(q)}`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.movies) {
+        return data.data.movies;
+      }
+    }
+  } catch {
+    // fall through
+  }
+  return [];
+}
+
+export interface ProgressEntry {
+  movieId: string;
+  versionId?: string;
+  position: number;
+  duration: number;
+  updatedAt?: string;
+}
+
+/** Favorite ids, synced from D1 (falls back to localStorage). */
+export async function fetchFavorites(): Promise<string[]> {
+  try {
+    const response = await fetch(`${API_BASE}/favorites`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.ids) return data.data.ids;
+    }
+  } catch {
+    // fall through
+  }
+  return getLocalFavorites();
+}
+
+/** Add/remove a favorite in D1 (fire-and-forget; localStorage mirrors it). */
+export async function setFavoriteRemote(movieId: string, add: boolean): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/favorites/${encodeURIComponent(movieId)}`, {
+      method: add ? 'PUT' : 'DELETE',
+    });
+  } catch {
+    // D1 unavailable — localStorage still tracks it locally
+  }
+}
+
+/** Watch progress for all movies, synced from D1. */
+export async function fetchProgress(): Promise<ProgressEntry[]> {
+  try {
+    const response = await fetch(`${API_BASE}/progress`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.entries) return data.data.entries;
+    }
+  } catch {
+    // fall through
+  }
+  return [];
+}
+
+/** Upsert watch progress in D1 (fire-and-forget). */
+export async function saveProgressRemote(
+  movieId: string,
+  p: { versionId?: string; position: number; duration: number }
+): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/progress/${encodeURIComponent(movieId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(p),
+    });
+  } catch {
+    // D1 unavailable — the caller's localStorage backup still applies
+  }
+}
+
+/** Clear watch progress in D1 (fire-and-forget). */
+export async function clearProgressRemote(movieId: string): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/progress/${encodeURIComponent(movieId)}`, {
+      method: 'DELETE',
+    });
+  } catch {
+    // ignore
+  }
 }

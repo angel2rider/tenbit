@@ -612,12 +612,17 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     // Best-effort like the KV push — a failure leaves KV covering reads.
     let d1_result = crate::d1::push_manifest_to_d1(&manifest).await;
     match d1_result {
-        Ok(()) => {
+        Ok(stats) => {
             println!(
-                "    {} Manifest written to D1 (strongly consistent)",
-                "✓".bright_green()
+                "    {} Manifest written to D1 ({} changed, {} skipped)",
+                "✓".bright_green(),
+                stats.changed.to_string().bright_yellow(),
+                stats.skipped.to_string().bright_black()
             );
-            log::emit_line("✓ Manifest written to D1 (strongly consistent)".to_string());
+            log::emit_line(format!(
+                "✓ Manifest written to D1 ({} changed, {} skipped)",
+                stats.changed, stats.skipped
+            ));
         }
         Err(e) => {
             println!(

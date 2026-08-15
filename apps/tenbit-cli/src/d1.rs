@@ -6,6 +6,16 @@
 //! D1 rows and the KV blob, and the Worker reads D1 first, falling back to KV
 //! and then the HF bucket.
 //!
+//! **Incremental:** each movie row carries a `fingerprint` (hash of its
+//! serialized JSON). On publish we fetch the existing fingerprints and only
+//! rewrite movies that actually changed — a metadata edit rewrites one movie,
+//! not the whole catalog. Movies that disappeared from the manifest (and
+//! their search-index rows) are deleted.
+//!
+//! **Search index:** the standalone FTS5 table `movies_fts` (title + genres)
+//! is maintained in the same per-movie transaction, so `/api/search` never
+//! sees a movie that isn't in the catalog.
+//!
 //! Writes go through the Cloudflare D1 REST API — the same token/account as
 //! the KV writes, no extra credentials:
 //!   POST /client/v4/accounts/{CF_ACCOUNT_ID}/d1/database/{CF_D1_DATABASE_ID}/query
@@ -15,6 +25,10 @@
 //! Batch requests are SQL transactions: each `execute_batch` call commits
 //! atomically or rolls back entirely. The manifest is written **per movie**
 //! so a read never observes a half-written movie.
+
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
@@ -27,31 +41,63 @@ const MAX_BATCH: usize = 100;
 
 type Stmt = (String, Vec<Value>);
 
+/// Result of an incremental manifest publish.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct D1PublishStats {
+    /// Movies that were actually rewritten (new or changed).
+    pub changed: usize,
+    /// Movies that were already up-to-date and skipped.
+    pub skipped: usize,
+    /// Movies removed from the catalog (and deleted from D1).
+    pub deleted: usize,
+}
+
 // ---------------------------------------------------------------------------
 // Public entry points
 // ---------------------------------------------------------------------------
 
-/// Upsert the whole manifest into D1. Per-movie transactions; best-effort at
-/// the call site (a failure leaves the previous publish intact per movie).
-pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<()> {
-    let meta_stmts = vec![
+/// Incrementally upsert the manifest into D1: skip unchanged movies, rewrite
+/// changed/new ones (including their FTS rows), delete stale ones.
+pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> {
+    let existing = fetch_movie_fingerprints().await?;
+    let mut stats = D1PublishStats::default();
+
+    // Delete movies that no longer exist in the manifest (+ their FTS rows).
+    let new_ids: HashSet<&str> = manifest.movies.iter().map(|m| m.id.as_str()).collect();
+    for id in existing.keys().filter(|id| !new_ids.contains(id.as_str())) {
+        execute_batch(&[
+            ("DELETE FROM movies_fts WHERE id = ?".to_string(), vec![json!(id)]),
+            ("DELETE FROM movies WHERE id = ?".to_string(), vec![json!(id)]),
+        ])
+        .await?;
+        stats.deleted += 1;
+    }
+
+    // Meta always upserts (cheap, single statement).
+    execute_batch(&[
         upsert_meta("manifest_version", &manifest.version.to_string()),
         upsert_meta("generated_at", &manifest.generated_at),
         upsert_meta("total_movies", &manifest.total_movies.to_string()),
         upsert_meta("total_size", &manifest.total_size.to_string()),
         upsert_meta("published_at", &chrono::Utc::now().to_rfc3339()),
-    ];
-    execute_batch(&meta_stmts).await?;
+    ])
+    .await?;
 
     for (order, movie) in manifest.movies.iter().enumerate() {
-        let stmts = movie_statements(movie, order);
+        let fp = movie_fingerprint(movie);
+        if existing.get(&movie.id) == Some(&fp) {
+            stats.skipped += 1;
+            continue;
+        }
+        stats.changed += 1;
+        let stmts = movie_statements(movie, order, &fp);
         // A very large movie (many versions/tracks) may exceed MAX_BATCH;
         // chunk it, accepting that such a movie straddles two transactions.
         for chunk in stmts.chunks(MAX_BATCH) {
             execute_batch(chunk).await?;
         }
     }
-    Ok(())
+    Ok(stats)
 }
 
 /// Replace the vidmoly link rows with the current state (keyed by stream path).
@@ -93,9 +139,10 @@ fn upsert_meta(key: &str, value: &str) -> Stmt {
     )
 }
 
-/// All statements needed to replace one movie (delete old rows, upsert new).
-/// One movie == one transaction at the call site.
-fn movie_statements(movie: &Movie, order: usize) -> Vec<Stmt> {
+/// All statements needed to replace one movie (delete old rows, upsert new
+/// movie + versions + tracks, refresh the FTS search row). One movie == one
+/// transaction at the call site.
+fn movie_statements(movie: &Movie, order: usize, fingerprint: &str) -> Vec<Stmt> {
     let mut out: Vec<Stmt> = Vec::new();
 
     out.push((
@@ -108,7 +155,9 @@ fn movie_statements(movie: &Movie, order: usize) -> Vec<Stmt> {
     ));
     out.push(("DELETE FROM versions WHERE movie_id = ?".to_string(), vec![json!(movie.id)]));
     out.push(("DELETE FROM movies WHERE id = ?".to_string(), vec![json!(movie.id)]));
-    out.push(upsert_movie(movie, order));
+    out.push(("DELETE FROM movies_fts WHERE id = ?".to_string(), vec![json!(movie.id)]));
+    out.push(upsert_movie(movie, order, fingerprint));
+    out.push(insert_fts(movie));
 
     for (vi, version) in movie.versions.iter().enumerate() {
         out.push(insert_version(movie.id.as_str(), version, vi));
@@ -128,14 +177,26 @@ fn movie_statements(movie: &Movie, order: usize) -> Vec<Stmt> {
     out
 }
 
-fn upsert_movie(m: &Movie, order: usize) -> Stmt {
+/// Search index row for a movie (title + genres, unicode61 tokenizer).
+fn insert_fts(m: &Movie) -> Stmt {
+    (
+        "INSERT INTO movies_fts (id, title, genres) VALUES (?, ?, ?)".to_string(),
+        vec![
+            json!(m.id),
+            json!(m.title),
+            json!(m.genres.as_ref().map(|g| json!(g).to_string()).unwrap_or_default()),
+        ],
+    )
+}
+
+fn upsert_movie(m: &Movie, order: usize, fingerprint: &str) -> Stmt {
     (
         "INSERT INTO movies \
          (id, title, year, duration, resolution, codec, bitrate, fps, hdr, \
           dolby_vision, container, file_size, stream, trailer, poster, backdrop, \
           tmdb_id, overview, genres, rating, tmdb_poster_url, tmdb_backdrop_url, \
-          badges, sort_order) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+          badges, sort_order, fingerprint) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT(id) DO UPDATE SET \
           title = excluded.title, year = excluded.year, duration = excluded.duration, \
           resolution = excluded.resolution, codec = excluded.codec, \
@@ -147,7 +208,7 @@ fn upsert_movie(m: &Movie, order: usize) -> Stmt {
           overview = excluded.overview, genres = excluded.genres, \
           rating = excluded.rating, tmdb_poster_url = excluded.tmdb_poster_url, \
           tmdb_backdrop_url = excluded.tmdb_backdrop_url, badges = excluded.badges, \
-          sort_order = excluded.sort_order"
+          sort_order = excluded.sort_order, fingerprint = excluded.fingerprint"
             .to_string(),
         vec![
             json!(m.id),
@@ -174,6 +235,7 @@ fn upsert_movie(m: &Movie, order: usize) -> Stmt {
             json!(m.tmdbBackdropUrl),
             json!(json!(m.badges).to_string()),
             json!(order),
+            json!(fingerprint),
         ],
     )
 }
@@ -242,6 +304,16 @@ fn insert_subtitle(owner_type: &str, owner_id: &str, t: &SubtitleTrack) -> Stmt 
     )
 }
 
+/// Stable-ish fingerprint for a movie: hash of its serialized JSON. Used to
+/// skip unchanged movies on publish. (Hash algorithm may change between Rust
+/// versions — the worst case is one full rewrite after a compiler upgrade.)
+fn movie_fingerprint(m: &Movie) -> String {
+    let json = serde_json::to_string(m).unwrap_or_default();
+    let mut h = DefaultHasher::new();
+    json.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
 // ---------------------------------------------------------------------------
 // Transport
 // ---------------------------------------------------------------------------
@@ -259,6 +331,46 @@ async fn execute_batch(statements: &[Stmt]) -> Result<()> {
     if statements.is_empty() {
         return Ok(());
     }
+    let batch: Vec<Value> = statements
+        .iter()
+        .map(|(sql, params)| json!({ "sql": sql, "params": params }))
+        .collect();
+    let body = json!({ "batch": batch });
+    let parsed = d1_request(body).await?;
+    if let Some(results) = parsed["result"].as_array() {
+        for r in results {
+            if r["success"] != Value::Bool(true) {
+                let msg = r["error"]
+                    .as_str()
+                    .or_else(|| r["message"].as_str())
+                    .unwrap_or("unknown statement error");
+                anyhow::bail!("D1 statement failed: {}", msg);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Fetch `id -> fingerprint` for every movie currently in D1.
+async fn fetch_movie_fingerprints() -> Result<HashMap<String, String>> {
+    let parsed = d1_request(json!({ "sql": "SELECT id, fingerprint FROM movies" })).await?;
+    let mut out = HashMap::new();
+    if let Some(results) = parsed["result"]
+        .as_array()
+        .and_then(|r| r.first())
+        .and_then(|r| r["results"].as_array())
+    {
+        for row in results {
+            if let (Some(id), Some(fp)) = (row["id"].as_str(), row["fingerprint"].as_str()) {
+                out.insert(id.to_string(), fp.to_string());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// POST a query body to the D1 REST API and return the parsed response.
+async fn d1_request(body: Value) -> Result<Value> {
     let token = std::env::var("CF_API_TOKEN").context("CF_API_TOKEN not set")?;
     let account_id = std::env::var("CF_ACCOUNT_ID").context("CF_ACCOUNT_ID not set")?;
     let db_id = std::env::var("CF_D1_DATABASE_ID")
@@ -269,18 +381,12 @@ async fn execute_batch(statements: &[Stmt]) -> Result<()> {
         account_id, db_id
     );
 
-    let batch: Vec<Value> = statements
-        .iter()
-        .map(|(sql, params)| json!({ "sql": sql, "params": params }))
-        .collect();
-    let body = serde_json::to_vec(&json!({ "batch": batch })).context("Failed to encode D1 batch")?;
-
     let client = reqwest::Client::new();
     let response = client
         .post(&url)
         .header("Authorization", format!("Bearer {}", token))
         .header("Content-Type", "application/json")
-        .body(body)
+        .body(serde_json::to_vec(&body).context("Failed to encode D1 request")?)
         .send()
         .await
         .context("D1 query request failed")?;
@@ -299,16 +405,5 @@ async fn execute_batch(statements: &[Stmt]) -> Result<()> {
             .unwrap_or("unknown D1 API error");
         anyhow::bail!("D1 API error: {}", msg);
     }
-    if let Some(results) = parsed["result"].as_array() {
-        for r in results {
-            if r["success"] != Value::Bool(true) {
-                let msg = r["error"]
-                    .as_str()
-                    .or_else(|| r["message"].as_str())
-                    .unwrap_or("unknown statement error");
-                anyhow::bail!("D1 statement failed: {}", msg);
-            }
-        }
-    }
-    Ok(())
+    Ok(parsed)
 }

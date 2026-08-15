@@ -70,6 +70,36 @@ export default {
       }
     }
 
+    // GET /api/search?q= — full-text search over the catalog (D1 FTS5)
+    if (path === "/api/search") {
+      const q = url.searchParams.get("q") || "";
+      return handleSearch(q, env);
+    }
+
+    // GET /api/favorites — list favorite movie ids
+    if (path === "/api/favorites") {
+      return handleFavorites(env);
+    }
+
+    // PUT/DELETE /api/favorites/:id — add/remove a favorite
+    if (path.startsWith("/api/favorites/")) {
+      const movieId = decodeURIComponent(path.replace("/api/favorites/", ""));
+      if (request.method === "PUT") return handleFavoriteToggle(movieId, true, env);
+      if (request.method === "DELETE") return handleFavoriteToggle(movieId, false, env);
+    }
+
+    // GET /api/progress — watch progress for all movies
+    if (path === "/api/progress") {
+      return handleProgress(env);
+    }
+
+    // PUT/DELETE /api/progress/:id — save/clear watch progress
+    if (path.startsWith("/api/progress/")) {
+      const movieId = decodeURIComponent(path.replace("/api/progress/", ""));
+      if (request.method === "PUT") return handleProgressUpsert(movieId, request, env);
+      if (request.method === "DELETE") return handleProgressDelete(movieId, env);
+    }
+
     // GET /api/trailer/:slug - Resolve a trailer path from the live bucket
     // listing, so a freshly-uploaded trailer works instantly (no sync needed)
     if (path.startsWith("/api/trailer/")) {
@@ -369,6 +399,183 @@ async function handleMovieDetail(id: string, env: Env): Promise<Response> {
       { success: false, error: `Failed to fetch movie: ${error}` },
       500
     );
+  }
+}
+
+/// FTS5 match expression from a raw query. Tokens are sanitized (quotes and
+/// operators can't break the parser) and AND'd; the last token is a prefix
+/// match so search works while typing: `"jawan" AND "2023"*`.
+function buildFtsQuery(q: string): string {
+  const tokens = q.toLowerCase().match(/[a-z0-9]+/g) || [];
+  if (!tokens.length) return '""';
+  const parts = tokens.map((t, i) => (i === tokens.length - 1 ? `"${t}"*` : `"${t}"`));
+  return parts.join(" AND ");
+}
+
+/// GET /api/search?q= — FTS5 search over the catalog. Returns compact movie
+/// objects (enough for search results). Falls back to an in-memory filter of
+/// the manifest when D1 isn't available.
+async function handleSearch(q: string, env: Env): Promise<Response> {
+  const trimmed = q.trim().slice(0, 100);
+  if (!trimmed) {
+    return jsonResponse({ success: true, data: { movies: [], total: 0 } });
+  }
+  if (env.DB) {
+    try {
+      const res = await env.DB.prepare(
+        "SELECT id FROM movies_fts WHERE movies_fts MATCH ? ORDER BY rank LIMIT 25"
+      )
+        .bind(buildFtsQuery(trimmed))
+        .all();
+      const ids = (res.results || []).map((r: any) => r.id);
+      if (ids.length) {
+        const movies = await fetchSearchMoviesByIds(env.DB, ids);
+        return jsonResponse({ success: true, data: { movies, total: movies.length } });
+      }
+      return jsonResponse({ success: true, data: { movies: [], total: 0 } });
+    } catch (e) {
+      // D1 search failed — fall through to in-memory filter
+    }
+  }
+  const manifest = (await fetchManifestData(env)) as { movies: any[] };
+  const ql = trimmed.toLowerCase();
+  const movies = (manifest.movies || [])
+    .filter(
+      (m: any) =>
+        m.title?.toLowerCase().includes(ql) ||
+        String(m.year).includes(trimmed) ||
+        (m.genres || []).some((g: string) => g.toLowerCase().includes(ql))
+    )
+    .slice(0, 25);
+  return jsonResponse({ success: true, data: { movies, total: movies.length } });
+}
+
+/// Compact movie objects (id/title/year/specs/badges — all the SearchBar
+/// renders) for the given movie ids.
+async function fetchSearchMoviesByIds(db: any, ids: string[]): Promise<any[]> {
+  const placeholders = ids.map(() => "?").join(",");
+  const res = await db
+    .prepare(
+      `SELECT id, title, year, duration, resolution, rating, badges, hdr, dolby_vision,
+              poster, tmdb_poster_url, tmdb_backdrop_url
+       FROM movies WHERE id IN (${placeholders})`
+    )
+    .bind(...ids)
+    .all();
+  return (res.results || []).map((r: any) => ({
+    id: r.id,
+    title: r.title,
+    year: r.year,
+    duration: r.duration,
+    resolution: r.resolution,
+    rating: r.rating,
+    badges: JSON.parse(r.badges || "[]"),
+    hdr: !!r.hdr,
+    dolbyVision: !!r.dolby_vision,
+    poster: r.poster,
+    tmdbPosterUrl: r.tmdb_poster_url,
+    tmdbBackdropUrl: r.tmdb_backdrop_url,
+  }));
+}
+
+/// GET /api/favorites — list favorite movie ids (newest first).
+async function handleFavorites(env: Env): Promise<Response> {
+  if (!env.DB) {
+    return jsonResponse({ success: true, data: { ids: [] } });
+  }
+  try {
+    const res = await env.DB
+      .prepare("SELECT movie_id FROM favorites ORDER BY added_at DESC")
+      .all();
+    const ids = (res.results || []).map((r: any) => r.movie_id);
+    return jsonResponse({ success: true, data: { ids } });
+  } catch (e) {
+    return jsonResponse({ success: false, error: String(e) }, 500);
+  }
+}
+
+/// PUT/DELETE /api/favorites/:id — add or remove a favorite.
+async function handleFavoriteToggle(movieId: string, add: boolean, env: Env): Promise<Response> {
+  if (!env.DB) return jsonResponse({ success: false, error: "D1 not configured" }, 500);
+  try {
+    if (add) {
+      await env.DB
+        .prepare(
+          "INSERT INTO favorites (movie_id, added_at) VALUES (?, ?) \
+           ON CONFLICT(movie_id) DO UPDATE SET added_at = excluded.added_at"
+        )
+        .bind(movieId, new Date().toISOString())
+        .run();
+    } else {
+      await env.DB.prepare("DELETE FROM favorites WHERE movie_id = ?").bind(movieId).run();
+    }
+    return jsonResponse({ success: true });
+  } catch (e) {
+    return jsonResponse({ success: false, error: String(e) }, 500);
+  }
+}
+
+/// GET /api/progress — watch progress for all movies (most recent first).
+async function handleProgress(env: Env): Promise<Response> {
+  if (!env.DB) {
+    return jsonResponse({ success: true, data: { entries: [] } });
+  }
+  try {
+    const res = await env.DB
+      .prepare(
+        "SELECT movie_id, version_id, position, duration, updated_at \
+         FROM watch_progress ORDER BY updated_at DESC"
+      )
+      .all();
+    const entries = (res.results || []).map((r: any) => ({
+      movieId: r.movie_id,
+      versionId: r.version_id,
+      position: r.position,
+      duration: r.duration,
+      updatedAt: r.updated_at,
+    }));
+    return jsonResponse({ success: true, data: { entries } });
+  } catch (e) {
+    return jsonResponse({ success: false, error: String(e) }, 500);
+  }
+}
+
+/// PUT /api/progress/:id — upsert watch progress for a movie.
+async function handleProgressUpsert(
+  movieId: string,
+  request: Request,
+  env: Env
+): Promise<Response> {
+  if (!env.DB) return jsonResponse({ success: false, error: "D1 not configured" }, 500);
+  try {
+    const body: any = await request.json();
+    const versionId = String(body?.versionId || "");
+    const position = Number(body?.position) || 0;
+    const duration = Number(body?.duration) || 0;
+    await env.DB
+      .prepare(
+        "INSERT INTO watch_progress (movie_id, version_id, position, duration, updated_at) \
+         VALUES (?, ?, ?, ?, ?) \
+         ON CONFLICT(movie_id) DO UPDATE SET version_id = excluded.version_id, \
+           position = excluded.position, duration = excluded.duration, \
+           updated_at = excluded.updated_at"
+      )
+      .bind(movieId, versionId, position, duration, new Date().toISOString())
+      .run();
+    return jsonResponse({ success: true });
+  } catch (e) {
+    return jsonResponse({ success: false, error: String(e) }, 500);
+  }
+}
+
+/// DELETE /api/progress/:id — clear watch progress for a movie.
+async function handleProgressDelete(movieId: string, env: Env): Promise<Response> {
+  if (!env.DB) return jsonResponse({ success: false, error: "D1 not configured" }, 500);
+  try {
+    await env.DB.prepare("DELETE FROM watch_progress WHERE movie_id = ?").bind(movieId).run();
+    return jsonResponse({ success: true });
+  } catch (e) {
+    return jsonResponse({ success: false, error: String(e) }, 500);
   }
 }
 

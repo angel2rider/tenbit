@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { fetchMovies, getPosterUrl, getTmdbPosterUrl } from '../lib/api';
+import { fetchMovies, searchMovies, getPosterUrl, getTmdbPosterUrl } from '../lib/api';
 import type { Movie } from '../types';
 
 interface SearchBarProps {
@@ -11,11 +11,14 @@ interface SearchBarProps {
 export default function SearchBar({ onClose }: SearchBarProps) {
   const [query, setQuery] = useState('');
   const [movies, setMovies] = useState<Movie[]>([]);
+  const [results, setResults] = useState<Movie[]>([]);
+  const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
+  // Full archive for the empty-query "recent" list (fast, local)
   useEffect(() => {
     fetchMovies()
       .then(setMovies)
@@ -27,14 +30,27 @@ export default function SearchBar({ onClose }: SearchBarProps) {
     inputRef.current?.focus();
   }, []);
 
-  const filtered = query.trim()
-    ? movies.filter(
-        (m) =>
-          m.title.toLowerCase().includes(query.toLowerCase()) ||
-          m.year.toString().includes(query) ||
-          m.genres?.some((g) => g.toLowerCase().includes(query.toLowerCase()))
-      )
-    : movies.slice(0, 8);
+  // Server-side full-text search (D1 FTS5) — debounced so keystrokes feel
+  // instant while the worker does the heavy lifting.
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      searchMovies(q)
+        .then(setResults)
+        .catch(() => {})
+        .finally(() => setSearching(false));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const q = query.trim();
+  const filtered = q ? results : movies.slice(0, 8);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -143,6 +159,17 @@ export default function SearchBar({ onClose }: SearchBarProps) {
             >
               Loading your archive...
             </motion.div>
+          ) : searching ? (
+            <motion.div
+              key="searching"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="mt-6 text-center text-sm py-8"
+              style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}
+            >
+              Searching your archive...
+            </motion.div>
           ) : filtered.length > 0 ? (
             <motion.div
               key="results"
@@ -230,7 +257,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                 </button>
               ))}
             </motion.div>
-          ) : query.trim() ? (
+          ) : q ? (
             <motion.div
               key="empty"
               initial={{ opacity: 0 }}
