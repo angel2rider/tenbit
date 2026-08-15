@@ -358,6 +358,18 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             }],
         },
         CommandSpec {
+            id: "vidmoly publish",
+            label: "Vidmoly republish",
+            description: "Re-push the cached vidmoly status to the live site (no API calls).",
+            group: "Vidmoly",
+            why: "You deployed a new binary or the live site shows a stale 'Watch in browser' status — this re-syncs the source of truth (D1) from the cached local state.",
+            effects: "Loads the persisted vidmoly.json state and publishes it to Cloudflare KV + D1. Statuses themselves only change via vidmoly sync/refresh.",
+            cost: "Free — zero vidmoly API calls.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
             id: "vidmoly mark-ready",
             label: "Vidmoly mark ready",
             description: "Force-mark entries as ready (no API calls). Leave Movie empty to mark ALL entries.",
@@ -667,6 +679,7 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/trailers/assign", post(trailers_assign_handler))
         .route("/publish", post(publish_handler))
         .route("/vidmoly", get(vidmoly_overview_handler))
+        .route("/vidmoly/summary", get(vidmoly_summary_handler))
         .route("/vidmoly/upload", post(vidmoly_upload_handler))
         .route("/vidmoly/refresh", post(vidmoly_refresh_handler))
         .route("/vidmoly/mark-ready", post(vidmoly_mark_ready_handler))
@@ -1836,6 +1849,47 @@ fn spawn_vidmoly_publish() {
             Err(e) => log::emit_line(format!("~ vidmoly state load failed: {}", e)),
         }
     });
+}
+
+/// GET /api/vidmoly/summary — lightweight counts for the admin Dashboard
+/// strip (ready / uploading / processing / failed + storage + quota).
+///
+/// NEVER calls the vidmoly API — everything is from the persisted state +
+/// cached account/quota, so the Dashboard can poll this freely.
+async fn vidmoly_summary_handler() -> Response {
+    let state = vidmoly::VidmolyState::load().unwrap_or_default();
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut total = 0usize;
+    for e in state.entries.values() {
+        total += 1;
+        let key = if e.status.is_empty() { "processing" } else { e.status.as_str() };
+        *counts.entry(key).or_insert(0) += 1;
+    }
+    let (quota_remaining, quota_date, quota_exhausted) = vidmoly::quota_view()
+        .map(|(q, _)| (q.remaining_today.max(0), q.date, q.remaining_today <= 0))
+        .unwrap_or((0, String::new(), false));
+    let (storage_used, storage_left) = state
+        .account_cache
+        .as_ref()
+        .map(|c| (c.account.storage_used, c.account.storage_left))
+        .unwrap_or((0, 0));
+    Json(serde_json::json!({
+        "configured": std::env::var("VIDMOLY_API_KEY")
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false),
+        "total": total,
+        "ready": counts.get("ready").copied().unwrap_or(0),
+        "uploading": counts.get("uploading").copied().unwrap_or(0),
+        "processing": counts.get("processing").copied().unwrap_or(0),
+        "failed": counts.get("failed").copied().unwrap_or(0),
+        "storage_used": storage_used,
+        "storage_left": storage_left,
+        "quota_remaining": quota_remaining,
+        "quota_date": quota_date,
+        "quota_exhausted": quota_exhausted,
+        "updated_at": state.updated_at.clone(),
+    }))
+    .into_response()
 }
 
 /// GET /api/vidmoly — per-movie vidmoly status + account usage.

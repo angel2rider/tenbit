@@ -18,6 +18,7 @@ import type {
   VersionOverride,
   MovieView,
   VidmolyOverview,
+  VidmolySummary,
   VidmolyActionResponse,
   VidmolyQuota,
   VidmolyMovie,
@@ -40,6 +41,7 @@ export type {
   VersionOverride,
   MovieView,
   VidmolyOverview,
+  VidmolySummary,
   VidmolyActionResponse,
   VidmolyQuota,
   VidmolyMovie,
@@ -179,6 +181,8 @@ export const api = {
     }),
 
   vidmoly: () => request<VidmolyOverview>('/api/vidmoly'),
+  /** Lightweight counts for the Dashboard strip — never spends API budget. */
+  vidmolySummary: () => request<VidmolySummary>('/api/vidmoly/summary'),
 
   vidmolyUpload: (movieId: string, versionStream?: string) =>
     request<VidmolyActionResponse>('/api/vidmoly/upload', {

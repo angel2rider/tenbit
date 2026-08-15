@@ -122,7 +122,12 @@ stale un-merged duplicates.
   `/api/movies` every ~15s) instead of waiting on KV propagation.
 - **`tenbit vidmoly publish`** re-pushes the persisted `vidmoly.json` state to
   KV + D1 with **zero API calls** — run it after a deploy to backfill D1 (it's
-  also exposed as `VidmolyCommand::Publish`).
+  also exposed as `VidmolyCommand::Publish` and as the admin Dashboard's
+  **📡 Republish** button / *Republish vidmoly state* task).
+- **Admin Dashboard strip:** a live Vidmoly encodes bar shows ready / uploading /
+  processing / failed counts, storage used, and today's API budget left — from
+  `GET /api/vidmoly/summary`, which NEVER calls the vidmoly API (served from
+  persisted state), so the Dashboard can poll it freely every 30s.
 - **Failed entries** (phantom uploads that never materialized) can be dropped
   with the admin panel's **✗ Remove failed** button or `tenbit vidmoly
   prune-failed` — no API calls spent, state re-published to KV.

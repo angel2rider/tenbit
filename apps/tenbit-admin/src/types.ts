@@ -255,6 +255,21 @@ export interface VidmolyOverview {
   configured: boolean;
 }
 
+export interface VidmolySummary {
+  configured: boolean;
+  total: number;
+  ready: number;
+  uploading: number;
+  processing: number;
+  failed: number;
+  storage_used: number;
+  storage_left: number;
+  quota_remaining: number;
+  quota_date: string;
+  quota_exhausted: boolean;
+  updated_at?: string | null;
+}
+
 export interface VidmolyActionResponse {
   ok: boolean;
   movieId?: string;

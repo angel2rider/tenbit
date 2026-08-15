@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { api, ApiError, LogLine } from '../api';
-import type { CommandSpec, StatusResponse } from '../api';
+import type { CommandSpec, StatusResponse, VidmolySummary } from '../api';
 import { formatBytes, timeAgo } from '../lib/format';
 
 /**
@@ -81,6 +81,13 @@ const SCENARIOS: Scenario[] = [
     sub: 'Fetch latest statuses and auto-link new encodes',
     command: 'vidmoly sync',
   },
+  {
+    id: 'vidmoly-publish',
+    icon: '📡',
+    title: 'Republish vidmoly state',
+    sub: 'Push the cached encode status to the live site — zero API calls',
+    command: 'vidmoly publish',
+  },
 ];
 
 const GROUP_ORDER = ['Library', 'Diagnostics', 'Trailers', 'Vidmoly'];
@@ -112,10 +119,25 @@ export default function Dashboard({
   );
   const armedTimer = useRef<number | null>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
+  const [vidmoly, setVidmoly] = useState<VidmolySummary | null>(null);
 
   // Load the command catalog (every CLI command exposed by the server)
   useEffect(() => {
     api.commands().then(setCommands).catch(() => setCommands([]));
+  }, []);
+
+  // Vidmoly status strip — free to poll (never touches the vidmoly API)
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      api
+        .vidmolySummary()
+        .then((s) => { if (!cancelled) setVidmoly(s); })
+        .catch(() => {});
+    };
+    load();
+    const t = window.setInterval(load, 30_000);
+    return () => { cancelled = true; window.clearInterval(t); };
   }, []);
 
   useEffect(() => () => { if (armedTimer.current) window.clearTimeout(armedTimer.current); }, []);
@@ -335,6 +357,59 @@ export default function Dashboard({
             ))}
           </div>
         </div>
+
+        {/* ---------- Vidmoly status strip (free — no API calls) ---------- */}
+        {vidmoly && (
+          <div className="border-b border-warm-faint bg-white/[0.02] px-5 py-3">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-accent/80">
+                <span>🎞</span> Vidmoly encodes
+              </span>
+              <span className="text-xs text-warm">
+                <b className="text-accent-light">{vidmoly.ready}</b>
+                <span className="text-warm-subtle"> ready</span>
+              </span>
+              {vidmoly.uploading > 0 && (
+                <span className="text-xs text-warm">
+                  <b className="text-yellow-300/90">{vidmoly.uploading}</b>
+                  <span className="text-warm-subtle"> uploading</span>
+                </span>
+              )}
+              {vidmoly.processing > 0 && (
+                <span className="text-xs text-warm">
+                  <b className="text-sky-300/90">{vidmoly.processing}</b>
+                  <span className="text-warm-subtle"> processing</span>
+                </span>
+              )}
+              {vidmoly.failed > 0 && (
+                <span className="text-xs text-warm">
+                  <b className="text-red-400/90">{vidmoly.failed}</b>
+                  <span className="text-warm-subtle"> failed</span>
+                </span>
+              )}
+              <span className="text-xs text-warm-subtle">
+                {vidmoly.total} slots · {formatBytes(vidmoly.storage_used || 0)} used
+              </span>
+              <span className="text-xs text-warm-subtle">
+                API left today:{' '}
+                <b className={vidmoly.quota_exhausted ? 'text-red-400' : 'text-accent-light'}>
+                  {vidmoly.quota_remaining}
+                </b>
+                {vidmoly.quota_date ? ` (${vidmoly.quota_date})` : ''}
+              </span>
+              <button
+                onClick={() => {
+                  pickCommand('vidmoly publish', 'vidmoly-publish');
+                  runCommand('vidmoly publish');
+                }}
+                className="ml-auto rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent-light transition-colors hover:bg-accent/20"
+                title="Re-push the cached vidmoly status to the live site — zero API calls"
+              >
+                📡 Republish
+              </button>
+            </div>
+          </div>
+        )}
 
         {showGuide && (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-warm-faint bg-accent/[0.04] px-5 py-2.5 text-[12.5px] text-warm/85">
