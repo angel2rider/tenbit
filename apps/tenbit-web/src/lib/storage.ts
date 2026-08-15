@@ -1,44 +1,11 @@
 // ============================================================
 // Local Storage Utilities
-// Stores favorites and theme preferences
+// Stores theme preferences
 // ============================================================
 
 const KEYS = {
-  FAVORITES: 'tenbit_favorites',
   THEME: 'tenbit_theme',
 } as const;
-
-// ============================================================
-// Favorites
-// ============================================================
-
-export function getFavorites(): string[] {
-  try {
-    const data = localStorage.getItem(KEYS.FAVORITES);
-    return data ? JSON.parse(data) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function toggleFavorite(movieId: string): boolean {
-  const favorites = getFavorites();
-  const index = favorites.indexOf(movieId);
-
-  if (index >= 0) {
-    favorites.splice(index, 1);
-    localStorage.setItem(KEYS.FAVORITES, JSON.stringify(favorites));
-    return false;
-  } else {
-    favorites.push(movieId);
-    localStorage.setItem(KEYS.FAVORITES, JSON.stringify(favorites));
-    return true;
-  }
-}
-
-export function isFavorite(movieId: string): boolean {
-  return getFavorites().includes(movieId);
-}
 
 // ============================================================
 // Theme

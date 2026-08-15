@@ -176,15 +176,13 @@ GEMINI_API_KEY=... tenbit analyze "Movie.2024.2160p.HDR10.HEVC.x265.mkv" --size 
   removed from the catalog are deleted. The publish log shows the split, e.g.
   `✓ Manifest written to D1 (0 changed, 54 skipped)` on an unchanged republish.
 - Schema is in `apps/tenbit-web/migrations/` (`0001_init.sql` = catalog,
-  `0002_state_search.sql` = fingerprint + FTS5 + favorites,
-  `0003_drop_watch_progress.sql` = removed the continue-watching feature).
-  Apply/evolve with:
+  `0002_state_search.sql` = fingerprint + FTS5,
+  `0003_drop_watch_progress.sql` / `0004_drop_favorites.sql` = removed the
+  continue-watching + favorites features). Apply/evolve with:
   `cd apps/tenbit-web && npx wrangler d1 migrations apply tenbit --remote`.
 - **Search:** the Worker's `/api/search?q=` runs FTS5 over `movies_fts`
   (title + genres, unicode61 tokenizer, prefix match on the last token) and the
-  SearchBar uses it server-side (debounced). Favorites live in
-  D1 (`favorites`) and sync across devices — the frontend keeps localStorage
-  as an offline cache/fallback.
+  SearchBar uses it server-side (debounced).
 - The Worker binding (`DB`) is in `wrangler.toml`; the CLI needs `CF_D1_DATABASE_ID`
   (same `CF_API_TOKEN`/`CF_ACCOUNT_ID` as KV — the token already has D1 Write).
 - Env var locations: `run-mac.sh`, `sync.sh`, `/opt/tenbit/.env` (VPS).

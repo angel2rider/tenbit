@@ -84,18 +84,6 @@ export default {
       return handleSearch(q, env);
     }
 
-    // GET /api/favorites — list favorite movie ids
-    if (path === "/api/favorites") {
-      return handleFavorites(env);
-    }
-
-    // PUT/DELETE /api/favorites/:id — add/remove a favorite
-    if (path.startsWith("/api/favorites/")) {
-      const movieId = decodeURIComponent(path.replace("/api/favorites/", ""));
-      if (request.method === "PUT") return handleFavoriteToggle(movieId, true, env);
-      if (request.method === "DELETE") return handleFavoriteToggle(movieId, false, env);
-    }
-
     // GET /api/trailer/:slug - Resolve a trailer path from the live bucket
     // listing, so a freshly-uploaded trailer works instantly (no sync needed)
     if (path.startsWith("/api/trailer/")) {
@@ -491,43 +479,6 @@ async function fetchSearchMoviesByIds(db: any, ids: string[]): Promise<any[]> {
     tmdbPosterUrl: r.tmdb_poster_url,
     tmdbBackdropUrl: r.tmdb_backdrop_url,
   }));
-}
-
-/// GET /api/favorites — list favorite movie ids (newest first).
-async function handleFavorites(env: Env): Promise<Response> {
-  if (!env.DB) {
-    return jsonResponse({ success: true, data: { ids: [] } });
-  }
-  try {
-    const res = await env.DB
-      .prepare("SELECT movie_id FROM favorites ORDER BY added_at DESC")
-      .all();
-    const ids = (res.results || []).map((r: any) => r.movie_id);
-    return jsonResponse({ success: true, data: { ids } });
-  } catch (e) {
-    return jsonResponse({ success: false, error: String(e) }, 500);
-  }
-}
-
-/// PUT/DELETE /api/favorites/:id — add or remove a favorite.
-async function handleFavoriteToggle(movieId: string, add: boolean, env: Env): Promise<Response> {
-  if (!env.DB) return jsonResponse({ success: false, error: "D1 not configured" }, 500);
-  try {
-    if (add) {
-      await env.DB
-        .prepare(
-          "INSERT INTO favorites (movie_id, added_at) VALUES (?, ?) \
-           ON CONFLICT(movie_id) DO UPDATE SET added_at = excluded.added_at"
-        )
-        .bind(movieId, new Date().toISOString())
-        .run();
-    } else {
-      await env.DB.prepare("DELETE FROM favorites WHERE movie_id = ?").bind(movieId).run();
-    }
-    return jsonResponse({ success: true });
-  } catch (e) {
-    return jsonResponse({ success: false, error: String(e) }, 500);
-  }
 }
 
 // In-memory cache for resolved HF CDN URLs (valid for 15 minutes)

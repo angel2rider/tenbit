@@ -1,5 +1,4 @@
 import type { Movie } from '../types';
-import { getFavorites as getLocalFavorites } from './storage';
 
 const API_BASE = '/api';
 
@@ -138,8 +137,7 @@ export async function resolveTrailerUrl(movie: {
 }
 
 // ============================================================
-// D1-backed state: search, favorites, watch progress
-// (D1 is the source of truth; localStorage is the offline cache)
+// D1-backed state: search
 // ============================================================
 
 /** Full-text search over the catalog (D1 FTS5 on the worker). */
@@ -158,27 +156,3 @@ export async function searchMovies(q: string): Promise<Movie[]> {
   return [];
 }
 
-/** Favorite ids, synced from D1 (falls back to localStorage). */
-export async function fetchFavorites(): Promise<string[]> {
-  try {
-    const response = await fetch(`${API_BASE}/favorites`);
-    if (response.ok) {
-      const data = await response.json();
-      if (data.success && data.data?.ids) return data.data.ids;
-    }
-  } catch {
-    // fall through
-  }
-  return getLocalFavorites();
-}
-
-/** Add/remove a favorite in D1 (fire-and-forget; localStorage mirrors it). */
-export async function setFavoriteRemote(movieId: string, add: boolean): Promise<void> {
-  try {
-    await fetch(`${API_BASE}/favorites/${encodeURIComponent(movieId)}`, {
-      method: add ? 'PUT' : 'DELETE',
-    });
-  } catch {
-    // D1 unavailable — localStorage still tracks it locally
-  }
-}

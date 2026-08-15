@@ -3,8 +3,6 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, LayoutGroup } from 'framer-motion';
 import {
   fetchMovie,
-  fetchFavorites,
-  setFavoriteRemote,
   getDirectStreamUrl,
   getPosterUrl,
   getBackdropUrl,
@@ -14,7 +12,7 @@ import {
   resolveTrailerUrl,
   slugifyTitle,
 } from '../lib/api';
-import { getFavorites, formatDuration, formatFileSize, formatBitrate } from '../lib/storage';
+import { formatDuration, formatFileSize, formatBitrate } from '../lib/storage';
 import type { Movie, MovieVersion } from '../types';
 import Badge from '../components/Badge';
 import { FeaturedFilmSkeleton } from '../components/Skeleton';
@@ -105,7 +103,6 @@ export default function MovieDetail() {
   const [movie, setMovie] = useState<Movie | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [favorite, setFavorite] = useState(false);
   const [copied, setCopied] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [trailerFailed, setTrailerFailed] = useState(false);
@@ -190,12 +187,6 @@ export default function MovieDetail() {
     fetchMovie(id)
       .then((m) => {
         setMovie(m);
-        // Favorite state is D1-backed (syncs across devices); fall back to
-        // the localStorage cache while the fetch resolves.
-        setFavorite(getFavorites().includes(m.id));
-        fetchFavorites()
-          .then((ids) => setFavorite(ids.includes(m.id)))
-          .catch(() => {});
         if (m.versions && m.versions.length > 0) {
           const first = m.versions[0];
           if (first) setSelectedVersionId(first.id);
@@ -322,14 +313,6 @@ export default function MovieDetail() {
       if (!next && video.paused) {
         video.play().catch(() => {});
       }
-    }
-  };
-
-  const handleFavorite = () => {
-    if (movie) {
-      const next = !favorite;
-      setFavorite(next); // optimistic — reflects instantly
-      setFavoriteRemote(movie.id, next); // persists to D1 (localStorage mirrors)
     }
   };
 
@@ -827,27 +810,6 @@ export default function MovieDetail() {
                   </span>
                 </button>
 
-                {/* Favorite */}
-                <motion.button
-                  onClick={handleFavorite}
-                  className="group inline-flex items-center gap-2.5 px-6 py-4 rounded-2xl font-medium transition-all duration-300"
-                  style={favorite ? {
-                    backgroundColor: 'color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)',
-                    color: 'var(--theme-accent, #c8945c)',
-                    border: '1px solid color-mix(in srgb, var(--theme-accent, #c8945c) 15%, transparent)',
-                  } : {
-                    backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 2.5%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)',
-                    color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)',
-                  }}
-                  whileHover={!favorite ? { backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)', borderColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)', color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' } : undefined}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  <svg className="w-5 h-5 transition-transform duration-300" fill={favorite ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                  </svg>
-                  {favorite ? 'In Collection' : 'Add to Collection'}
-                </motion.button>
               </div>
 
               {/* External Desktop Launchers — plain deep links, the browser

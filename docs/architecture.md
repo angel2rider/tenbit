@@ -84,7 +84,6 @@ logs `0 changed, 54 skipped`).
 | `/api/movies` | movies list (with versions merged, badges, trailer info) |
 | `/api/movies/:path` | single movie detail |
 | `/api/search?q=` | **FTS5 full-text search** over titles/genres (D1 `movies_fts`), falls back to in-memory filter |
-| `/api/favorites` + `PUT/DELETE /api/favorites/:id` | D1-backed favorites (sync across devices) |
 | `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
 | `/api/vidmoly` | cached Vidmoly status/embed map for movies |
 | `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Simple single-fetch passthrough (cached CDN URL, 15-min TTL). A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. |
@@ -148,7 +147,7 @@ tab and via `tenbit analyze <filename>` in the CLI. Two passes:
 |---|---|---|
 | `manifest.json` | CLI (in CWD) | generated catalog; published to KV + D1 |
 | `overrides.json` | CLI / admin panel | manual corrections, always win |
-| **D1 database `tenbit`** | CLI `d1.rs` | **source of truth** — movies/versions/tracks/vidmoly rows + `movies_fts` (search) + `favorites` (user state); what the Worker serves |
+| **D1 database `tenbit`** | CLI `d1.rs` | **source of truth** — movies/versions/tracks/vidmoly rows + `movies_fts` (search); what the Worker serves |
 | KV key `manifest` | CLI `kv` push | cache (D1 fallback) |
 | KV key `vidmoly` | serve | cached Vidmoly status/embed map |
 | `~/.tenbit/logs/serve.log` | launchd | admin panel logs |
