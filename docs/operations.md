@@ -116,20 +116,24 @@ stale un-merged duplicates.
   `2160p`/`1080p`/`720p` markers win over fuzzy "4K"/"UHD" words.
 - `status` is served entirely from local state (never the API); statuses only
   refresh on a day-timescale to respect the 50-requests/day budget.
-- **Upload source URLs use the REAL filename through OUR WORKER**
-  (`upload_source_url` → `/api/dl/<real filename>`), never HF directly, and
-  never slug URLs. Two failure modes this prevents:
-  - *Name:* vidmoly names the queued file from the source URL's last path
-    segment + query. Slug URLs (`/api/dl/home?version=2160p-eb2b`) produced
-    an extension-less name that vidmoly's file server rejected with
-    "FS: Not video file". The real filename keeps its `.mkv` extension.
-  - *Transfer:* HF's resolve endpoint 302s to a signed CDN URL that expires
-    60 min after issuance. A direct-HF pull of a big file (10.6GB at ~3MB/s
-    ≈ 61 min) died mid-stream at ~99% → truncated MKV → "FS: Not video file".
-    The worker's chunked relay (`streamFullFileChunked`) re-resolves a fresh
-    CDN URL per 256MB chunk, so no transfer can outlive a signed URL. It
-    handles vidmoly's `Range: bytes=0-` downloader (plain GETs AND ranges).
-    `FixedLengthStream` keeps a real `Content-Length` on streamed bodies.
+- **Upload source URLs are the DIRECT HF resolve URL with the real filename**
+  (`upload_source_url` → `https://huggingface.co/buckets/<bucket>/resolve/<real filename>?download=true`).
+  This is the exact URL shape verified in vidmoly's remote-upload box, and
+  every file that successfully made it to vidmoly (Matrix, The Prestige, EWS,
+  Social Network, …) was pulled this way. Two schemes that DID NOT work:
+  - *Slug URLs* (`/api/dl/home?version=2160p-eb2b`): vidmoly names the queued
+    file from the URL's last path segment + query, producing an extension-less
+    name → "FS: Not video file".
+  - *Worker relay* (`/api/dl/<filename>` with per-chunk CDN re-resolution):
+    blows the free plan's 10ms CPU budget mid-stream ("Worker exceeded CPU
+    time limit" → 502 → vidmoly deletes the upload). The worker's
+    `/api/dl` now uses the simple single-fetch passthrough again.
+- **Filenames must contain NO special characters** (`#` especially). vidmoly's
+  downloader decodes `%23` back to `#`, which starts a URL fragment and
+  truncates the path, so the pull downloads garbage → "FS: Not video file".
+  If a file's name starts with `#` (e.g. `#Home.2021…mkv`), rename it in the
+  bucket first: `hf buckets cp` to the new name (Xet dedup makes it instant)
+  then `hf buckets rm` the old one, then re-sync.
 - **State publishes to KV + D1** (`vidmoly publish` / every state-changing
   op): the Worker reads `vidmoly_links` from D1 first (strongly consistent), so
   a video that becomes ready appears on the live site instantly (frontend polls

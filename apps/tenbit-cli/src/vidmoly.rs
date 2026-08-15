@@ -34,9 +34,9 @@
 //!   polls every minute and must never touch the API
 //!
 //! Env vars:
-//! - `VIDMOLY_API_KEY`  (required) — the vidmoly API key
-//! - `TENBIT_WORKER_URL` (optional) — public worker URL used as the upload
-//!   source (defaults to the live tenbit worker)
+//! - `VIDMOLY_API_KEY` (required) — the vidmoly API key
+//! - `HF_BUCKET` (optional) — bucket for upload source URLs (defaults to
+//!   `Angelrider/test`); the direct HF resolve URL is handed to vidmoly
 
 use anyhow::{Context, Result};
 use chrono::Utc;
@@ -1307,24 +1307,27 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 
 /// Build the source URL vidmoly's downloader will fetch.
 ///
-/// Hands vidmoly the REAL filename through OUR WORKER (`/api/dl/<filename>`),
-/// never HF directly. Two reasons:
+/// Hands vidmoly the REAL filename through HF's DIRECT resolve endpoint
+/// (`https://huggingface.co/buckets/<bucket>/resolve/<filename>?download=true`).
+/// This is the exact URL shape verified to work in vidmoly's remote-upload
+/// box, and every file that successfully made it to vidmoly (Matrix, The
+/// Prestige, EWS, Social Network, …) was pulled this way.
 ///
-/// 1. **The name.** vidmoly derives the queued file's name from the source
-///    URL's last path segment + query. Slug URLs produced an extension-less
-///    name (`home?version=2160p-eb2b`) that vidmoly's file server rejected as
-///    "FS: Not video file". The real filename (`%23Home.2021…mkv`) keeps its
-///    `.mkv` extension, so vidmoly names and validates it correctly.
-/// 2. **The transfer.** HF's resolve endpoint 302s to a signed CDN URL that
-///    expires 60 minutes after issuance. A direct-HF pull of a big file (a
-///    10.6GB MKV at ~3MB/s takes ~61 min) dies mid-transfer at ~99% →
-///    truncated file → "FS: Not video file". The worker's chunked relay
-///    re-resolves a fresh CDN URL per 256MB chunk, so the transfer can never
-///    outlive a signed URL.
+/// Why not the worker (`/api/dl/<slug>`)? Two proven failures:
+/// 1. Slug URLs produced an extension-less name (`home?version=2160p-eb2b`)
+///    that vidmoly's file server rejected as "FS: Not video file".
+/// 2. Worker-relayed transfers (chunked CDN re-resolution) blow the free
+///    plan's 10ms CPU budget mid-stream ("Worker exceeded CPU time limit"
+///    → 502 → vidmoly deletes the upload).
+///
+/// Also: the filename must contain NO special characters (`#` especially) —
+/// vidmoly's downloader decodes `%23` back to `#`, which starts a URL
+/// fragment and truncates the path, so the pull downloads garbage. Filenames
+/// with a `#` should be renamed in the bucket (Xet dedup makes the copy
+/// instant) before uploading.
 pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
-    let worker = std::env::var("TENBIT_WORKER_URL").unwrap_or_else(|_| {
-        "https://tenbit-web.vivekpereiraalbert.workers.dev".to_string()
-    });
+    let bucket =
+        std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
     let stream = match version_id {
         Some(vid) if !vid.is_empty() => movie
             .versions
@@ -1335,8 +1338,8 @@ pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
         _ => movie.stream.clone(),
     };
     format!(
-        "{}/api/dl/{}",
-        worker.trim_end_matches('/'),
+        "https://huggingface.co/buckets/{}/resolve/{}?download=true",
+        bucket,
         urlencode_path(&stream)
     )
 }

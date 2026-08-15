@@ -88,7 +88,7 @@ logs `0 changed, 54 skipped`).
 | `/api/progress` + `PUT/DELETE /api/progress/:id` | D1-backed watch progress (continue-watching) |
 | `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
 | `/api/vidmoly` | cached Vidmoly status/embed map for movies |
-| `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Whole-file pulls (plain GET or `Range: bytes=0-`, i.e. vidmoly's remote uploader) go through `streamFullFileChunked`: a chunked relay that re-resolves a FRESH HF CDN URL per 256MB chunk (HF CDN URLs expire after 60 min — a single-URL pull of a big file used to die mid-transfer at ~99% → "FS: Not video file") and uses `FixedLengthStream` so the response carries a real Content-Length. A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. |
+| `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Simple single-fetch passthrough (cached CDN URL, 15-min TTL). A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. |
 | `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN) |
 
 Everything the browser sees comes from `https://tenbit-web.vivekpereiraalbert.workers.dev`

@@ -12,15 +12,6 @@ interface Env {
   TMDB_API_KEY?: string;
 }
 
-// Workers runtime API (not in lib.dom): an identity TransformStream that
-// permits exactly `bytes` to be written, letting the runtime set a real
-// Content-Length header on a streamed response.
-declare class FixedLengthStream {
-  constructor(bytes: number);
-  readonly readable: ReadableStream<Uint8Array>;
-  readonly writable: WritableStream<Uint8Array>;
-}
-
 interface MovieEntry {
   id: string;
   title: string;
@@ -661,119 +652,6 @@ function streamUnavailable(): Response {
   });
 }
 
-/// Parse a `Range` header into `{ start, end }` (inclusive), or null when the
-/// header is absent/unparsable. Handles `bytes=0-`, `bytes=N-`, `bytes=A-B`.
-/// (Suffix ranges `bytes=-N` are not handled — callers fall back to 200.)
-function parseRange(
-  rangeHeader: string | null,
-  total: number
-): { start: number; end: number } | null {
-  if (!rangeHeader) return null;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
-  if (!m) return null;
-  const startStr = m[1] ?? "";
-  const endStr = m[2] ?? "";
-  if (startStr === "" && endStr === "") return null;
-  if (startStr === "") return null; // suffix range — not supported, serve 200
-  const start = parseInt(startStr, 10);
-  if (Number.isNaN(start) || start < 0) return null;
-  const end =
-    endStr === "" ? total - 1 : Math.min(parseInt(endStr, 10), total - 1);
-  if (Number.isNaN(end) || end < start) return null;
-  return { start, end };
-}
-
-/// Stream a file in chunks, re-resolving a FRESH HF CDN URL before every
-/// chunk. Handles both plain GETs and `Range` requests (vidmoly's remote
-/// uploader sends `Range: bytes=0-`, same as aria2/wget -c).
-///
-/// Why: HF CDN URLs are signed and expire 60 minutes after issuance. A single
-/// long-lived fetch dies mid-transfer for files that take longer than that to
-/// download (a 10.6GB file at ~3MB/s takes ~61 min → cut at ~99% → truncated
-/// MKV → vidmoly rejects it with "FS: Not video file"). Re-resolving per
-/// chunk (each chunk downloads in well under a minute) makes the total
-/// transfer duration irrelevant.
-async function streamFullFileChunked(
-  resolveUrl: string,
-  filePath: string,
-  env: Env,
-  rangeHeader: string | null = null
-): Promise<Response> {
-  const CHUNK_BYTES = 256 * 1024 * 1024; // 256 MB per upstream fetch
-
-  // Total size via HEAD on the CDN URL.
-  let cdnUrl = await resolveCdnUrl(resolveUrl, env);
-  if (!cdnUrl) return streamUnavailable();
-  let total = 0;
-  try {
-    const head = await fetch(cdnUrl, { method: "HEAD" });
-    const cl = head.headers.get("Content-Length");
-    if (cl) total = parseInt(cl, 10);
-  } catch {
-    // fall through — learn total from the first chunk's Content-Range below
-  }
-  if (total <= 0) return streamUnavailable();
-
-  const range = parseRange(rangeHeader, total);
-  const start = range?.start ?? 0;
-  const end = range?.end ?? total - 1;
-  const len = end - start + 1;
-  const isPartial = range !== null && !(start === 0 && end === total - 1);
-
-  // FixedLengthStream: the runtime sets Content-Length automatically from the
-  // byte count (a plain ReadableStream body would be chunked, and vidmoly's
-  // downloader needs a real Content-Length to know the total size).
-  const encoder = new FixedLengthStream(len);
-  const writer = encoder.writable.getWriter();
-
-  void (async () => {
-    let offset = start;
-    try {
-      while (offset <= end) {
-        // Force a fresh URL every chunk: each has a full 60-min lifetime, so
-        // a slow transfer can never outlive it.
-        cdnUrl = (await resolveCdnUrl(resolveUrl, env, true)) || cdnUrl;
-        const chunkEnd = Math.min(offset + CHUNK_BYTES - 1, end);
-        const resp = await fetch(cdnUrl, {
-          headers: { Range: `bytes=${offset}-${chunkEnd}` },
-        });
-        if (!resp.ok && resp.status !== 206) {
-          throw new Error(`chunk fetch failed: ${resp.status}`);
-        }
-        const reader = resp.body?.getReader();
-        if (!reader) throw new Error("chunk has no body");
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          await writer.write(value);
-        }
-        offset = chunkEnd + 1;
-      }
-      await writer.close();
-    } catch (err) {
-      try {
-        await writer.abort(err);
-      } catch {
-        // writer already closed — ignore
-      }
-    }
-  })();
-
-  const headers: Record<string, string> = {
-    "Content-Type": getContentType(filePath),
-    "Content-Length": String(len),
-    "Accept-Ranges": "bytes",
-    "Cache-Control": "public, max-age=31536000, immutable",
-  };
-  if (isPartial) {
-    headers["Content-Range"] = `bytes ${start}-${end}/${total}`;
-  }
-  return new Response(encoder.readable, {
-    status: isPartial ? 206 : 200,
-    headers,
-  });
-}
-
 async function handleStream(
   filePath: string,
   request: Request,
@@ -796,15 +674,6 @@ async function handleStream(
   // An incoming HEAD should return headers only — a full-body fetch of a
   // multi-GB file would hang the prober (VLC, aria2, vidmoly all HEAD first).
   const isHead = request.method === "HEAD";
-
-  // A whole-file pull — plain GET, or a `Range: bytes=0-`/`bytes=N-` request
-  // (vidmoly's remote uploader sends `Range: bytes=0-`, same as aria2/wget
-  // -c). Stream it in chunks with fresh CDN URLs so the 60-min signed-URL
-  // expiry can never truncate the transfer. Revalidation requests (If-Range,
-  // If-None-Match, …) and HEADs keep the cheap single-URL path below.
-  if (!isHead && !ifRange && !ifNoneMatch && !ifModifiedSince) {
-    return streamFullFileChunked(resolveUrl, filePath, env, range);
-  }
 
   const fetchOpts = (headers: Record<string, string>) => ({
     method: isHead ? "HEAD" : "GET",
