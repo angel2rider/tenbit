@@ -634,12 +634,6 @@ fn api_key() -> Result<String> {
     std::env::var("VIDMOLY_API_KEY").context("VIDMOLY_API_KEY not set")
 }
 
-/// Public worker URL — vidmoly's servers fetch the movie from here.
-pub fn worker_base_url() -> String {
-    std::env::var("TENBIT_WORKER_URL")
-        .unwrap_or_else(|_| "https://tenbit-web.vivekpereiraalbert.workers.dev".to_string())
-}
-
 /// Build the vidmoly embed URL for a file code.
 pub fn embed_url_for(file_code: &str) -> String {
     format!("https://vidmoly.biz/embed-{}.html", file_code)
@@ -1313,20 +1307,38 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 
 /// Build the source URL vidmoly's downloader will fetch.
 ///
-/// Uses `/api/dl/<title-slug>?version=<version-id>` — a URL with NO special
-/// characters (spaces, #, %, +, …). Filenames with a `#` (e.g. `#Home.2021…`)
-/// or `%2B` broke the old raw-path URLs: vidmoly's downloader decodes `%23`
-/// back to `#`, the URL truncates at the fragment, the worker gets an empty
-/// path and answers 502. Slugs are pure `[a-z0-9-]`, so nothing can mangle
-/// them. `?version=` pins the exact file (version ids are unique per file).
+/// Hands vidmoly the REAL filename through OUR WORKER (`/api/dl/<filename>`),
+/// never HF directly. Two reasons:
+///
+/// 1. **The name.** vidmoly derives the queued file's name from the source
+///    URL's last path segment + query. Slug URLs produced an extension-less
+///    name (`home?version=2160p-eb2b`) that vidmoly's file server rejected as
+///    "FS: Not video file". The real filename (`%23Home.2021…mkv`) keeps its
+///    `.mkv` extension, so vidmoly names and validates it correctly.
+/// 2. **The transfer.** HF's resolve endpoint 302s to a signed CDN URL that
+///    expires 60 minutes after issuance. A direct-HF pull of a big file (a
+///    10.6GB MKV at ~3MB/s takes ~61 min) dies mid-transfer at ~99% →
+///    truncated file → "FS: Not video file". The worker's chunked relay
+///    re-resolves a fresh CDN URL per 256MB chunk, so the transfer can never
+///    outlive a signed URL.
 pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
-    let slug = crate::hf::slugify(&movie.title);
-    match version_id {
-        Some(vid) if !vid.is_empty() => {
-            format!("{}/api/dl/{}?version={}", worker_base_url(), slug, vid)
-        }
-        _ => format!("{}/api/dl/{}", worker_base_url(), slug),
-    }
+    let worker = std::env::var("TENBIT_WORKER_URL").unwrap_or_else(|_| {
+        "https://tenbit-web.vivekpereiraalbert.workers.dev".to_string()
+    });
+    let stream = match version_id {
+        Some(vid) if !vid.is_empty() => movie
+            .versions
+            .iter()
+            .find(|v| v.id == vid)
+            .map(|v| v.stream.clone())
+            .unwrap_or_else(|| movie.stream.clone()),
+        _ => movie.stream.clone(),
+    };
+    format!(
+        "{}/api/dl/{}",
+        worker.trim_end_matches('/'),
+        urlencode_path(&stream)
+    )
 }
 
 /// `tenbit vidmoly status` — show account + per-movie vidmoly state.

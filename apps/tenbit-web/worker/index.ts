@@ -12,6 +12,15 @@ interface Env {
   TMDB_API_KEY?: string;
 }
 
+// Workers runtime API (not in lib.dom): an identity TransformStream that
+// permits exactly `bytes` to be written, letting the runtime set a real
+// Content-Length header on a streamed response.
+declare class FixedLengthStream {
+  constructor(bytes: number);
+  readonly readable: ReadableStream<Uint8Array>;
+  readonly writable: WritableStream<Uint8Array>;
+}
+
 interface MovieEntry {
   id: string;
   title: string;
@@ -43,6 +52,14 @@ const MANIFEST_KV_KEY = "manifest";
 let trailerListCache: { at: number; paths: string[] } | null = null;
 const TRAILER_CACHE_TTL_MS = 5_000;
 const TRAILER_EXT_RE = /\.(mp4|mkv|mov|webm|m4v)$/i;
+
+// In-memory cache for the assembled manifest. Rebuilding it from D1 (5
+// batched queries + JSON assembly for the whole catalog) on EVERY /api/dl
+// request blows the free plan's 10ms CPU budget -> intermittent "1102" 503s
+// mid-download. A short TTL (5s) keeps admin edits near-instant while making
+// stream requests cheap.
+let manifestCache: { at: number; data: unknown } | null = null;
+const MANIFEST_CACHE_TTL_MS = 5_000;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -121,6 +138,14 @@ export default {
       const rawSlug = path.replace(prefix, "");
       const slug = decodeURIComponent(rawSlug);
       const versionId = url.searchParams.get("version");
+
+      // A real filename (extension present) needs NO manifest lookup — skip
+      // the expensive D1 rebuild entirely. This is the path vidmoly's remote
+      // downloader uses (the real filename in the URL), and it keeps stream
+      // requests off the 10ms CPU budget that caused intermittent 1102s.
+      if (/\.[a-z0-9]{2,5}$/i.test(rawSlug) || rawSlug.includes("/")) {
+        return handleStream(slug, request, env);
+      }
 
       try {
         const manifest = await fetchManifestData(env) as ManifestData;
@@ -210,11 +235,18 @@ function bucketUrl(bucket: string, filePath: string): string {
  * 3. HF bucket manifest.json — last-resort fallback.
  */
 async function fetchManifestData(env: Env): Promise<unknown> {
+  // 0. In-memory cache (fresh within 5s) — avoids the D1 rebuild CPU cost on
+  //    every stream request (which caused intermittent 1102 CPU-limit 503s).
+  if (manifestCache && Date.now() - manifestCache.at < MANIFEST_CACHE_TTL_MS) {
+    return manifestCache.data;
+  }
+
   // 1. D1 first
   if (env.DB) {
     try {
       const fromD1 = await fetchManifestFromD1(env.DB);
       if (fromD1) {
+        manifestCache = { at: Date.now(), data: fromD1 };
         return fromD1;
       }
     } catch (e) {
@@ -226,7 +258,9 @@ async function fetchManifestData(env: Env): Promise<unknown> {
   try {
     const kvData = await env.MANIFEST.get(MANIFEST_KV_KEY);
     if (kvData) {
-      return JSON.parse(kvData);
+      const parsed = JSON.parse(kvData);
+      manifestCache = { at: Date.now(), data: parsed };
+      return parsed;
     }
   } catch (e) {
     // KV failed silently — fall through to bucket
@@ -241,7 +275,9 @@ async function fetchManifestData(env: Env): Promise<unknown> {
   if (!response.ok) {
     throw new Error(`Manifest not found in bucket: ${response.status}`);
   }
-  return response.json();
+  const parsed = await response.json();
+  manifestCache = { at: Date.now(), data: parsed };
+  return parsed;
 }
 
 /**
@@ -583,6 +619,161 @@ async function handleProgressDelete(movieId: string, env: Env): Promise<Response
 const cdnUrlCache = new Map<string, { url: string; expiresAt: number }>();
 const CDN_URL_CACHE_TTL_MS = 15 * 60 * 1000;
 
+/// Resolve a fresh HF CDN URL for `resolveUrl`, reusing the in-memory cache
+/// when it is still valid (15 min TTL). Returns null if resolution fails.
+async function resolveCdnUrl(
+  resolveUrl: string,
+  env: Env,
+  force = false
+): Promise<string | null> {
+  if (!force) {
+    const now = Date.now();
+    const cached = cdnUrlCache.get(resolveUrl);
+    if (cached && cached.expiresAt > now) return cached.url;
+  }
+
+  try {
+    const resolveResponse = await fetch(resolveUrl, {
+      method: "HEAD",
+      headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+      redirect: "manual",
+    });
+    if (resolveResponse.status === 302 || resolveResponse.status === 301) {
+      const cdnUrl = resolveResponse.headers.get("Location");
+      if (cdnUrl) {
+        cdnUrlCache.set(resolveUrl, {
+          url: cdnUrl,
+          expiresAt: Date.now() + CDN_URL_CACHE_TTL_MS,
+        });
+        return cdnUrl;
+      }
+    }
+  } catch (err) {
+    // ignore — caller falls back
+  }
+  return null;
+}
+
+function streamUnavailable(): Response {
+  return new Response(JSON.stringify({ error: "Stream unavailable" }), {
+    status: 502,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/// Parse a `Range` header into `{ start, end }` (inclusive), or null when the
+/// header is absent/unparsable. Handles `bytes=0-`, `bytes=N-`, `bytes=A-B`.
+/// (Suffix ranges `bytes=-N` are not handled — callers fall back to 200.)
+function parseRange(
+  rangeHeader: string | null,
+  total: number
+): { start: number; end: number } | null {
+  if (!rangeHeader) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!m) return null;
+  const startStr = m[1] ?? "";
+  const endStr = m[2] ?? "";
+  if (startStr === "" && endStr === "") return null;
+  if (startStr === "") return null; // suffix range — not supported, serve 200
+  const start = parseInt(startStr, 10);
+  if (Number.isNaN(start) || start < 0) return null;
+  const end =
+    endStr === "" ? total - 1 : Math.min(parseInt(endStr, 10), total - 1);
+  if (Number.isNaN(end) || end < start) return null;
+  return { start, end };
+}
+
+/// Stream a file in chunks, re-resolving a FRESH HF CDN URL before every
+/// chunk. Handles both plain GETs and `Range` requests (vidmoly's remote
+/// uploader sends `Range: bytes=0-`, same as aria2/wget -c).
+///
+/// Why: HF CDN URLs are signed and expire 60 minutes after issuance. A single
+/// long-lived fetch dies mid-transfer for files that take longer than that to
+/// download (a 10.6GB file at ~3MB/s takes ~61 min → cut at ~99% → truncated
+/// MKV → vidmoly rejects it with "FS: Not video file"). Re-resolving per
+/// chunk (each chunk downloads in well under a minute) makes the total
+/// transfer duration irrelevant.
+async function streamFullFileChunked(
+  resolveUrl: string,
+  filePath: string,
+  env: Env,
+  rangeHeader: string | null = null
+): Promise<Response> {
+  const CHUNK_BYTES = 256 * 1024 * 1024; // 256 MB per upstream fetch
+
+  // Total size via HEAD on the CDN URL.
+  let cdnUrl = await resolveCdnUrl(resolveUrl, env);
+  if (!cdnUrl) return streamUnavailable();
+  let total = 0;
+  try {
+    const head = await fetch(cdnUrl, { method: "HEAD" });
+    const cl = head.headers.get("Content-Length");
+    if (cl) total = parseInt(cl, 10);
+  } catch {
+    // fall through — learn total from the first chunk's Content-Range below
+  }
+  if (total <= 0) return streamUnavailable();
+
+  const range = parseRange(rangeHeader, total);
+  const start = range?.start ?? 0;
+  const end = range?.end ?? total - 1;
+  const len = end - start + 1;
+  const isPartial = range !== null && !(start === 0 && end === total - 1);
+
+  // FixedLengthStream: the runtime sets Content-Length automatically from the
+  // byte count (a plain ReadableStream body would be chunked, and vidmoly's
+  // downloader needs a real Content-Length to know the total size).
+  const encoder = new FixedLengthStream(len);
+  const writer = encoder.writable.getWriter();
+
+  void (async () => {
+    let offset = start;
+    try {
+      while (offset <= end) {
+        // Force a fresh URL every chunk: each has a full 60-min lifetime, so
+        // a slow transfer can never outlive it.
+        cdnUrl = (await resolveCdnUrl(resolveUrl, env, true)) || cdnUrl;
+        const chunkEnd = Math.min(offset + CHUNK_BYTES - 1, end);
+        const resp = await fetch(cdnUrl, {
+          headers: { Range: `bytes=${offset}-${chunkEnd}` },
+        });
+        if (!resp.ok && resp.status !== 206) {
+          throw new Error(`chunk fetch failed: ${resp.status}`);
+        }
+        const reader = resp.body?.getReader();
+        if (!reader) throw new Error("chunk has no body");
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          await writer.write(value);
+        }
+        offset = chunkEnd + 1;
+      }
+      await writer.close();
+    } catch (err) {
+      try {
+        await writer.abort(err);
+      } catch {
+        // writer already closed — ignore
+      }
+    }
+  })();
+
+  const headers: Record<string, string> = {
+    "Content-Type": getContentType(filePath),
+    "Content-Length": String(len),
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=31536000, immutable",
+  };
+  if (isPartial) {
+    headers["Content-Range"] = `bytes ${start}-${end}/${total}`;
+  }
+  return new Response(encoder.readable, {
+    status: isPartial ? 206 : 200,
+    headers,
+  });
+}
+
 async function handleStream(
   filePath: string,
   request: Request,
@@ -605,15 +796,24 @@ async function handleStream(
   // An incoming HEAD should return headers only — a full-body fetch of a
   // multi-GB file would hang the prober (VLC, aria2, vidmoly all HEAD first).
   const isHead = request.method === "HEAD";
+
+  // A whole-file pull — plain GET, or a `Range: bytes=0-`/`bytes=N-` request
+  // (vidmoly's remote uploader sends `Range: bytes=0-`, same as aria2/wget
+  // -c). Stream it in chunks with fresh CDN URLs so the 60-min signed-URL
+  // expiry can never truncate the transfer. Revalidation requests (If-Range,
+  // If-None-Match, …) and HEADs keep the cheap single-URL path below.
+  if (!isHead && !ifRange && !ifNoneMatch && !ifModifiedSince) {
+    return streamFullFileChunked(resolveUrl, filePath, env, range);
+  }
+
   const fetchOpts = (headers: Record<string, string>) => ({
     method: isHead ? "HEAD" : "GET",
     headers,
   });
 
   // 1. Check in-memory CDN URL cache (0ms latency for byte-range requests)
-  const now = Date.now();
   const cached = cdnUrlCache.get(resolveUrl);
-  if (cached && cached.expiresAt > now) {
+  if (cached && cached.expiresAt > Date.now()) {
     try {
       const response = await fetch(cached.url, fetchOpts(cdnHeaders));
       if (response.ok || response.status === 206 || response.status === 304) {
@@ -627,29 +827,16 @@ async function handleStream(
   }
 
   // 2. Resolve fresh CDN URL via HEAD request
-  try {
-    const resolveResponse = await fetch(resolveUrl, {
-      method: "HEAD",
-      headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
-      redirect: "manual",
-    });
-
-    if (resolveResponse.status === 302 || resolveResponse.status === 301) {
-      const cdnUrl = resolveResponse.headers.get("Location");
-      if (cdnUrl) {
-        cdnUrlCache.set(resolveUrl, {
-          url: cdnUrl,
-          expiresAt: Date.now() + CDN_URL_CACHE_TTL_MS,
-        });
-
-        const response = await fetch(cdnUrl, fetchOpts(cdnHeaders));
-        if (response.ok || response.status === 206 || response.status === 304) {
-          return buildStreamResponse(response, filePath, isHead);
-        }
+  const cdnUrl = await resolveCdnUrl(resolveUrl, env);
+  if (cdnUrl) {
+    try {
+      const response = await fetch(cdnUrl, fetchOpts(cdnHeaders));
+      if (response.ok || response.status === 206 || response.status === 304) {
+        return buildStreamResponse(response, filePath, isHead);
       }
+    } catch (err) {
+      // Fall through to direct proxy
     }
-  } catch (err) {
-    // Fall back to direct proxy if HEAD fails
   }
 
   // 3. Fallback: Direct proxy with auto-follow redirects
@@ -666,13 +853,7 @@ async function handleStream(
     // ignore
   }
 
-  return new Response(
-    JSON.stringify({ error: "Stream unavailable" }),
-    {
-      status: 502,
-      headers: { "Content-Type": "application/json" },
-    }
-  );
+  return streamUnavailable();
 }
 
 function buildStreamResponse(

@@ -116,6 +116,20 @@ stale un-merged duplicates.
   `2160p`/`1080p`/`720p` markers win over fuzzy "4K"/"UHD" words.
 - `status` is served entirely from local state (never the API); statuses only
   refresh on a day-timescale to respect the 50-requests/day budget.
+- **Upload source URLs use the REAL filename through OUR WORKER**
+  (`upload_source_url` → `/api/dl/<real filename>`), never HF directly, and
+  never slug URLs. Two failure modes this prevents:
+  - *Name:* vidmoly names the queued file from the source URL's last path
+    segment + query. Slug URLs (`/api/dl/home?version=2160p-eb2b`) produced
+    an extension-less name that vidmoly's file server rejected with
+    "FS: Not video file". The real filename keeps its `.mkv` extension.
+  - *Transfer:* HF's resolve endpoint 302s to a signed CDN URL that expires
+    60 min after issuance. A direct-HF pull of a big file (10.6GB at ~3MB/s
+    ≈ 61 min) died mid-stream at ~99% → truncated MKV → "FS: Not video file".
+    The worker's chunked relay (`streamFullFileChunked`) re-resolves a fresh
+    CDN URL per 256MB chunk, so no transfer can outlive a signed URL. It
+    handles vidmoly's `Range: bytes=0-` downloader (plain GETs AND ranges).
+    `FixedLengthStream` keeps a real `Content-Length` on streamed bodies.
 - **State publishes to KV + D1** (`vidmoly publish` / every state-changing
   op): the Worker reads `vidmoly_links` from D1 first (strongly consistent), so
   a video that becomes ready appears on the live site instantly (frontend polls
