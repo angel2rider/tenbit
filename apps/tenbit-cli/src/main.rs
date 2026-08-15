@@ -128,6 +128,9 @@ enum VidmolyCommand {
         /// Movie ID or title
         movie: String,
     },
+    /// Republish the persisted state to KV + D1 (no API calls — backfills
+    /// D1 after a deploy / syncs the source of truth)
+    Publish,
     /// Remove every entry currently marked `failed` (phantom uploads that
     /// never materialized — no API calls made)
     PruneFailed,
@@ -197,6 +200,7 @@ async fn main() -> Result<()> {
                 vidmoly::run_link(&movie, &file_code).await?;
             }
             VidmolyCommand::Unlink { movie } => vidmoly::run_unlink(&movie).await?,
+            VidmolyCommand::Publish => vidmoly::run_publish().await?,
             VidmolyCommand::PruneFailed => vidmoly::run_prune_failed().await?,
             VidmolyCommand::MarkReady { movie } => {
                 vidmoly::run_mark_ready(movie.as_deref()).await?;

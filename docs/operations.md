@@ -116,6 +116,13 @@ stale un-merged duplicates.
   `2160p`/`1080p`/`720p` markers win over fuzzy "4K"/"UHD" words.
 - `status` is served entirely from local state (never the API); statuses only
   refresh on a day-timescale to respect the 50-requests/day budget.
+- **State publishes to KV + D1** (`vidmoly publish` / every state-changing
+  op): the Worker reads `vidmoly_links` from D1 first (strongly consistent), so
+  a video that becomes ready appears on the live site instantly (frontend polls
+  `/api/movies` every ~15s) instead of waiting on KV propagation.
+- **`tenbit vidmoly publish`** re-pushes the persisted `vidmoly.json` state to
+  KV + D1 with **zero API calls** — run it after a deploy to backfill D1 (it's
+  also exposed as `VidmolyCommand::Publish`).
 - **Failed entries** (phantom uploads that never materialized) can be dropped
   with the admin panel's **✗ Remove failed** button or `tenbit vidmoly
   prune-failed` — no API calls spent, state re-published to KV.

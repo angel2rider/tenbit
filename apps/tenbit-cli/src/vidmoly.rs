@@ -1886,6 +1886,27 @@ pub async fn run_unlink(movie_query: &str) -> Result<()> {
 /// `tenbit vidmoly prune-failed` — drop every entry marked `failed` from the
 /// state (phantom uploads that never materialized). No API calls made; the
 /// cleaned state is pushed to KV so the live site reflects it.
+/// Republish the persisted vidmoly state to KV + D1 with NO API calls.
+/// Used to backfill D1 `vidmoly_links` after a deploy and to re-sync the
+/// source of truth whenever needed (statuses refresh via `vidmoly sync`).
+pub async fn run_publish() -> Result<()> {
+    let state = VidmolyState::load().unwrap_or_default();
+    let ready = state.entries.values().filter(|e| e.canplay).count();
+    println!(
+        "  📦 Republishing vidmoly state ({} entries, {} ready)...",
+        state.entries.len().to_string().bright_yellow(),
+        ready.to_string().bright_green()
+    );
+    match publish_state(&state).await {
+        Ok(()) => println!(
+            "  {} Vidmoly state pushed to KV + D1 (live site updated)",
+            "✓".bright_green()
+        ),
+        Err(e) => println!("  {} Publish failed: {}", "✗".bright_red(), e),
+    }
+    Ok(())
+}
+
 pub async fn run_prune_failed() -> Result<()> {
     let mut state = VidmolyState::load().unwrap_or_default();
     let removed = state.prune_failed();

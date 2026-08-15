@@ -1823,14 +1823,15 @@ fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOvervi
     })
 }
 
-/// Fire-and-forget vidmoly publish: push the vidmoly state to KV so the
-/// live site's "Watch in Browser" button appears without a sync.
+/// Fire-and-forget vidmoly publish: push the vidmoly state to KV (cache) AND
+/// D1 (source of truth) so the live site's "Watch in Browser" button appears
+/// instantly (D1 is strongly consistent — no KV propagation lag).
 fn spawn_vidmoly_publish() {
     tokio::spawn(async {
         match vidmoly::VidmolyState::load() {
-            Ok(state) => match vidmoly::push_to_kv(&state).await {
-                Ok(()) => log::emit_line("✓ Published vidmoly state to KV (live site updated)".to_string()),
-                Err(e) => log::emit_line(format!("~ vidmoly KV publish skipped: {}", e)),
+            Ok(state) => match vidmoly::publish_state(&state).await {
+                Ok(()) => log::emit_line("✓ Published vidmoly state to KV + D1 (live site updated)".to_string()),
+                Err(e) => log::emit_line(format!("~ vidmoly publish skipped: {}", e)),
             },
             Err(e) => log::emit_line(format!("~ vidmoly state load failed: {}", e)),
         }
