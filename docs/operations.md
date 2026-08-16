@@ -190,9 +190,15 @@ These are kept in **three places** so losing any one of them loses nothing
    machine.
 3. **Private git** — after every sync and every admin publish, the CLI commits
    the three files into `<repo>/state/` and pushes (`TENBIT_GIT_BACKUP_DIR`
-   env var; `run-mac.sh` sets it on the Mac, which has the repo + GitHub
-   credentials). This gives a versioned, HF-independent copy with rollback
-   history.
+   env var). Enabled on **both** machines: `run-mac.sh` sets it on the Mac
+   (repo + GitHub credentials already there), and the VPS has a clone at
+   `/opt/tenbit-backup` (`TENBIT_GIT_BACKUP_DIR=/opt/tenbit-backup` in
+   `/opt/tenbit/.env`) authenticated with a write **deploy key**
+   (`/root/.ssh/tenbit_github`, added via `gh repo deploy-key add
+   --allow-write`). `git_backup` rebases onto the remote before committing so
+   commits from the two machines never collide. Since you edit mostly on the
+   VPS, its backups fire on every admin save. This gives a versioned,
+   HF-independent copy with rollback history.
 
 **Recovery chain:** bucket/git has the three state files → any machine runs
 `tenbit sync` → D1 + KV republished → live site and admin panel back, with

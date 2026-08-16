@@ -165,8 +165,10 @@ kept in three places (`state_backup.rs`):
    clobber newer edits), `push_state_to_bucket` runs after every sync and
    every admin publish
 3. **Git** (`<repo>/state/`) — `git_backup` commits + pushes the three files
-   after each sync/publish when `TENBIT_GIT_BACKUP_DIR` is set (the Mac,
-   via `run-mac.sh`); the bucket is the shared home for the VPS
+   after each sync/publish when `TENBIT_GIT_BACKUP_DIR` is set. Both machines
+   back up: the Mac (via `run-mac.sh`, repo + credentials) and the VPS
+   (`/opt/tenbit-backup` clone, write deploy key). `git_backup` rebases onto
+   the remote first so the two machines' commits never collide
 
 Everything else (D1, KV, the live Worker) is *derived* and rebuildable from
 these three files with one `tenbit sync`.

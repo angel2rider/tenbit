@@ -152,6 +152,23 @@ pub async fn git_backup() -> Result<()> {
     let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string();
     let msg = format!("state backup: {}", timestamp);
 
+    // Rebase onto the latest remote so commits from other machines (the Mac
+    // and the VPS both back up to this repo) don't make the push fail as
+    // non-fast-forward. Best-effort — a failure just means the commit lands
+    // on a stale base and the push (also best-effort) is logged below.
+    let pull = tokio::process::Command::new("git")
+        .args(["-C", &dir, "pull", "--rebase", "--autostash", "--quiet"])
+        .output()
+        .await;
+    if let Ok(p) = pull {
+        if !p.status.success() {
+            println!(
+                "    ~ git pull --rebase failed ({}); will still try to commit",
+                String::from_utf8_lossy(&p.stderr).trim()
+            );
+        }
+    }
+
     // `git add` + `git commit`; "nothing to commit" is fine.
     let add = tokio::process::Command::new("git")
         .args(["-C", &dir, "add", "state/"])
@@ -167,18 +184,25 @@ pub async fn git_backup() -> Result<()> {
     }
 
     let commit = tokio::process::Command::new("git")
-        .args(["-C", &dir, "commit", "-m", &msg, "--quiet"])
+        .args(["-C", &dir, "commit", "-m", &msg])
         .output()
         .await
         .context("Failed to run `git commit`")?;
     if !commit.status.success() {
-        let stderr = String::from_utf8_lossy(&commit.stderr);
-        if stderr.contains("nothing to commit") {
-            return Ok(()); // no state changed — already backed up
+        // "nothing to commit" is the normal no-op when state is unchanged
+        // (a machine that already backed up identical files). It can land on
+        // stdout or stderr depending on git version, so check both.
+        let out = format!(
+            "{}{}",
+            String::from_utf8_lossy(&commit.stdout),
+            String::from_utf8_lossy(&commit.stderr)
+        );
+        if out.contains("nothing to commit") {
+            return Ok(());
         }
         println!(
             "    ~ Git backup skipped: `git commit` failed ({})",
-            stderr.trim()
+            out.trim()
         );
         return Ok(());
     }
