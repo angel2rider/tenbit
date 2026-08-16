@@ -243,10 +243,17 @@ bucket manifest — all of it derived from these three files.
 
 ## Privacy hardening (identity protection)
 
-The public site (`tenbit-web.vivekpereiraalbert.workers.dev`) is the only
-public-facing surface. Audit findings + what's done and what remains:
+The public site (`tenbit.dpdns.org`) is the only public-facing surface. Audit
+findings + what's done and what remains:
 
 **Done:**
+- **Moved off the name-bearing URL** — the worker now serves only at
+  `tenbit.dpdns.org` (a Cloudflare zone route, `workers_dev = false`), so the
+  `vivekpereiraalbert.workers.dev` subdomain with the real name is gone from
+  the internet. NOTE: on the machine that manages the domain, macOS may cache
+  the old "domain doesn't exist" answer — flush with
+  `sudo dscacheutil -flushcache && sudo killall -HUP mDNSResponder` if the
+  new domain won't resolve in the browser.
 - **Self-hosted fonts** — Inter + Playfair Display woff2 files live in
   `apps/tenbit-web/public/fonts/` (`@font-face` in `src/index.css`). No Google
   Fonts request per visitor (previously every page load sent the site's URL to
@@ -292,11 +299,13 @@ public-facing surface. Audit findings + what's done and what remains:
 - No emails / account names / identifying meta in the page source (verified).
 
 **Remaining (user's choice — see conversation):**
-- The `vivekpereiraalbert.workers.dev` subdomain itself carries the real name
-  and can't be renamed (only disabled). The clean fix is a neutral custom
-  domain (WHOIS privacy) — the zone `thegt.dpdns.org` is already on Cloudflare
-  and could host it, but "thegt" is still a username fingerprint and the same
-  zone hosts the admin panel (`admin.thegt.dpdns.org`), linking the two.
+- `tenbit.dpdns.org` is on the same Cloudflare account as the admin panel
+  (`admin.thegt.dpdns.org` on the `thegt.dpdns.org` zone) — an investigator
+  who finds the public site could connect the two via the account and reach
+  the admin panel (which ends at a Google login). "tenbit" is also the
+  product name (not a personal identifier), which is the point of this domain.
+  A fully neutral domain (WHOIS privacy, separate account) would be the
+  ultimate step if this ever matters.
 - `admin.thegt.dpdns.org` / `micro.thegt.dpdns.org` hostnames contain the
   username "thegt" (left as-is for now).
 - `HF_TOKEN`/`TMDB_API_KEY` are `[vars]` in wrangler.toml (server-side only,

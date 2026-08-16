@@ -91,8 +91,10 @@ logs `0 changed, 54 skipped`).
 | `/api/stream-url?movie=&version=` | mints a **signed, per-file** `/api/dl` URL (24h expiry) for copy/open/playlist/WebPlayer. Rate-limited (30/min/IP) because it can mint valid URLs. |
 | `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN) |
 
-Everything the browser sees comes from `https://tenbit-web.vivekpereiraalbert.workers.dev`
-— the HF domain is only used server-side inside the worker.
+Everything the browser sees comes from `https://tenbit.dpdns.org`
+— the HF domain is only used server-side inside the worker. The worker route
+lives on the `tenbit.dpdns.org` Cloudflare zone; `workers_dev` is disabled so
+the name-bearing `*.workers.dev` URL no longer serves.
 
 ## Data flow: admin panel
 

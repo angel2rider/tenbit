@@ -22,7 +22,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | `CF_D1_DATABASE_ID` | `a1b495ba-380f-42d7-8ddf-4808d76cdb34` | CLI D1 push (d1.rs) — source of truth |
 | `TENBIT_ADMIN_TOKEN` | `8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613` | admin panel auth (Mac). VPS has its own value in `/opt/tenbit/.env` |
 | `VIDMOLY_API_KEY` | `628936mepii9gpp8xwbtwk` | serve (remote uploads + auto-linking) |
-| `TENBIT_WORKER_URL` | `https://tenbit-web.vivekpereiraalbert.workers.dev` | serve (dl links) |
+| `TENBIT_WORKER_URL` | `https://tenbit.dpdns.org` | serve (dl links) |
 | `GEMINI_API_KEY` | `AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw` | filename analyzer AI pass (optional) |
 | Google OAuth client | `client_secret_563051437889-5qcvn8a4e64i5fh49got6g70iundv0m9.apps.googleusercontent.com.json` (in repo root) | admin panel Google login (public domain only) |
 
@@ -43,7 +43,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | TMDb | api.themoviedb.org | free key; used for posters/backdrops/metadata |
 | Vidmoly | vidmoly.me (API key above) | **50 API requests/day** — cache everything; encodes take days; files > ~10GB often fail remote upload |
 | Gemini | generativelanguage.googleapis.com | optional AI pass for the filename analyzer; rate limits apply |
-| Cloudflare | Workers + KV + D1 + Tunnel | worker: `tenbit-web.vivekpereiraalbert.workers.dev`; KV namespace above; **D1 db `tenbit`** (`a1b495ba-…`, APAC) — catalog source of truth; tunnel: `tenbit-admin-v2` → `thegt.dpdns.org` |
+| Cloudflare | Workers + KV + D1 + Tunnel | worker: `tenbit.dpdns.org`; KV namespace above; **D1 db `tenbit`** (`a1b495ba-…`, APAC) — catalog source of truth; tunnel: `tenbit-admin-v2` → `thegt.dpdns.org` |
 | Google OAuth | the client json in repo root | registered redirect for the public admin hostname only (disabled locally) |
 | Oracle Cloud VPS | `140.245.223.105` (ubuntu, 1GB micro) | runs `tenbit serve` + cloudflared; SSH key in `~/.ssh/tenbit-vps` |
 

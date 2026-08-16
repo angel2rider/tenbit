@@ -3,6 +3,9 @@ main = "worker/index.ts"
 compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Serve ONLY at tenbit.dpdns.org — the name-bearing workers.dev URL is off.
+workers_dev = false
+
 # Static assets configuration
 [assets]
 directory = "./dist"
@@ -38,7 +41,8 @@ TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
 # CLI for vidmoly uploads). Keep in sync with the CLI env on the VPS/Mac.
 STREAM_SIGNING_SECRET = "639a31569a694d977bc2e785e2a25b012e32924f19f1b636ba8738619c72af8e"
 
-# Routes that should be handled by the Worker (API proxy)
-# routes = [
-#   { pattern = "api/*", zone_name = "yourdomain.com" }
-# ]
+# Custom domain — the public site lives at tenbit.dpdns.org (a Cloudflare
+# zone on this account). workers_dev is flipped to false once this is live.
+[[routes]]
+pattern = "tenbit.dpdns.org/*"
+zone_name = "tenbit.dpdns.org"

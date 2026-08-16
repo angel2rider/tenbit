@@ -24,7 +24,7 @@ This docs folder is the single source of truth for how the system works. Read
 |---|---|---|---|---|
 | 1 | **tenbit-cli** | Rust | Mac (launchd) + Oracle VPS (systemd) | — |
 | 2 | **tenbit serve** (admin panel) | Rust server + React UI | Mac / VPS | `8788` |
-| 3 | **tenbit-web** (public site) | Cloudflare Worker + React | Cloudflare edge | `https://tenbit-web.vivekpereiraalbert.workers.dev` |
+| 3 | **tenbit-web** (public site) | Cloudflare Worker + React | Cloudflare edge | `https://tenbit.dpdns.org` |
 | 4 | **Hugging Face bucket** | HF storage | HF | `Angelrider/test` |
 
 ```

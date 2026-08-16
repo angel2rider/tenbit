@@ -1325,7 +1325,7 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 /// instant) before uploading.
 pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
     let worker = std::env::var("TENBIT_WORKER_URL")
-        .unwrap_or_else(|_| "https://tenbit-web.vivekpereiraalbert.workers.dev".to_string());
+        .unwrap_or_else(|_| "https://tenbit.dpdns.org".to_string());
     let stream = match version_id {
         Some(vid) if !vid.is_empty() => movie
             .versions
@@ -2158,7 +2158,7 @@ mod tests {
         std::env::remove_var("TENBIT_WORKER_URL");
         let m = movie("Test", "plain.mkv", "1920x1080");
         let url = upload_source_url(&m, None);
-        assert_eq!(url, "https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/plain.mkv");
+        assert_eq!(url, "https://tenbit.dpdns.org/api/dl/plain.mkv");
     }
 
     #[test]
