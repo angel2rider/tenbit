@@ -8,6 +8,10 @@ compatibility_flags = ["nodejs_compat"]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# Run the Worker for asset requests too, so privacy/security headers
+# (Referrer-Policy, nosniff) are added to every response — with the default
+# (false) the edge serves cached assets directly and the headers never apply.
+run_worker_first = true
 
 # KV Namespace for manifest storage (kept as a cache during the D1 transition)
 # Create the namespace: wrangler kv:namespace create "MANIFEST"

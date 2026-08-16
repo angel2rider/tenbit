@@ -175,7 +175,18 @@ export default {
     }
 
     // --- Fallback: Serve static assets (React SPA) ---
-    return env.ASSETS.fetch(request);
+    // Add privacy/security headers on top of the static asset responses: the
+    // Referer header would otherwise reveal this site's origin to any third
+    // party the page loads (video embeds, etc.).
+    const assetResponse = await env.ASSETS.fetch(request);
+    const headers = new Headers(assetResponse.headers);
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers,
+    });
   },
 };
 
@@ -704,6 +715,10 @@ function jsonResponse(data: unknown, status = 200): Response {
       // API data must never be cached — the manifest can change at any moment
       // (admin edits publish to KV instantly), so clients always revalidate.
       "Cache-Control": "no-cache",
+      // Privacy hardening: never leak this site's origin to third parties via
+      // the Referer header, and don't let browsers sniff response types.
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

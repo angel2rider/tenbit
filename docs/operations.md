@@ -241,6 +241,39 @@ bucket manifest — all of it derived from these three files.
   fallback (and the vidmoly map is still served from KV while `vidmoly_links` rows
   only populate on the next vidmoly refresh — vidmoly API budget is scarce).
 
+## Privacy hardening (identity protection)
+
+The public site (`tenbit-web.vivekpereiraalbert.workers.dev`) is the only
+public-facing surface. Audit findings + what's done and what remains:
+
+**Done:**
+- **Self-hosted fonts** — Inter + Playfair Display woff2 files live in
+  `apps/tenbit-web/public/fonts/` (`@font-face` in `src/index.css`). No Google
+  Fonts request per visitor (previously every page load sent the site's URL to
+  Google as a Referer).
+- **No-referrer everywhere** — `<meta name="referrer" content="no-referrer">`
+  in `index.html`, plus `Referrer-Policy: no-referrer` + `X-Content-Type-Options:
+  nosniff` HTTP headers on every response (API JSON, SPA HTML, assets).
+  Requires `run_worker_first = true` in `wrangler.toml` — with the default
+  (`false`) the edge serves cached assets directly and the Worker's headers
+  never apply. The browser never sends this site's origin to third parties
+  (vidmoly embeds, CDNs, anything hotlinked).
+- Media/posters/backdrops/trailers all proxy through the Worker — the browser
+  never contacts HF or TMDb directly. Stream responses carry only whitelisted
+  headers (no backend headers). Error messages don't include the bucket name.
+- No emails / account names / identifying meta in the page source (verified).
+
+**Remaining (user's choice — see conversation):**
+- The `vivekpereiraalbert.workers.dev` subdomain itself carries the real name
+  and can't be renamed (only disabled). The clean fix is a neutral custom
+  domain (WHOIS privacy) — the zone `thegt.dpdns.org` is already on Cloudflare
+  and could host it, but "thegt" is still a username fingerprint and the same
+  zone hosts the admin panel (`admin.thegt.dpdns.org`), linking the two.
+- `admin.thegt.dpdns.org` / `micro.thegt.dpdns.org` hostnames contain the
+  username "thegt" (left as-is for now).
+- `HF_TOKEN`/`TMDB_API_KEY` are `[vars]` in wrangler.toml (server-side only,
+  not client-visible; could move to `[secrets]` for account hygiene).
+
 ## Public site (tenbit-web)
 
 ```bash
