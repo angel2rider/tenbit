@@ -165,6 +165,49 @@ tenbit analyze "Oppenheimer.2023.2160p.UHD.BluRay.REMUX.HEVC.DV.TrueHD.Atmos.7.1
 GEMINI_API_KEY=... tenbit analyze "Movie.2024.2160p.HDR10.HEVC.x265.mkv" --size 5600000000
 ```
 
+## State redundancy & backup (the non-file data)
+
+Everything about the catalog except the actual media files lives in **three
+small JSON files**:
+
+| File | Contents |
+|---|---|
+| `manifest.json` | the generated catalog (movies + versions + tracks) |
+| `overrides.json` | **every manual correction** — titles, TMDb ids, badges, hidden flags, version edits, trailer assignments |
+| `vidmoly.json` | stream-path → vidmoly file-code mapping |
+
+These are kept in **three places** so losing any one of them loses nothing
+(sync stays manual — none of this runs on a timer):
+
+1. **Local disk** — the working directory of whichever machine synced last
+   (`/opt/tenbit` on the VPS, `apps/tenbit-cli/` on the Mac).
+2. **The HF bucket** (shared home) — `tenbit sync` **pulls** the latest
+   `overrides.json` + `vidmoly.json` from the bucket *before* doing work, and
+   **pushes** all three back *after* it finishes. The admin publish path
+   (`POST /api/publish`, every edit) pushes too. This fixes split-brain: a
+   machine that hasn't synced in a while starts from the freshest shared
+   overrides, so it can never silently overwrite newer edits from the other
+   machine.
+3. **Private git** — after every sync and every admin publish, the CLI commits
+   the three files into `<repo>/state/` and pushes (`TENBIT_GIT_BACKUP_DIR`
+   env var; `run-mac.sh` sets it on the Mac, which has the repo + GitHub
+   credentials). This gives a versioned, HF-independent copy with rollback
+   history.
+
+**Recovery chain:** bucket/git has the three state files → any machine runs
+`tenbit sync` → D1 + KV republished → live site and admin panel back, with
+every manual correction intact. The worker is D1-first, then KV, then the
+bucket manifest — all of it derived from these three files.
+
+> **Run syncs from the right working directory.** On the VPS the authoritative
+> state lives in `/opt/tenbit` (the systemd service's WorkingDirectory).
+> `sudo bash -c "... tenbit sync"` starts in `/home/ubuntu`, so always
+> `cd /opt/tenbit` first: `sudo bash -c "cd /opt/tenbit && set -a && source
+> .env && set +a && ./tenbit sync"`. A sync from the wrong CWD creates a
+> phantom empty `overrides.json` and can push it over the real one — if that
+> happens, delete the bad copy from the bucket (`hf buckets rm
+> hf://buckets/<bucket>/overrides.json`) and re-sync from `/opt/tenbit`.
+
 ## D1 (Cloudflare database) — catalog source of truth
 
 - The catalog lives in the **D1 database `tenbit`** (`a1b495ba-380f-42d7-8ddf-4808d76cdb34`, APAC).
@@ -264,14 +307,13 @@ On the VPS this is already configured: cookies live at
 `/usr/local/bin/deno` — YouTube's hardened player needs an external JS runtime
 to solve the "n challenge" on datacenter IPs (yt-dlp's "EJS" requirement).
 
-**Vidmoly uploads use slug URLs, never raw filenames:** the vidmoly source URL
-is built as `/api/dl/<title-slug>?version=<version-id>` — a URL with no special
-characters. Raw filenames containing `#` (e.g. `#Home.2021…`) or `%2B` broke
-vidmoly's downloader: it decodes `%23` back to `#`, the URL truncates at the
-fragment, the worker receives an empty path and answers 502. The worker also
-resolves `/api/dl/<slug>` by matching the slugified movie title, so the short
-URLs work from VLC/aria2/vidmoly alike, and HEAD requests return headers only
-(no full-body hang for probers).
+**Vidmoly uploads use the worker's `/api/dl/<real filename>` URL** (see the
+Vidmoly policy section above) — never slug URLs (extension-less names → "FS:
+Not video file") and never raw filenames containing `#` (vidmoly's downloader
+decodes `%23` back to `#`, the URL truncates at the fragment, and the pull
+downloads garbage). `/api/dl/<real filename>` also resolves slugified movie
+titles for human-friendly links, and HEAD requests return headers only (no
+full-body hang for probers).
 
 ## Open-in-VLC (macOS)
 

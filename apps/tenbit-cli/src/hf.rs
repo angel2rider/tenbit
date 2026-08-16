@@ -76,6 +76,32 @@ impl HfClient {
         Ok(cdn_url)
     }
 
+    /// Download a small file (state JSON, < a few MB) from the bucket as raw
+    /// bytes. Returns `None` when the file doesn't exist (404). Used to pull
+    /// the shared overrides/vidmoly state before a sync.
+    pub async fn download_bytes(&self, file_path: &str) -> Result<Option<Vec<u8>>> {
+        let encoded = crate::vidmoly::urlencode_path(file_path);
+        let url = format!(
+            "https://huggingface.co/buckets/{}/resolve/{}?download=true",
+            self.repo_id, encoded
+        );
+        let response = self
+            .http
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", self.token))
+            .send()
+            .await
+            .context("Failed to download state file")?;
+        match response.status() {
+            reqwest::StatusCode::NOT_FOUND => Ok(None),
+            s if s.is_success() => {
+                let bytes = response.bytes().await.context("Failed to read response body")?;
+                Ok(Some(bytes.to_vec()))
+            }
+            s => anyhow::bail!("Download failed with status {}", s),
+        }
+    }
+
     /// List all files in the bucket directly via the HF HTTP API.
     /// No external `hf` CLI needed — keeps the binary self-contained.
     pub async fn list_files(&self) -> Result<Vec<HfFileEntry>> {

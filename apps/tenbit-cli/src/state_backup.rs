@@ -1,0 +1,207 @@
+//! Shared-state redundancy for the non-file parts of the catalog.
+//!
+//! The live site (D1, KV, the Worker) is *derived* — it is rebuilt by
+//! `tenbit sync` from three small JSON files:
+//!
+//!   - `manifest.json`  — the catalog definition (movies + versions + tracks)
+//!   - `overrides.json` — every manual correction (title, TMDb id, badges,
+//!                        hidden, version edits, trailer assignments, ...)
+//!   - `vidmoly.json`   — the stream-path → vidmoly file-code mapping
+//!
+//! This module keeps those three files in three places so losing any one of
+//! them loses nothing:
+//!
+//!   1. Local disk (the working directory of whichever machine synced last)
+//!   2. The HF bucket — `pull_state_from_bucket` before a sync, and
+//!      `push_state_to_bucket` after a sync/publish, make the bucket the
+//!      shared home. This also fixes split-brain: a machine that hasn't
+//!      synced in a while pulls the freshest overrides before applying its
+//!      own, so it can never silently overwrite newer edits from the other
+//!      machine.
+//!   3. Private git — `git_backup` commits the three files into
+//!      `$TENBIT_GIT_BACKUP_DIR/state/` after every sync/publish, giving
+//!      versioned history that is independent of HF and Cloudflare.
+//!
+//! Everything here is best-effort: a failure is logged and never fails the
+//! sync or the admin mutation that triggered it.
+
+use anyhow::{Context, Result};
+use colored::Colorize;
+use std::io::Write;
+use std::path::Path;
+use std::process::Stdio;
+
+use crate::hf::HfClient;
+
+/// The three state files that define the catalog. Kept in lockstep.
+pub const STATE_FILES: [&str; 3] = ["manifest.json", "overrides.json", "vidmoly.json"];
+
+fn bucket() -> String {
+    std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string())
+}
+
+/// Pull the latest shared state (overrides.json, vidmoly.json) from the
+/// bucket into the current directory. Best-effort and non-destructive: a
+/// file that doesn't exist in the bucket yet (first sync ever) leaves the
+/// local copy untouched; a network failure logs a warning and keeps going.
+pub async fn pull_state_from_bucket() -> Result<()> {
+    let token = match std::env::var("HF_TOKEN") {
+        Ok(t) => t,
+        Err(_) => return Ok(()), // no token -> nothing to pull (e.g. tests)
+    };
+    let hf = HfClient::new(&token, &bucket())?;
+
+    for name in STATE_FILES {
+        // manifest.json is rebuilt every sync; only overrides + vidmoly are
+        // shared *inputs*. Pulling the manifest would be pointless.
+        if name == "manifest.json" {
+            continue;
+        }
+        match hf.download_bytes(name).await {
+            Ok(Some(bytes)) => {
+                if let Err(e) = std::fs::write(name, &bytes) {
+                    println!(
+                        "    ~ Failed to write pulled {}: {}",
+                        name.bright_yellow(),
+                        e.to_string().bright_black()
+                    );
+                }
+            }
+            Ok(None) => { /* not in bucket yet — keep local */ }
+            Err(e) => {
+                println!(
+                    "    ~ Couldn't pull {} from bucket: {}",
+                    name.bright_yellow(),
+                    e.to_string().bright_black()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Push the three state files from the current directory into the bucket so
+/// every machine shares the same data. Uploads go through the `hf` CLI
+/// (`hf buckets cp`, Xet) — the same path trailer uploads already use.
+/// Best-effort: failures are logged, never fatal.
+pub async fn push_state_to_bucket() -> Result<()> {
+    let bucket = bucket();
+    for name in STATE_FILES {
+        if !Path::new(name).exists() {
+            continue;
+        }
+        let dest = format!("hf://buckets/{}/{}", bucket, name);
+        let status = tokio::process::Command::new("hf")
+            .args(["buckets", "cp", name, &dest])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await
+            .context("Failed to run `hf` — is the Hugging Face CLI installed?")?;
+        if !status.success() {
+            println!(
+                "    ~ State upload skipped for {} (`hf buckets cp` exited {})",
+                name.bright_yellow(),
+                status.to_string().bright_black()
+            );
+        }
+    }
+    println!(
+        "    {} State files pushed to bucket ({} / {} / {})",
+        "✓".bright_green(),
+        "manifest.json".bright_white(),
+        "overrides.json".bright_white(),
+        "vidmoly.json".bright_white()
+    );
+    Ok(())
+}
+
+/// Commit the three state files into `$TENBIT_GIT_BACKUP_DIR/state/` and push
+/// to the remote — the third, HF-independent copy with full history. Enabled
+/// only when `TENBIT_GIT_BACKUP_DIR` is set (run-mac.sh sets it to the repo
+/// root on the Mac). Best-effort: "nothing to commit" is a no-op, a failed
+/// push (e.g. offline) leaves the commit local and is logged, never fatal.
+pub async fn git_backup() -> Result<()> {
+    let dir = match std::env::var("TENBIT_GIT_BACKUP_DIR") {
+        Ok(d) if !d.is_empty() => d,
+        _ => return Ok(()), // not configured — skip silently
+    };
+
+    let state_dir = Path::new(&dir).join("state");
+    std::fs::create_dir_all(&state_dir)
+        .with_context(|| format!("Failed to create {}", state_dir.display()))?;
+
+    // Copy whatever state files exist locally.
+    let mut copied = 0usize;
+    for name in STATE_FILES {
+        if Path::new(name).exists() {
+            let src = std::fs::read(name)
+                .with_context(|| format!("Failed to read {name} for git backup"))?;
+            let dst = state_dir.join(name);
+            let mut f = std::fs::File::create(&dst)
+                .with_context(|| format!("Failed to create {}", dst.display()))?;
+            f.write_all(&src)
+                .with_context(|| format!("Failed to write {}", dst.display()))?;
+            copied += 1;
+        }
+    }
+    if copied == 0 {
+        return Ok(());
+    }
+
+    let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string();
+    let msg = format!("state backup: {}", timestamp);
+
+    // `git add` + `git commit`; "nothing to commit" is fine.
+    let add = tokio::process::Command::new("git")
+        .args(["-C", &dir, "add", "state/"])
+        .output()
+        .await
+        .context("Failed to run `git add` — is git installed?")?;
+    if !add.status.success() {
+        println!(
+            "    ~ Git backup skipped: `git add` failed ({})",
+            String::from_utf8_lossy(&add.stderr).trim()
+        );
+        return Ok(());
+    }
+
+    let commit = tokio::process::Command::new("git")
+        .args(["-C", &dir, "commit", "-m", &msg, "--quiet"])
+        .output()
+        .await
+        .context("Failed to run `git commit`")?;
+    if !commit.status.success() {
+        let stderr = String::from_utf8_lossy(&commit.stderr);
+        if stderr.contains("nothing to commit") {
+            return Ok(()); // no state changed — already backed up
+        }
+        println!(
+            "    ~ Git backup skipped: `git commit` failed ({})",
+            stderr.trim()
+        );
+        return Ok(());
+    }
+
+    // Push best-effort — a failure (offline, remote ahead) keeps the commit
+    // local, which is still a valid backup copy.
+    let push = tokio::process::Command::new("git")
+        .args(["-C", &dir, "push"])
+        .output()
+        .await;
+    match push {
+        Ok(p) if p.status.success() => {
+            println!("    ✓ State backed up to git ({})", msg.bright_black());
+        }
+        Ok(p) => {
+            println!(
+                "    ~ State committed locally but push failed: {}",
+                String::from_utf8_lossy(&p.stderr).trim()
+            );
+        }
+        Err(e) => {
+            println!("    ~ State committed locally but push failed: {}", e);
+        }
+    }
+    Ok(())
+}

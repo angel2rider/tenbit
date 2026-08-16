@@ -1152,6 +1152,16 @@ async fn rebuild_and_push_kv() -> Result<(), anyhow::Error> {
         }
         Err(e) => log::emit_line(format!("~ D1 write skipped: {}", e)),
     }
+
+    // Mirror the shared state files (overrides.json, vidmoly.json,
+    // manifest.json) to the bucket + git so admin edits survive anywhere.
+    // Best-effort — a failure is logged, never fails the mutation.
+    if let Err(e) = crate::state_backup::push_state_to_bucket().await {
+        log::emit_line(format!("~ State upload skipped: {}", e));
+    }
+    if let Err(e) = crate::state_backup::git_backup().await {
+        log::emit_line(format!("~ Git backup skipped: {}", e));
+    }
     Ok(())
 }
 

@@ -38,6 +38,15 @@ npm-debug.log*
 # Manifest (generated)
 manifest.json
 
+# State backups (committed on every sync — keep these tracked)
+!state/manifest.json
+
+# Runtime state written into the CLI working dir (Mac launchd / VPS).
+# The canonical backups live in state/ (see TENBIT_GIT_BACKUP_DIR).
+apps/tenbit-cli/overrides.json
+apps/tenbit-cli/vidmoly.json
+apps/tenbit-cli/sessions.json
+
 # Freebuff / agent tool state (contains session dumps & local DBs)
 .freebuff/
 

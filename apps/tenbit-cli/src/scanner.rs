@@ -88,6 +88,16 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     println!();
     log::emit_line("📡 Syncing library...".to_string());
 
+    // Pull the latest shared state (overrides.json, vidmoly.json) from the
+    // bucket so this machine starts from the freshest data — a machine that
+    // hasn't synced in a while can't clobber newer edits made elsewhere.
+    if let Err(e) = crate::state_backup::pull_state_from_bucket().await {
+        println!(
+            "    ~ Pulling shared state skipped: {}",
+            e.to_string().bright_black()
+        );
+    }
+
     // Load overrides (persistent metadata corrections)
     let mut overrides = Overrides::load()?;
 
@@ -634,6 +644,22 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         }
     }
     println!();
+
+    // Step 6: Push the shared state files (manifest, overrides, vidmoly) to
+    // the bucket so the other machine sees them, and back them up to git.
+    // Best-effort — a failure here must never fail the sync.
+    if let Err(e) = crate::state_backup::push_state_to_bucket().await {
+        println!(
+            "    ~ State upload skipped: {}",
+            e.to_string().bright_black()
+        );
+    }
+    if let Err(e) = crate::state_backup::git_backup().await {
+        println!(
+            "    ~ Git backup skipped: {}",
+            e.to_string().bright_black()
+        );
+    }
 
     // Summary
     println!("{}", "✨ Sync complete!".bright_green().bold());

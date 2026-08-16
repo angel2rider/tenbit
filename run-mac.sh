@@ -43,6 +43,10 @@ VIDMOLY_API_KEY="628936mepii9gpp8xwbtwk"
 TENBIT_WORKER_URL="https://tenbit-web.vivekpereiraalbert.workers.dev"
 # Gemini API key — enables AI-assisted filename analysis in the admin panel.
 GEMINI_API_KEY="AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw"
+# Git backup: commit state files (manifest/overrides/vidmoly) into
+# $ROOT_DIR/state/ and push after every sync/publish. The Mac has the repo
+# + GitHub credentials, so it's the git-backup machine.
+TENBIT_GIT_BACKUP_DIR="$ROOT_DIR"
 
 say()  { printf '\033[1;33m%s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m✓ %s\033[0m\n' "$*"; }
@@ -95,6 +99,8 @@ write_serve_plist() {
         <string>$TENBIT_WORKER_URL</string>
         <key>GEMINI_API_KEY</key>
         <string>$GEMINI_API_KEY</string>
+        <key>TENBIT_GIT_BACKUP_DIR</key>
+        <string>$TENBIT_GIT_BACKUP_DIR</string>
         <key>PATH</key>
         <string>/usr/local/bin:/usr/bin:/bin</string>
     </dict>

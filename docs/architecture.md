@@ -17,6 +17,7 @@ tenbit/
 │   │   │   ├── analyze.rs   # filename analyzer: rules + bitrate heuristics + Gemini AI
 │   │   │   ├── vidmoly.rs   # Vidmoly remote-upload integration
 │   │   │   ├── d1.rs        # Cloudflare D1 publishing (upserts manifest + vidmoly rows)
+│   │   │   ├── state_backup.rs # state redundancy: pull/push overrides+vidmoly to the bucket, git backup of all three state files
 │   │   │   └── probe.rs     # ffprobe-over-HTTP media probing
 │   ├── tenbit-web/          # Cloudflare Worker + React (the public site)
 │   │   ├── worker/index.ts  # the Worker: API routes, media proxy, D1/KV reads, vidmoly
@@ -152,3 +153,20 @@ tab and via `tenbit analyze <filename>` in the CLI. Two passes:
 | KV key `vidmoly` | serve | cached Vidmoly status/embed map |
 | `~/.tenbit/logs/serve.log` | launchd | admin panel logs |
 | `apps/tenbit-cli/.probe-cache.json` (if present) | scanner | ffprobe cache to skip re-probing |
+
+### State redundancy (the three copies)
+
+The catalog *definition* — `manifest.json`, `overrides.json`, `vidmoly.json` —
+kept in three places (`state_backup.rs`):
+
+1. **Local disk** (CLI working dir on the machine that synced last)
+2. **The HF bucket** — `pull_state_from_bucket` runs before each sync (so a
+   stale machine picks up the freshest overrides/vidmoly state and can't
+   clobber newer edits), `push_state_to_bucket` runs after every sync and
+   every admin publish
+3. **Git** (`<repo>/state/`) — `git_backup` commits + pushes the three files
+   after each sync/publish when `TENBIT_GIT_BACKUP_DIR` is set (the Mac,
+   via `run-mac.sh`); the bucket is the shared home for the VPS
+
+Everything else (D1, KV, the live Worker) is *derived* and rebuildable from
+these three files with one `tenbit sync`.
