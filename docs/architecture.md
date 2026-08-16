@@ -87,7 +87,8 @@ logs `0 changed, 54 skipped`).
 | `/api/search?q=` | **FTS5 full-text search** over titles/genres (D1 `movies_fts`), falls back to in-memory filter |
 | `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
 | `/api/vidmoly` | cached Vidmoly status/embed map for movies |
-| `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Simple single-fetch passthrough (cached CDN URL, 15-min TTL). A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. |
+| `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Simple single-fetch passthrough (cached CDN URL, 15-min TTL). A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. When `STREAM_SIGNING_SECRET` is set, every request must carry `expires` + `sig` (HMAC-SHA256 over `<path>:<expires>`) — 403 otherwise; per-IP in-memory rate limit (60/min) as a soft second layer. |
+| `/api/stream-url?movie=&version=` | mints a **signed, per-file** `/api/dl` URL (24h expiry) for copy/open/playlist/WebPlayer. Rate-limited (30/min/IP) because it can mint valid URLs. |
 | `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN) |
 
 Everything the browser sees comes from `https://tenbit-web.vivekpereiraalbert.workers.dev`

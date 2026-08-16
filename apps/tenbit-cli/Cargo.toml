@@ -19,6 +19,8 @@ indicatif = "0.17"
 axum = "0.8"
 rust-embed = "8"
 getrandom = "0.2"
+hmac = "0.12"
+sha2 = "0.10"
 
 [profile.release]
 # Tiny static binary for the VPS micro instance

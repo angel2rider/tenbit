@@ -1335,7 +1335,36 @@ pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
             .unwrap_or_else(|| movie.stream.clone()),
         _ => movie.stream.clone(),
     };
-    format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(&stream))
+    let mut url = format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(&stream));
+    // The worker requires a per-path HMAC signature when STREAM_SIGNING_SECRET
+    // is set (privacy hardening — otherwise anyone could stream the library).
+    // Sign the same message the worker verifies: `<bucket path>:<expires>`.
+    // The signature is valid for 24h, which comfortably covers vidmoly pulling
+    // the file (uploads start within minutes of the request).
+    if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
+        if !secret.trim().is_empty() {
+            let expires = chrono::Utc::now().timestamp() + 24 * 3600;
+            let sig = hmac_sha256_hex(secret.trim(), &format!("{}:{}", stream, expires));
+            url = format!("{}?expires={}&sig={}", url, expires, sig);
+        }
+    }
+    url
+}
+
+/// HMAC-SHA256 over `msg` with `secret`, hex-encoded (matches the worker's
+/// Web Crypto implementation).
+pub fn hmac_sha256_hex(secret: &str, msg: &str) -> String {
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+    type HmacSha256 = Hmac<Sha256>;
+    let mut mac =
+        HmacSha256::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    mac.update(msg.as_bytes());
+    mac.finalize()
+        .into_bytes()
+        .iter()
+        .map(|b| format!("{:02x}", b))
+        .collect()
 }
 
 /// `tenbit vidmoly status` — show account + per-movie vidmoly state.
@@ -2090,6 +2119,46 @@ mod tests {
         assert_eq!(out.len(), 2);
         assert_eq!(out.get("1080p.mkv").unwrap().0, "1080pfile");
         assert_eq!(out.get("4k.mkv").unwrap().0, "4kfile");
+    }
+
+    #[test]
+    fn hmac_matches_known_vector() {
+        // RFC 4231 test case 1 — guarantees the CLI and the worker (Web
+        // Crypto HMAC-SHA256) produce byte-identical signatures.
+        assert_eq!(
+            hmac_sha256_hex(
+                "\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b",
+                "Hi There"
+            ),
+            "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+        );
+    }
+
+    #[test]
+    fn upload_source_url_signs_when_secret_is_set() {
+        std::env::set_var("STREAM_SIGNING_SECRET", "test-secret");
+        std::env::set_var("TENBIT_WORKER_URL", "https://worker.example");
+        let mut m = movie("Test", "My Movie.mkv", "1920x1080");
+        let url = upload_source_url(&m, None);
+        // Signed form: /api/dl/<encoded path>?expires=...&sig=<64 hex>
+        assert!(url.starts_with("https://worker.example/api/dl/My%20Movie.mkv?expires="));
+        let after = url.split("sig=").nth(1).unwrap_or("");
+        assert_eq!(after.len(), 64);
+        // Sig covers `<stream>:<expires>` — recompute and compare.
+        let expires = url.split("expires=").nth(1).unwrap().split('&').next().unwrap();
+        let expected = hmac_sha256_hex("test-secret", &format!("My Movie.mkv:{}", expires));
+        assert_eq!(after, expected);
+        std::env::remove_var("STREAM_SIGNING_SECRET");
+        std::env::remove_var("TENBIT_WORKER_URL");
+    }
+
+    #[test]
+    fn upload_source_url_unsigned_without_secret() {
+        std::env::remove_var("STREAM_SIGNING_SECRET");
+        std::env::remove_var("TENBIT_WORKER_URL");
+        let m = movie("Test", "plain.mkv", "1920x1080");
+        let url = upload_source_url(&m, None);
+        assert_eq!(url, "https://tenbit-web.vivekpereiraalbert.workers.dev/api/dl/plain.mkv");
     }
 
     #[test]

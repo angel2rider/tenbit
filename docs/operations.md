@@ -258,6 +258,34 @@ public-facing surface. Audit findings + what's done and what remains:
   (`false`) the edge serves cached assets directly and the Worker's headers
   never apply. The browser never sends this site's origin to third parties
   (vidmoly embeds, CDNs, anything hotlinked).
+- **Strict CSP** — `Content-Security-Policy: default-src 'self'; script-src
+  'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src
+  'self'; media-src 'self' blob:; frame-src https://vidmoly.biz
+  https://vidmoly.me; connect-src 'self'; object-src 'none'; base-uri 'self';
+  form-action 'self'; frame-ancestors 'none'` on all SPA/asset responses. The
+  site loads nothing external, so this blocks any third-party request outright.
+  The theme pre-paint script was moved to `public/theme-init.js` (external,
+  same-origin) so `script-src` can stay `'self'`.
+- **Signed stream URLs** — when `STREAM_SIGNING_SECRET` is set on the worker,
+  every `/api/dl` + `/api/stream` request must carry `expires` + `sig`, where
+  `sig = HMAC-SHA256(secret, "<bucket path>:<expires>")`. The frontend mints
+  URLs via `GET /api/stream-url?movie=<id>&version=<version-id>` (per-file,
+  24h expiry — shared links expire and can't be repurposed for other files);
+  the CLI signs vidmoly remote-upload URLs with the same message format
+  (`vidmoly::upload_source_url`); trailer URLs are signed by the worker in
+  `handleTrailerResolve`. Unsigned/tampered/expired → 403. If the secret is
+  unset anywhere, signing is simply disabled there (backwards compatible).
+  Secret is kept in sync in: `wrangler.toml [vars]`, VPS `/opt/tenbit/.env`,
+  and `run-mac.sh` (plist env). **If you rotate it, update all three.**
+- **Per-IP rate limits** (in-memory, best-effort): `/api/stream-url` minting
+  at 30/min and stream endpoints at 60/min. NOTE: Workers in-memory counters
+  are per-isolate, so this throttles single-isolate bursts but is not a hard
+  fleet-wide limit — the HMAC signature gate is the real protection.
+- **TMDb host stripped from API JSON** — `tmdbPosterUrl`/`tmdbBackdropUrl`
+  (and full-URL `poster`/`backdrop` overrides) are rewritten to bare `/t/p/...`
+  paths by the worker (`sanitizeManifest`), so `image.tmdb.org` never appears
+  in API responses. The frontend routes those through `/api/tmdb-image/` (which
+  now accepts full URLs, bare `t/p/...` paths, and bare filenames).
 - Media/posters/backdrops/trailers all proxy through the Worker — the browser
   never contacts HF or TMDb directly. Stream responses carry only whitelisted
   headers (no backend headers). Error messages don't include the bucket name.

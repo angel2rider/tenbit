@@ -47,6 +47,9 @@ GEMINI_API_KEY="AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw"
 # $ROOT_DIR/state/ and push after every sync/publish. The Mac has the repo
 # + GitHub credentials, so it's the git-backup machine.
 TENBIT_GIT_BACKUP_DIR="$ROOT_DIR"
+# Stream URL signing secret (must match wrangler.toml [vars] on the worker) —
+# lets the CLI sign vidmoly remote-upload URLs.
+STREAM_SIGNING_SECRET="639a31569a694d977bc2e785e2a25b012e32924f19f1b636ba8738619c72af8e"
 
 say()  { printf '\033[1;33m%s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m✓ %s\033[0m\n' "$*"; }
@@ -101,6 +104,8 @@ write_serve_plist() {
         <string>$GEMINI_API_KEY</string>
         <key>TENBIT_GIT_BACKUP_DIR</key>
         <string>$TENBIT_GIT_BACKUP_DIR</string>
+        <key>STREAM_SIGNING_SECRET</key>
+        <string>$STREAM_SIGNING_SECRET</string>
         <key>PATH</key>
         <string>/usr/local/bin:/usr/bin:/bin</string>
     </dict>

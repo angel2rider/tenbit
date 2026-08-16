@@ -10,18 +10,8 @@
          CDNs) — the referrer would reveal the site's origin. -->
     <meta name="referrer" content="no-referrer" />
     <title>Tenbit</title>
-    <script>
-      // Apply stored theme before first paint to avoid a dark/light flash.
-      (function () {
-        try {
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (localStorage.getItem('tenbit_theme') === 'light') {
-            document.documentElement.setAttribute('data-theme', 'light');
-            if (meta) meta.setAttribute('content', '#f3ecd9');
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <!-- Theme pre-paint init — external file so CSP stays strict (script-src 'self') -->
+    <script src="/theme-init.js"></script>
   </head>
   <body class="antialiased">
     <div id="root"></div>

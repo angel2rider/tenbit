@@ -51,18 +51,51 @@ export async function fetchMovie(id: string): Promise<Movie> {
   return movie;
 }
 
-// For desktop players (VLC, IINA, MPV) — movie-ID-based URL.
+// For desktop players (VLC, IINA, MPV) — movie-ID-based URL. When stream
+// signing is enabled on the worker this legacy form is rejected (403); the
+// signed URL from `fetchSignedStreamUrl` must be used instead.
 export function getDirectStreamUrl(movieId: string): string {
   return `${API_BASE}/dl/${encodeURIComponent(movieId)}`;
+}
+
+/**
+ * Fetch the signed /api/dl URL for a movie (optionally a specific version).
+ * The worker resolves the movie/version to its bucket file, signs the path
+ * (HMAC + expiry), and returns a URL scoped to exactly that file.
+ *
+ * Returns null on failure — callers fall back to `getDirectStreamUrl`
+ * (which works while signing is disabled).
+ */
+export async function fetchSignedStreamUrl(
+  movieId: string,
+  versionId?: string | null
+): Promise<string | null> {
+  try {
+    const params = new URLSearchParams({ movie: movieId });
+    if (versionId) params.set('version', versionId);
+    const response = await fetch(`${API_BASE}/stream-url?${params.toString()}`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.url) return data.data.url;
+    }
+  } catch {
+    // fall through — caller uses the legacy URL
+  }
+  return null;
+}
+
+// A TMDb image path is a full https://image.tmdb.org URL, a bare `t/p/...`
+// path (what the worker's sanitized manifest carries), or a bare filename.
+function isTmdbImagePath(path: string): boolean {
+  return /^(https?:\/\/|\/?t\/p\/)/i.test(path);
 }
 
 export function getPosterUrl(path: string | undefined): string {
   if (!path) return '';
   // `poster` is normally a bucket-relative path (e.g. "posters/x.jpg"), but a
-  // TMDb rematch override can also fill it with a FULL image.tmdb.org URL —
-  // route those through the TMDb-image proxy (the bucket proxy can't fetch
-  // them, which showed broken posters after a rematch).
-  if (/^https?:\/\//i.test(path)) {
+  // TMDb rematch override can also fill it with a TMDb image — route those
+  // through the TMDb-image proxy (the bucket proxy can't fetch them).
+  if (isTmdbImagePath(path)) {
     return `${API_BASE}/tmdb-image/${path.replace(/^\//, '')}`;
   }
   return `${API_BASE}/poster/${path}`;
@@ -70,7 +103,7 @@ export function getPosterUrl(path: string | undefined): string {
 
 export function getBackdropUrl(path: string | undefined): string {
   if (!path) return '';
-  if (/^https?:\/\//i.test(path)) {
+  if (isTmdbImagePath(path)) {
     return `${API_BASE}/tmdb-image/${path.replace(/^\//, '')}`;
   }
   return `${API_BASE}/backdrop/${path}`;

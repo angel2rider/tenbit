@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, LayoutGroup } from 'framer-motion';
 import {
   fetchMovie,
+  fetchSignedStreamUrl,
   getDirectStreamUrl,
   getPosterUrl,
   getBackdropUrl,
@@ -112,6 +113,9 @@ export default function MovieDetail() {
   const [trailerNonce, setTrailerNonce] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
+  // Signed /api/dl URL for the current movie+version (copy/open/playlist).
+  // Falls back to the legacy movie-ID URL when signing is disabled.
+  const [signedStreamUrl, setSignedStreamUrl] = useState<string | null>(null);
   const trailerRef = useRef<HTMLVideoElement>(null);
   const userToggledRef = useRef(false);
   const currentTrailerRef = useRef<string | null>(null);
@@ -195,6 +199,21 @@ export default function MovieDetail() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Resolve the signed stream URL whenever the movie or selected version
+  // changes (and on each live refresh, so a renamed/re-matched version's path
+  // stays current). While signing is disabled the worker returns the plain
+  // URL, so this is a no-op behavior change.
+  useEffect(() => {
+    if (!movie?.id) return;
+    let cancelled = false;
+    fetchSignedStreamUrl(movie.id, selectedVersionId).then((url) => {
+      if (!cancelled && url) setSignedStreamUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [movie?.id, selectedVersionId, refreshTick]);
 
   // Live refresh: keep this page in sync with admin edits / syncs while it's
   // open — metadata and trailer changes appear without a manual reload.
@@ -294,13 +313,15 @@ export default function MovieDetail() {
 
   const isDefaultVersion = (movie && selectedVersionId === movie.versions[0]?.id) || !selectedVersionId;
 
-  // Direct stream URL for desktop players — includes the ?version= param when
-  // a non-default version is selected. (Only rendered after the null check;
-  // movie is non-null in every usage below.)
-  const launcherBase = `${window.location.origin}${getDirectStreamUrl(movie?.id ?? '')}`;
-  const launcherStreamUrl = !isDefaultVersion && selectedVersionId
-    ? `${launcherBase}?version=${encodeURIComponent(selectedVersionId)}`
-    : launcherBase;
+  // Direct stream URL for desktop players. Signed URL when available (scoped
+  // to exactly this file, expires after 24h); legacy movie-ID form (with
+  // ?version= for non-default versions) as the fallback.
+  const legacyPath = getDirectStreamUrl(movie?.id ?? '');
+  const launcherPath = signedStreamUrl
+    ?? (!isDefaultVersion && selectedVersionId
+      ? `${legacyPath}?version=${encodeURIComponent(selectedVersionId)}`
+      : legacyPath);
+  const launcherStreamUrl = `${window.location.origin}${launcherPath}`;
 
   const handleToggleSound = () => {
     // The user explicitly chose — stop auto-unmute from overriding this.
@@ -317,15 +338,9 @@ export default function MovieDetail() {
   };
 
   const handleCopyStreamUrl = () => {
-    if (movie) {
-      const base = `${window.location.origin}${getDirectStreamUrl(movie.id)}`;
-      const url = !isDefaultVersion && selectedVersionId
-        ? `${base}?version=${encodeURIComponent(selectedVersionId)}`
-        : base;
-      navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+    navigator.clipboard.writeText(launcherStreamUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   // Download a tiny playlist file the user opens in VLC/MPV. This is the
@@ -1204,13 +1219,7 @@ export default function MovieDetail() {
         <WebPlayer
           movie={movie}
           version={movie.versions.find(v => v.id === selectedVersionId) || movie.versions.find(v => v.id === movie.defaultVersionId) || null}
-          streamUrl={(() => {
-            const base = `${window.location.origin}${getDirectStreamUrl(movie.id)}`;
-            const isDefaultVersion = selectedVersionId === null || selectedVersionId === movie.defaultVersionId;
-            return !isDefaultVersion && selectedVersionId
-              ? `${base}?version=${encodeURIComponent(selectedVersionId)}`
-              : base;
-          })()}
+          streamUrl={launcherStreamUrl}
           posterUrl={backdropUrl || posterUrl || ''}
           vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
           onClose={() => setShowWebPlayer(false)}

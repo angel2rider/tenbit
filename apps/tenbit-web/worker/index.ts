@@ -10,6 +10,10 @@ interface Env {
   HF_TOKEN: string;
   HF_BUCKET: string;
   TMDB_API_KEY?: string;
+  // When set, /api/dl and /api/stream require a per-path HMAC signature
+  // (issued by /api/stream-url, the CLI, or this worker for trailers). When
+  // unset, everything works as before (unsigned).
+  STREAM_SIGNING_SECRET?: string;
 }
 
 interface MovieEntry {
@@ -97,14 +101,54 @@ export default {
       return handleVidmoly(env);
     }
 
+    // GET /api/stream-url?movie=<id>&version=<version-id> — resolve a movie
+    // (and optional version) to its signed /api/dl URL. The frontend uses this
+    // for copy/open/playlist actions; the signature scopes the URL to exactly
+    // one file and expires (default 24h), so shared links can't be repurposed
+    // and eventually stop working. Rate-limited because it MINTs valid URLs —
+    // without this, anyone could enumerate movie ids and mint unlimited links.
+    if (path === "/api/stream-url") {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (rateLimited(ip, mintBuckets, MINT_RATE_LIMIT, MINT_RATE_WINDOW_MS)) {
+        return new Response("Too Many Requests", { status: 429 });
+      }
+      return handleStreamUrl(url, env);
+    }
+
     // GET /api/stream/:id or /api/dl/:id - Proxy media stream with Range support
     // Both accept a movie ID, a URL-safe title slug, or fall back to legacy
     // file-path mode. A `?version=<id>` picks a specific version.
+    //
+    // Privacy hardening: when STREAM_SIGNING_SECRET is set, every stream
+    // request must carry a valid `expires` + `sig` (HMAC over the decoded
+    // path) — otherwise anyone could stream the whole library. A per-IP rate
+    // limit throttles scrapers regardless.
     if (path.startsWith("/api/stream/") || path.startsWith("/api/dl/")) {
       const prefix = path.startsWith("/api/stream/") ? "/api/stream/" : "/api/dl/";
       const rawSlug = path.replace(prefix, "");
       const slug = decodeURIComponent(rawSlug);
       const versionId = url.searchParams.get("version");
+
+      // Per-IP throttle on stream endpoints. NOTE: in-memory counters are
+      // per-isolate (best-effort — Cloudflare may spread one IP's requests
+      // across isolates), so the HMAC signature gate is the real protection;
+      // this is a cheap second layer that still catches single-isolate
+      // scraper bursts.
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (rateLimited(ip, streamRateBuckets, STREAM_RATE_LIMIT, STREAM_RATE_WINDOW_MS)) {
+        return new Response("Too Many Requests", { status: 429 });
+      }
+
+      // Signature gate — applies to every form (real filename, movie id, slug).
+      const sigOk = await verifySignature(
+        slug,
+        url.searchParams.get("expires"),
+        url.searchParams.get("sig"),
+        env
+      );
+      if (!sigOk) {
+        return jsonResponse({ success: false, error: "Forbidden" }, 403);
+      }
 
       // A real filename (extension present) needs NO manifest lookup — skip
       // the expensive D1 rebuild entirely. This is the path vidmoly's remote
@@ -182,6 +226,26 @@ export default {
     const headers = new Headers(assetResponse.headers);
     headers.set("Referrer-Policy", "no-referrer");
     headers.set("X-Content-Type-Options", "nosniff");
+    // Strict CSP: the site loads nothing external (fonts are self-hosted), so
+    // lock it down to same-origin + the vidmoly embed player. 'unsafe-inline'
+    // for styles is required by the app's inline style attributes.
+    headers.set(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "media-src 'self' blob:",
+        "frame-src https://vidmoly.biz https://vidmoly.me",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join("; ")
+    );
     return new Response(assetResponse.body, {
       status: assetResponse.status,
       statusText: assetResponse.statusText,
@@ -189,6 +253,131 @@ export default {
     });
   },
 };
+
+// ============================================================
+// Stream URL signing + rate limiting
+// ============================================================
+
+const STREAM_SIG_TTL_SECS = 24 * 3600; // default expiry for issued URLs
+
+/// HMAC-SHA256 over `msg`, hex-encoded (Web Crypto — available on Workers).
+async function hmacHex(secret: string, msg: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(msg)
+  );
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/// Constant-time hex comparison (avoids length/prefix timing leaks).
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/// Build a signed /api/dl URL for a bucket file path. Returns an unsigned URL
+/// when no secret is configured (backwards compatible).
+async function signStreamUrl(env: Env, filePath: string, ttlSecs = STREAM_SIG_TTL_SECS): Promise<string> {
+  const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
+  const secret = env.STREAM_SIGNING_SECRET;
+  if (!secret) return `/api/dl/${encodedPath}`;
+  const expires = Math.floor(Date.now() / 1000) + ttlSecs;
+  const sig = await hmacHex(secret, `${filePath}:${expires}`);
+  return `/api/dl/${encodedPath}?expires=${expires}&sig=${sig}`;
+}
+
+/// Verify an incoming `expires` + `sig` pair for a decoded stream path.
+/// Returns true when signing is disabled (no secret configured).
+async function verifySignature(
+  filePath: string,
+  expires: string | null,
+  sig: string | null,
+  env: Env
+): Promise<boolean> {
+  const secret = env.STREAM_SIGNING_SECRET;
+  if (!secret) return true; // signing disabled — accept everything
+  if (!expires || !sig) return false;
+  const ts = Number(expires);
+  if (!Number.isFinite(ts) || ts <= 0 || Date.now() > ts * 1000) return false;
+  const expected = await hmacHex(secret, `${filePath}:${expires}`);
+  return timingSafeEqualHex(sig.toLowerCase(), expected);
+}
+
+/// GET /api/stream-url?movie=<id>&version=<version-id>
+async function handleStreamUrl(url: URL, env: Env): Promise<Response> {
+  try {
+    const movieId = url.searchParams.get("movie") || "";
+    const versionId = url.searchParams.get("version");
+    const manifest = (await fetchManifestData(env)) as ManifestData;
+    const movie = manifest.movies.find(
+      (m) =>
+        m.id === movieId ||
+        m.title.toLowerCase() === movieId.toLowerCase() ||
+        slugify(m.title) === movieId
+    );
+    if (!movie) {
+      return jsonResponse({ success: false, error: "Movie not found" }, 404);
+    }
+    let filePath = movie.stream;
+    if (versionId && movie.versions) {
+      const version = movie.versions.find((v) => v.id === versionId);
+      if (!version) {
+        return jsonResponse({ success: false, error: "Version not found" }, 404);
+      }
+      filePath = version.stream;
+    }
+    const streamUrl = await signStreamUrl(env, filePath);
+    return jsonResponse({ success: true, data: { url: streamUrl } });
+  } catch (error) {
+    return jsonResponse({ success: false, error: String(error) }, 500);
+  }
+}
+
+// In-memory per-IP rate limits. Best-effort: counters live per isolate, so
+// this throttles single-isolate bursts but is NOT a hard limit across the
+// whole worker fleet — the HMAC signature gate is the real protection.
+const streamRateBuckets = new Map<string, { count: number; windowStart: number }>();
+const STREAM_RATE_LIMIT = 60; // /api/dl + /api/stream requests per min per IP
+const STREAM_RATE_WINDOW_MS = 60_000;
+const mintBuckets = new Map<string, { count: number; windowStart: number }>();
+const MINT_RATE_LIMIT = 30; // /api/stream-url (URL minting) per min per IP
+const MINT_RATE_WINDOW_MS = 60_000;
+const RATE_MAX_BUCKETS = 10_000;
+
+function rateLimited(
+  ip: string,
+  buckets: Map<string, { count: number; windowStart: number }>,
+  limit: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  const bucket = buckets.get(ip);
+  if (!bucket || now - bucket.windowStart > windowMs) {
+    buckets.set(ip, { count: 1, windowStart: now });
+    return false;
+  }
+  bucket.count += 1;
+  if (bucket.count > limit) return true;
+  // Lazy cleanup so the maps never grow unbounded.
+  if (buckets.size > RATE_MAX_BUCKETS) {
+    for (const [key, b] of buckets) {
+      if (now - b.windowStart > windowMs) buckets.delete(key);
+    }
+  }
+  return false;
+}
 
 // ============================================================
 // Handler Functions
@@ -211,6 +400,9 @@ function bucketUrl(bucket: string, filePath: string): string {
  * 2. KV (cache written by the CLI alongside D1) — covers D1 failures and
  *    the transition period before D1 is populated.
  * 3. HF bucket manifest.json — last-resort fallback.
+ *
+ * Every source is passed through `sanitizeManifest` so the API never exposes
+ * the raw `image.tmdb.org` host — the browser only ever talks to this worker.
  */
 async function fetchManifestData(env: Env): Promise<unknown> {
   // 0. In-memory cache (fresh within 5s) — avoids the D1 rebuild CPU cost on
@@ -224,8 +416,9 @@ async function fetchManifestData(env: Env): Promise<unknown> {
     try {
       const fromD1 = await fetchManifestFromD1(env.DB);
       if (fromD1) {
-        manifestCache = { at: Date.now(), data: fromD1 };
-        return fromD1;
+        const sanitized = sanitizeManifest(fromD1);
+        manifestCache = { at: Date.now(), data: sanitized };
+        return sanitized;
       }
     } catch (e) {
       // D1 failed — fall through to KV
@@ -236,7 +429,7 @@ async function fetchManifestData(env: Env): Promise<unknown> {
   try {
     const kvData = await env.MANIFEST.get(MANIFEST_KV_KEY);
     if (kvData) {
-      const parsed = JSON.parse(kvData);
+      const parsed = sanitizeManifest(JSON.parse(kvData));
       manifestCache = { at: Date.now(), data: parsed };
       return parsed;
     }
@@ -253,9 +446,32 @@ async function fetchManifestData(env: Env): Promise<unknown> {
   if (!response.ok) {
     throw new Error(`Manifest not found in bucket: ${response.status}`);
   }
-  const parsed = await response.json();
+  const parsed = sanitizeManifest(await response.json());
   manifestCache = { at: Date.now(), data: parsed };
   return parsed;
+}
+
+/// Strip the `https://image.tmdb.org` host from poster/backdrop fields so API
+/// JSON never reveals the TMDb origin — the frontend proxies those through
+/// /api/tmdb-image/ (which itself handles bare `t/p/...` paths).
+function stripTmdbHost(value: unknown): unknown {
+  if (typeof value === "string" && value.startsWith("https://image.tmdb.org/")) {
+    return value.slice("https://image.tmdb.org".length); // -> "/t/p/w500/x.jpg"
+  }
+  return value;
+}
+
+function sanitizeManifest(manifest: any): any {
+  if (manifest && Array.isArray(manifest.movies)) {
+    for (const m of manifest.movies) {
+      if (!m) continue;
+      m.poster = stripTmdbHost(m.poster);
+      m.backdrop = stripTmdbHost(m.backdrop);
+      m.tmdbPosterUrl = stripTmdbHost(m.tmdbPosterUrl);
+      m.tmdbBackdropUrl = stripTmdbHost(m.tmdbBackdropUrl);
+    }
+  }
+  return manifest;
 }
 
 /**
@@ -486,9 +702,9 @@ async function fetchSearchMoviesByIds(db: any, ids: string[]): Promise<any[]> {
     badges: JSON.parse(r.badges || "[]"),
     hdr: !!r.hdr,
     dolbyVision: !!r.dolby_vision,
-    poster: r.poster,
-    tmdbPosterUrl: r.tmdb_poster_url,
-    tmdbBackdropUrl: r.tmdb_backdrop_url,
+    poster: stripTmdbHost(r.poster),
+    tmdbPosterUrl: stripTmdbHost(r.tmdb_poster_url),
+    tmdbBackdropUrl: stripTmdbHost(r.tmdb_backdrop_url),
   }));
 }
 
@@ -678,7 +894,16 @@ async function handleImage(rawPath: string, env: Env): Promise<Response> {
 }
 
 async function handleTmdbImage(imagePath: string): Promise<Response> {
-  const tmdbUrl = `https://image.tmdb.org/t/p/original/${imagePath}`;
+  // Accept any of: a full https://image.tmdb.org/... URL, a bare t/p/... path
+  // (what the sanitized manifest carries), or a bare filename.
+  let tmdbUrl: string;
+  if (/^https?:\/\//i.test(imagePath)) {
+    tmdbUrl = imagePath;
+  } else if (imagePath.startsWith("t/p/")) {
+    tmdbUrl = `https://image.tmdb.org/${imagePath.replace(/^\//, "")}`;
+  } else {
+    tmdbUrl = `https://image.tmdb.org/t/p/original/${imagePath.replace(/^\//, "")}`;
+  }
   try {
     const response = await fetch(tmdbUrl);
     if (!response.ok) {
@@ -846,7 +1071,8 @@ async function handleTrailerResolve(slug: string, env: Env): Promise<Response> {
     }
     if (manifestTrailer) {
       const normalized = manifestTrailer.replace(/^\//, "");
-      return jsonResponse({ found: true, url: `/api/dl/${normalized}`, path: normalized });
+      const url = await signStreamUrl(env, normalized);
+      return jsonResponse({ found: true, url, path: normalized });
     }
 
     // 2. Bucket slug match (prefer exact basename, then any slug match)
@@ -861,7 +1087,8 @@ async function handleTrailerResolve(slug: string, env: Env): Promise<Response> {
       slugMatches.find((p) => p.replace(/^trailers\//, "").replace(/\.[^.]+$/, "").toLowerCase() === target) ??
       slugMatches[0];
     if (match) {
-      return jsonResponse({ found: true, url: `/api/dl/${match}`, path: match });
+      const url = await signStreamUrl(env, match);
+      return jsonResponse({ found: true, url, path: match });
     }
 
     return jsonResponse({ found: false, url: null });

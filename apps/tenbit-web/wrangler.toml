@@ -33,6 +33,10 @@ migrations_dir = "migrations"
 HF_TOKEN = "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"
 HF_BUCKET = "Angelrider/test"
 TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
+# HMAC secret for signed stream URLs (/api/dl & /api/stream). When set, every
+# stream request needs a per-path signature issued by /api/stream-url (or the
+# CLI for vidmoly uploads). Keep in sync with the CLI env on the VPS/Mac.
+STREAM_SIGNING_SECRET = "639a31569a694d977bc2e785e2a25b012e32924f19f1b636ba8738619c72af8e"
 
 # Routes that should be handled by the Worker (API proxy)
 # routes = [
