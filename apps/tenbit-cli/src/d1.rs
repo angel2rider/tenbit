@@ -83,10 +83,21 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
     ])
     .await?;
 
+    // Unchanged movies keep their old sort_order unless we refresh it — a
+    // movie that was skipped would otherwise keep a stale position when new
+    // movies are inserted, producing colliding sort_orders and a scrambled
+    // (interleaved) library order. Issue a lightweight sort_order-only update
+    // for every skipped movie so D1 always mirrors the manifest order.
+    let mut order_only: Vec<Stmt> = Vec::new();
+
     for (order, movie) in manifest.movies.iter().enumerate() {
         let fp = movie_fingerprint(movie);
         if existing.get(&movie.id) == Some(&fp) {
             stats.skipped += 1;
+            order_only.push((
+                "UPDATE movies SET sort_order = ? WHERE id = ?".to_string(),
+                vec![json!(order), json!(movie.id)],
+            ));
             continue;
         }
         stats.changed += 1;
@@ -94,6 +105,11 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
         // A very large movie (many versions/tracks) may exceed MAX_BATCH;
         // chunk it, accepting that such a movie straddles two transactions.
         for chunk in stmts.chunks(MAX_BATCH) {
+            execute_batch(chunk).await?;
+        }
+    }
+    if !order_only.is_empty() {
+        for chunk in order_only.chunks(MAX_BATCH) {
             execute_batch(chunk).await?;
         }
     }
