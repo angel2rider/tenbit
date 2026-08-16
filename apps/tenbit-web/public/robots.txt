@@ -1,0 +1,5 @@
+# Tenbit — private personal cinema archive.
+# This is a private collection, not a public streaming service.
+# Keep it out of search-engine indexes and AI crawlers.
+User-agent: *
+Disallow: /

@@ -1219,8 +1219,6 @@ export default function MovieDetail() {
         <WebPlayer
           movie={movie}
           version={movie.versions.find(v => v.id === selectedVersionId) || movie.versions.find(v => v.id === movie.defaultVersionId) || null}
-          streamUrl={launcherStreamUrl}
-          posterUrl={backdropUrl || posterUrl || ''}
           vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
           onClose={() => setShowWebPlayer(false)}
         />

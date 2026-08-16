@@ -61,6 +61,16 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Light per-IP throttle on ALL API endpoints (enumeration protection).
+    // Stream endpoints get their own tighter limits further down; a normal
+    // browsing session (details-page polling at ~4 req/min) is far below this.
+    if (path.startsWith("/api/")) {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (rateLimited(ip, apiBuckets, API_RATE_LIMIT, API_RATE_WINDOW_MS)) {
+        return new Response("Too Many Requests", { status: 429 });
+      }
+    }
+
     // --- API Routes ---
 
     // GET /api/manifest - Return the manifest
@@ -354,6 +364,9 @@ const STREAM_RATE_WINDOW_MS = 60_000;
 const mintBuckets = new Map<string, { count: number; windowStart: number }>();
 const MINT_RATE_LIMIT = 30; // /api/stream-url (URL minting) per min per IP
 const MINT_RATE_WINDOW_MS = 60_000;
+const apiBuckets = new Map<string, { count: number; windowStart: number }>();
+const API_RATE_LIMIT = 120; // all other /api/* endpoints per min per IP
+const API_RATE_WINDOW_MS = 60_000;
 const RATE_MAX_BUCKETS = 10_000;
 
 function rateLimited(
