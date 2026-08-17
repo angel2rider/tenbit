@@ -359,7 +359,11 @@ async function handleStreamUrl(url: URL, env: Env): Promise<Response> {
 // this throttles single-isolate bursts but is NOT a hard limit across the
 // whole worker fleet — the HMAC signature gate is the real protection.
 const streamRateBuckets = new Map<string, { count: number; windowStart: number }>();
-const STREAM_RATE_LIMIT = 60; // /api/dl + /api/stream requests per min per IP
+// Generous limit: a video player makes many range requests per minute (IINA/mpv
+// can burst well past 60/min on a fast connection, which caused playback
+// stalls). The HMAC signature gate is the real protection; this only catches
+// sustained single-isolate scraper bursts.
+const STREAM_RATE_LIMIT = 600; // /api/dl + /api/stream requests per min per IP
 const STREAM_RATE_WINDOW_MS = 60_000;
 const mintBuckets = new Map<string, { count: number; windowStart: number }>();
 const MINT_RATE_LIMIT = 30; // /api/stream-url (URL minting) per min per IP
@@ -403,7 +407,9 @@ function bucketUrl(bucket: string, filePath: string): string {
   // filename that legitimately contains "%2B" (e.g. "...DD%2B5.1-Pahe.in.mkv")
   // would be turned into "+" and HF would 404 on the renamed file.
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-  return `${HF_API_BASE}/buckets/${bucket}/resolve/${encodedPath}?download=true`;
+  // NOTE: no `?download=true` — measured ~40% faster TTFB on range requests
+  // from HF's CDN without it (the CDN redirect works either way).
+  return `${HF_API_BASE}/buckets/${bucket}/resolve/${encodedPath}`;
 }
 
 /**
