@@ -324,6 +324,32 @@ npm run deploy       # vite build && wrangler deploy  (updates the live worker)
 `wrangler.toml` holds `HF_TOKEN`/`HF_BUCKET`/`TMDB_API_KEY` in `[vars]` and the KV
 binding. Deploying is safe/idempotent; KV updates come from `sync.sh`.
 
+### Streaming performance (HF CDN throughput — measured 2026-08-17)
+
+HF bucket storage serves byte-ranges from `us.aws.cdn.hf.co` (US AWS, Xet-backed
+— see the `xet-reconstruction-info` response header). From India that leg caps
+at **~2.1 MB/s (~16 Mbps) per connection**, verified from the Mac AND the Oracle
+VPS, direct and proxied, fresh and persistent connections, parallel or not.
+
+The worker proxy is NOT the bottleneck (direct-to-HF measured *slower*). The
+HMAC signing, rate limits and `?download=true` removal are all confirmed
+non-causes; the stream endpoints are exempt from the 120/min API limiter and
+have their own 600/min limiter.
+
+Practical consequence: movies with bitrate **≤ ~15 Mbps stream smoothly**
+(most 1080p, plus efficient 4K encodes like Endgame 6.0, Oppenheimer 7.3, Dune
+9.9, #Home 8.8). Movies above ~16 Mbps **stutter in IINA/VLC** — that's
+Prestige 28.7, Eyes Wide Shut 25.4, Wolf of Wall Street 23.2, Interstellar
+19.8, and similar high-bitrate 4K. Check the bitrate on the details page before
+streaming high-bitrate 4K.
+
+Mitigations (in order): 1) pick the 1080p / lower-bitrate version in the
+quality selector for multi-version movies; 2) raise IINA's network buffer for
+borderline titles (15–19 Mbps); 3) re-test HF throughput occasionally — it may
+recover if HF's CDN routing changes. The durable fix, if wanted later, is
+moving high-bitrate 4K to Cloudflare **R2** (~$0.015/GB/mo, same network as the
+worker, no egress fees) or generating ~8 Mbps streaming encodes on HF.
+
 ## Admin panel
 
 ```bash
@@ -418,3 +444,4 @@ deploy commands and [admin-panel.md](admin-panel.md) for the tunnel setup.
 | Admin panel shows an old poster after a rematch | Cloudflare edge cache on the tunnel (`thegt.dpdns.org`) may still hold the pre-rematch JSON until its TTL expires. The admin UI now cache-busts every API GET (`?_ts=`), so a refresh fixes it immediately; or purge the zone cache from the CF dashboard. |
 | `cargo run -- sync` KV step fails | wrong `CF_KV_NAMESPACE_ID`/token, or `wrangler kv` args mismatch — the CLI pushes via REST, not `wrangler` CLI |
 | VLC "scheme does not have a registered handler" | `setup-vlc-scheme.sh` not run, or browser not allowed to open custom schemes |
+| 4K stalls in IINA/VLC every few seconds | HF's US CDN caps at ~2.1 MB/s from India; the movie's bitrate exceeds it (see "Streaming performance"). Use the 1080p version, raise IINA's network buffer, or move the file to R2 |
