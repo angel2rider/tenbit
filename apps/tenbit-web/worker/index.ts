@@ -61,10 +61,13 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // Light per-IP throttle on ALL API endpoints (enumeration protection).
-    // Stream endpoints get their own tighter limits further down; a normal
-    // browsing session (details-page polling at ~4 req/min) is far below this.
-    if (path.startsWith("/api/")) {
+    // Light per-IP throttle on API endpoints (enumeration protection).
+    // Stream endpoints are EXCLUDED — they get their own generous limiter
+    // further down, and a video player legitimately makes 100+ range
+    // requests/min (double-throttling caused playback stalls).
+    const isStreamPath =
+      path.startsWith("/api/dl/") || path.startsWith("/api/stream/");
+    if (path.startsWith("/api/") && !isStreamPath) {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       if (rateLimited(ip, apiBuckets, API_RATE_LIMIT, API_RATE_WINDOW_MS)) {
         return new Response("Too Many Requests", { status: 429 });
