@@ -5,13 +5,17 @@ import Layout from './components/Layout';
 import Home from './pages/Home';
 import MovieDetail from './pages/MovieDetail';
 import ShowDetail from './pages/ShowDetail';
+import { SmoothScrollProvider, useSmoothScroll } from './lib/smooth-scroll';
 
-export default function App() {
+function AppContent() {
   const location = useLocation();
+  const { scrollTo } = useSmoothScroll();
 
   useEffect(() => {
+    scrollTo(0, { immediate: true });
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
   return (
     <Layout>
       <AnimatePresence mode="wait">
@@ -22,5 +26,13 @@ export default function App() {
         </Routes>
       </AnimatePresence>
     </Layout>
+  );
+}
+
+export default function App() {
+  return (
+    <SmoothScrollProvider>
+      <AppContent />
+    </SmoothScrollProvider>
   );
 }

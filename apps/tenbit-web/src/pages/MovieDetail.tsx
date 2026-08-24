@@ -532,35 +532,7 @@ export default function MovieDetail() {
 
       {/* === CONTENT — scrolls over the fixed trailer === */}
       <div className="relative z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24">
-          {/* Breadcrumb Navigation */}
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4 }}
-            className="mb-6"
-          >
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest transition-all duration-300 group"
-              style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--theme-accent, #c8945c)')}
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)')
-              }
-            >
-              <svg
-                className="w-4 h-4 transition-transform duration-300 group-hover:-translate-x-1"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-              </svg>
-              <span>Library</span>
-            </Link>
-          </motion.div>
-
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32">
           <motion.div
             variants={staggerContainer(0.06, 0.15)}
             initial="initial"

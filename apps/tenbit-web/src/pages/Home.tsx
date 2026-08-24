@@ -205,7 +205,7 @@ export default function Home() {
       )}
 
       {/* Library Grid with Category Selector */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 pt-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 pt-8 sm:pt-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}

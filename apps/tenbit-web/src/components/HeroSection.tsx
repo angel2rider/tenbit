@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import type { Movie } from '../types';
 import { getBackdropUrl, getTmdbBackdropUrl } from '../lib/api';
 import { formatDuration, formatBitrate, formatFileSize } from '../lib/storage';
@@ -20,12 +20,19 @@ const heroBg = (movie: Movie) =>
 export default function HeroSection({ movie }: HeroSectionProps) {
   const bgUrl = heroBg(movie);
 
+  const { scrollY } = useScroll();
+  const bgY = useTransform(scrollY, [0, 600], [0, 160]);
+  const bgOpacity = useTransform(scrollY, [0, 600], [1, 0.4]);
+  const contentY = useTransform(scrollY, [0, 600], [0, -50]);
+  const contentOpacity = useTransform(scrollY, [0, 480], [1, 0]);
+
   return (
     <div className="relative h-[85vh] sm:h-[92vh] min-h-[650px] overflow-hidden">
-      {/* Cinematic backdrop with slow zoom */}
+      {/* Cinematic backdrop with slow zoom and parallax scroll */}
       {bgUrl ? (
         <motion.div
-          className="absolute inset-0"
+          className="absolute inset-0 will-change-transform"
+          style={{ y: bgY, opacity: bgOpacity }}
           initial={{ scale: 1.08 }}
           animate={{ scale: 1 }}
           transition={{ duration: 3, ease: CINEMATIC_EASE }}
@@ -54,7 +61,10 @@ export default function HeroSection({ movie }: HeroSectionProps) {
       />
 
       {/* Content */}
-      <div className="absolute bottom-0 left-0 right-0 pb-16 sm:pb-24 z-10">
+      <motion.div
+        className="absolute bottom-0 left-0 right-0 pb-16 sm:pb-24 z-10 will-change-transform"
+        style={{ y: contentY, opacity: contentOpacity }}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 60 }}
@@ -228,7 +238,7 @@ export default function HeroSection({ movie }: HeroSectionProps) {
             </motion.div>
           </motion.div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

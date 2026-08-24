@@ -1,10 +1,11 @@
 import { ReactNode, useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import SearchBar from './SearchBar';
 import SpeedTestModal from './SpeedTestModal';
 import { getTheme as getStoredTheme, setTheme as storeTheme } from '../lib/storage';
 import { getStoredSpeedProfile, type SpeedTestResult } from '../lib/speedtest';
+import { useSmoothScroll } from '../lib/smooth-scroll';
 
 interface LayoutProps {
   children: ReactNode;
@@ -17,6 +18,14 @@ export default function Layout({ children }: LayoutProps) {
   const [scrolled, setScrolled] = useState(false);
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => getStoredTheme());
   const location = useLocation();
+  const { scrollTo } = useSmoothScroll();
+
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 30,
+    restDelta: 0.001,
+  });
   // Sync theme to document attribute + mobile browser chrome color.
   // The crossfade itself is pure CSS: the @property-registered palette
   // variables in index.css transition on <html>, so no class juggling here.
@@ -229,6 +238,18 @@ export default function Layout({ children }: LayoutProps) {
             </div>
           </div>
         </div>
+
+        {/* Dynamic Scroll Progress Indicator (Modern Web Guidance) */}
+        <motion.div
+          className="absolute bottom-0 left-0 right-0 h-[2px] origin-left z-50 pointer-events-none"
+          style={{
+            scaleX,
+            background: 'linear-gradient(90deg, #c8945c 0%, #dbb07c 50%, #f0ede8 100%)',
+            boxShadow: '0 0 10px rgba(200, 148, 92, 0.8), 0 0 20px rgba(200, 148, 92, 0.4)',
+            opacity: scrolled ? 1 : 0,
+            transition: 'opacity 0.3s ease',
+          }}
+        />
       </header>
 
       {/* Search overlay */}
@@ -238,6 +259,33 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Main content */}
       <main className="relative z-10">{children}</main>
+
+      {/* Floating Back-To-Top Button */}
+      <AnimatePresence>
+        {scrolled && (
+          <motion.button
+            initial={{ opacity: 0, y: 20, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.8 }}
+            whileHover={{ scale: 1.08, y: -2 }}
+            whileTap={{ scale: 0.94 }}
+            onClick={() => scrollTo(0, { duration: 1.2 })}
+            className="fixed bottom-6 right-6 z-40 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 shadow-2xl backdrop-blur-xl group transition-all duration-300"
+            style={{
+              backgroundColor: 'rgba(18, 15, 13, 0.85)',
+              border: '1px solid rgba(200, 148, 92, 0.25)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.6), 0 0 20px rgba(200,148,92,0.15)',
+              color: 'var(--theme-accent, #c8945c)',
+            }}
+            aria-label="Scroll to top"
+          >
+            <svg className="w-4 h-4 transition-transform duration-300 group-hover:-translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+            </svg>
+            <span className="text-xs font-bold tracking-wider hidden sm:inline">Top</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Footer — minimal, elegant */}
       <footer className="relative z-10 mt-40">

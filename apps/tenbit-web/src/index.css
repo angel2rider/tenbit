@@ -192,19 +192,38 @@
     transition: opacity 1.2s ease 0.25s, filter 1.2s ease 0.25s;
   }
 
+  /* Lenis smooth scrolling rules */
+  html.lenis, html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+  .lenis.lenis-stopped {
+    overflow: hidden;
+  }
+
+  /* Luxury golden scrollbar */
   ::-webkit-scrollbar {
-    width: 4px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent);
+    background: color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent);
     border-radius: 9999px;
-    transition: background 0.3s;
+    border: 1px solid color-mix(in srgb, var(--theme-accent, #c8945c) 15%, transparent);
+    transition: background 0.3s ease, border-color 0.3s ease;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(200, 148, 92, 0.25);
+    background: var(--theme-accent, #c8945c);
+    border-color: var(--theme-accent-light, #dbb07c);
+    box-shadow: 0 0 12px rgba(200, 148, 92, 0.4);
   }
 
   ::selection {

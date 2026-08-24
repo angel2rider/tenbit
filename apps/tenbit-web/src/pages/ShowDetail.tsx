@@ -198,16 +198,6 @@ export default function ShowDetail() {
         )}
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-28">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-white/50 hover:text-[#c8945c] transition-colors mb-6"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Library
-          </Link>
-
           <div className="flex flex-col md:flex-row gap-8 items-start">
             {/* Poster Thumbnail */}
             {posterUrl && (
