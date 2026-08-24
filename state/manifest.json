@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generated_at": "2026-08-24T12:27:32.640066349+00:00",
+  "generated_at": "2026-08-24T12:40:01.100383521+00:00",
   "total_movies": 62,
   "total_shows": 1,
-  "total_episodes": 8,
-  "total_size": 1119146095263,
+  "total_episodes": 16,
+  "total_size": 1180163856671,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -13638,17 +13638,20 @@
   ],
   "shows": [
     {
-      "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com",
-      "title": "Reacher S01 2160p AMZN WEB-DL DDP5 1 HDR H 265-XDMovies com",
-      "firstAirYear": 0,
-      "overview": null,
-      "poster": null,
-      "backdrop": null,
-      "tmdbId": null,
-      "genres": null,
-      "rating": null,
-      "tmdbPosterUrl": null,
-      "tmdbBackdropUrl": null,
+      "id": "reacher",
+      "title": "Reacher",
+      "firstAirYear": 2022,
+      "overview": "Jack Reacher, a veteran military police investigator, has just recently entered civilian life. Reacher is a drifter, carrying no phone and the barest of essentials as he travels the country and explores the nation he once served.",
+      "poster": "https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/original/pF0qkRsrHkdYadPWY9AMeFZfcwk.jpg",
+      "tmdbId": 108978,
+      "genres": [
+        "Action & Adventure",
+        "Crime"
+      ],
+      "rating": 8.086,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/pF0qkRsrHkdYadPWY9AMeFZfcwk.jpg",
       "badges": [
         "4K",
         "HDR10",
@@ -13658,21 +13661,21 @@
         {
           "seasonNumber": 1,
           "title": "Season 1",
-          "overview": null,
-          "poster": null,
-          "tmdbPosterUrl": null,
+          "overview": "Based on \"Killing Floor,\" when retired Military Police Officer Jack Reacher is arrested for a murder he did not commit, he finds himself in the middle of a deadly conspiracy full of dirty cops, shady businessmen and scheming politicians. With nothing but his wits, he must figure out what is happening in Margrave, Georgia.",
+          "poster": "/aylSycUpdCQzN7nRrPDL2EZwp5a.jpg",
+          "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/aylSycUpdCQzN7nRrPDL2EZwp5a.jpg",
           "episodes": [
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e01",
+              "id": "reacher-s01e01",
               "episodeNumber": 1,
               "seasonNumber": 1,
-              "title": "Episode 1",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "Welcome to Margrave",
+              "overview": "Reacher is wrongly accused of murder while visiting the small town of Margrave, GA.",
+              "airDate": "2022-02-03",
+              "stillPath": "/15xLLZN3LLAdvoiHnYL5DcXlsYu.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/15xLLZN3LLAdvoiHnYL5DcXlsYu.jpg",
+              "rating": 7.634,
+              "duration": 3345,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 22078480,
@@ -13841,16 +13844,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e02",
+              "id": "reacher-s01e02",
               "episodeNumber": 2,
               "seasonNumber": 1,
-              "title": "Episode 2",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "First Dance",
+              "overview": "When more victims are discovered, Reacher attempts to get answers but is set up. Roscoe receives a threatening message.",
+              "airDate": "2022-02-03",
+              "stillPath": "/4nfnpqWMX8dHI1bYZcdxLEvy2c9.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/4nfnpqWMX8dHI1bYZcdxLEvy2c9.jpg",
+              "rating": 7.535,
+              "duration": 3276,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 22133555,
@@ -14019,16 +14022,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e03",
+              "id": "reacher-s01e03",
               "episodeNumber": 3,
               "seasonNumber": 1,
-              "title": "Episode 3",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "Spoonful",
+              "overview": "Reacher and Finlay’s investigation into the missing Spivey leads them into a confrontation with Kliner Sr. Roscoe learns unsettling news about Reacher.",
+              "airDate": "2022-02-03",
+              "stillPath": "/6dgLq2bUlEBuXz5SPzr1Dn7UpML.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/6dgLq2bUlEBuXz5SPzr1Dn7UpML.jpg",
+              "rating": 7.468,
+              "duration": 2951,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 21973995,
@@ -14211,16 +14214,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e04",
+              "id": "reacher-s01e04",
               "episodeNumber": 4,
               "seasonNumber": 1,
-              "title": "Episode 4",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "In a Tree",
+              "overview": "As the danger increases, Reacher and Roscoe grow closer and they make plans to meet with their contact from Homeland Security.",
+              "airDate": "2022-02-03",
+              "stillPath": "/8AgfxcL0WxcDCiTtanrKG9vGyug.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/8AgfxcL0WxcDCiTtanrKG9vGyug.jpg",
+              "rating": 7.434,
+              "duration": 2879,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 21883479,
@@ -14403,16 +14406,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e05",
+              "id": "reacher-s01e05",
               "episodeNumber": 5,
               "seasonNumber": 1,
-              "title": "Episode 5",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "No Apologies",
+              "overview": "As the mystery deepens, Reacher teams up with an old colleague and Finlay makes a shocking discovery.",
+              "airDate": "2022-02-03",
+              "stillPath": "/yvSWomTB7uiVOov0iQXrlmek81l.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/yvSWomTB7uiVOov0iQXrlmek81l.jpg",
+              "rating": 7.552,
+              "duration": 3031,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 22033016,
@@ -14581,16 +14584,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e06",
+              "id": "reacher-s01e06",
               "episodeNumber": 6,
               "seasonNumber": 1,
-              "title": "Episode 6",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "Papier",
+              "overview": "As the town is rocked by another murder, Reacher heads to New York and learns the truth about the illegal business in Margrave while Roscoe faces danger in the woods.",
+              "airDate": "2022-02-03",
+              "stillPath": "/3GT2msFS0C4KdEDeD9TR2NPOS1s.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/3GT2msFS0C4KdEDeD9TR2NPOS1s.jpg",
+              "rating": 7.5,
+              "duration": 3021,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 21992199,
@@ -14773,16 +14776,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e07",
+              "id": "reacher-s01e07",
               "episodeNumber": 7,
               "seasonNumber": 1,
-              "title": "Episode 7",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "Reacher Said Nothing",
+              "overview": "Reacher springs a trap and then gets trapped himself.",
+              "airDate": "2022-02-03",
+              "stillPath": "/i9z3J0xwImiuFhu5DQyYqnBxVDC.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/i9z3J0xwImiuFhu5DQyYqnBxVDC.jpg",
+              "rating": 7.7,
+              "duration": 2606,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 21720582,
@@ -14965,16 +14968,16 @@
               ]
             },
             {
-              "id": "reacher-s01-2160p-amzn-web-dl-ddp5-1-hdr-h-265-xdmovies-com-s01e08",
+              "id": "reacher-s01e08",
               "episodeNumber": 8,
               "seasonNumber": 1,
-              "title": "Episode 8",
-              "overview": null,
-              "airDate": null,
-              "stillPath": null,
-              "tmdbStillUrl": null,
-              "rating": null,
-              "duration": 0,
+              "title": "Pie",
+              "overview": "Reacher leads a rescue mission at the warehouse that ends in a showdown.",
+              "airDate": "2022-02-03",
+              "stillPath": "/8Pzg1MpVAAbyBGdfAUmRmfSmAWQ.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/8Pzg1MpVAAbyBGdfAUmRmfSmAWQ.jpg",
+              "rating": 7.7,
+              "duration": 3248,
               "resolution": "3840x2160",
               "codec": "hevc",
               "bitrate": 22105131,
@@ -15068,6 +15071,1453 @@
                   "dolbyVision": false,
                   "container": "matroska,webm",
                   "fileSize": 8976628496,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "seasonNumber": 2,
+          "title": "Season 2",
+          "overview": "Based on \"Bad Luck and Trouble,\" when members of Reacher's old military unit start turning up dead, Reacher has just one thing on his mind—revenge.",
+          "poster": "/jFuH0md41x5mB4qj5344mSmtHrO.jpg",
+          "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/jFuH0md41x5mB4qj5344mSmtHrO.jpg",
+          "episodes": [
+            {
+              "id": "reacher-s02e01",
+              "episodeNumber": 1,
+              "seasonNumber": 2,
+              "title": "ATM",
+              "overview": "Reacher and Neagley investigate the murder of a member of 110th, a group of Special investigators assembled by Reacher, only to realize the whole unit may be at risk.",
+              "airDate": "2023-12-14",
+              "stillPath": "/j7hYdtMCzXsRtk8oeoynzcB1skZ.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/j7hYdtMCzXsRtk8oeoynzcB1skZ.jpg",
+              "rating": 7.1,
+              "duration": 3341,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21942554,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 9163912756,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21942554,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 9163912756,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e02",
+              "episodeNumber": 2,
+              "seasonNumber": 2,
+              "title": "What Happens in Atlantic City",
+              "overview": "The investigation into Franz's murder takes Reacher and the surviving members of his former Army unit to Atlantic City where the mystery deepens, danger awaits, and an old flame is rekindled.",
+              "airDate": "2023-12-14",
+              "stillPath": "/qdsegCgx8x5tXL7k1nwiQ0493J6.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/qdsegCgx8x5tXL7k1nwiQ0493J6.jpg",
+              "rating": 7.0,
+              "duration": 2985,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21876585,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8165391778,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21876585,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8165391778,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e03",
+              "episodeNumber": 3,
+              "seasonNumber": 2,
+              "title": "Picture Says a Thousand Words",
+              "overview": "After more of his friends fall victim, Reacher forges an uneasy alliance with a dogged detective, and their only clue in the case leads the 110th to a troubling discovery.",
+              "airDate": "2023-12-14",
+              "stillPath": "/fRqRZZuBRMhxOw6QHIOL97MAj5P.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/fRqRZZuBRMhxOw6QHIOL97MAj5P.jpg",
+              "rating": 6.9,
+              "duration": 2848,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21750351,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 7743908042,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E03.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E03.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21750351,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 7743908042,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e04",
+              "episodeNumber": 4,
+              "seasonNumber": 2,
+              "title": "A Night at the Symphony",
+              "overview": "Reacher and his team head to Boston to track down a political aide with insider knowledge of a top secret military-defense contract that may be the reason behind their friends' deaths.",
+              "airDate": "2023-12-21",
+              "stillPath": "/xZMIwWORGokHKxU4DgGSzcrvvJr.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/xZMIwWORGokHKxU4DgGSzcrvvJr.jpg",
+              "rating": 6.8,
+              "duration": 2746,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21657119,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 7434715838,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E04.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E04.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21657119,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 7434715838,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e05",
+              "episodeNumber": 5,
+              "seasonNumber": 2,
+              "title": "Burial",
+              "overview": "Neagley and Dixon discover shocking information about an old friend in Denver while Reacher and O'Donnell learn more about the nefarious and mysterious A.M..",
+              "airDate": "2023-12-28",
+              "stillPath": "/qHoDmkiqipd7u8VzVDNcwVksRfd.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/qHoDmkiqipd7u8VzVDNcwVksRfd.jpg",
+              "rating": 6.7,
+              "duration": 2582,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21426668,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 6917042792,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E05.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E05.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21426668,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 6917042792,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e06",
+              "episodeNumber": 6,
+              "seasonNumber": 2,
+              "title": "New York's Finest",
+              "overview": "As the mystery continues to unfold, Reacher and his team set a trap to even the score.",
+              "airDate": "2024-01-04",
+              "stillPath": "/r0Xj9M0XfaX1tbuahIZECCo9y6S.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/r0Xj9M0XfaX1tbuahIZECCo9y6S.jpg",
+              "rating": 6.6,
+              "duration": 2725,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21724870,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 7402011020,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E06.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": true
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 2,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E06.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21724870,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 7402011020,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": true
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 2,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e07",
+              "episodeNumber": 7,
+              "seasonNumber": 2,
+              "title": "The Man Goes Through",
+              "overview": "As the team close in on Langston, two members of the 110th face danger, compelling Reacher to devise a dangerous plan to rescue them.",
+              "airDate": "2024-01-11",
+              "stillPath": "/xdX8ijvCkwM6erROSdZYqnlzEre.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/xdX8ijvCkwM6erROSdZYqnlzEre.jpg",
+              "rating": 6.6,
+              "duration": 2718,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21676459,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 7366874813,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E07.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E07.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21676459,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 7366874813,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s02e08",
+              "episodeNumber": 8,
+              "seasonNumber": 2,
+              "title": "Fly Boy",
+              "overview": "Reacher and Neagley make a final desperate attempt to save O’Donnell and Dixon, stop A.M. and avenge their friends’ murder.",
+              "airDate": "2024-01-18",
+              "stillPath": "/7Jt8ghfYb2jx7hg1H5UbEUEH101.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/7Jt8ghfYb2jx7hg1H5UbEUEH101.jpg",
+              "rating": 6.4,
+              "duration": 2537,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 21516466,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 6823904369,
+              "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E08.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S02E08.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 21516466,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 6823904369,
                   "audioTracks": [
                     {
                       "index": 0,
