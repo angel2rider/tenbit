@@ -89,7 +89,7 @@ export async function fetchMovie(id: string): Promise<Movie> {
   }
   const manifest = await manifestRes.json();
   const movie = (manifest.movies || []).find(
-    (m: Movie) => m.id === id || m.title.toLowerCase() === id.toLowerCase()
+    (m: Movie) => m.id === id || m.title.toLowerCase() === id.toLowerCase() || slugifyTitle(m.title) === id
   );
   if (!movie) {
     throw new Error(`Movie '${id}' not found`);

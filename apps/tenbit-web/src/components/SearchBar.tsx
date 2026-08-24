@@ -99,16 +99,16 @@ export default function SearchBar({ onClose }: SearchBarProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.25 }}
       className="fixed inset-0 z-[100]"
       style={{ backgroundColor: 'color-mix(in srgb, var(--theme-bg, #0c0a09) 85%, transparent)', backdropFilter: 'blur(40px)' }}
       onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, y: -20, scale: 0.98 }}
+        initial={{ opacity: 0, y: -16, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.98 }}
-        transition={{ duration: 0.3, ease: [0.165, 0.84, 0.44, 1] }}
+        exit={{ opacity: 0, y: -16, scale: 0.96 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 350 }}
         className="max-w-xl mx-auto mt-20 sm:mt-28 px-4"
         onClick={(e) => e.stopPropagation()}
       >

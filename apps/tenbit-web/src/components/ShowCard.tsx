@@ -26,13 +26,14 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        delay: index * 0.05,
-        duration: 0.8,
+        delay: Math.min(index * 0.03, 0.25),
+        duration: 0.5,
         ease: CINEMATIC_EASE,
       }}
+      whileTap={{ scale: 0.98 }}
     >
       <Link to={`/show/${encodeURIComponent(show.id)}`} className="movie-card group block">
         {/* Poster wrapper */}

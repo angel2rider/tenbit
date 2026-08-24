@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { fetchMovies, fetchShows } from '../lib/api';
 import type { Movie, TvShow } from '../types';
 import HeroSection from '../components/HeroSection';
@@ -7,7 +7,7 @@ import MovieCard from '../components/MovieCard';
 import ShowCard from '../components/ShowCard';
 import { FeaturedFilmSkeleton, MovieCardSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
-import { pageVariants, CINEMATIC_EASE } from '../lib/motion';
+import { pageVariants, CINEMATIC_EASE, fadeUp } from '../lib/motion';
 
 export default function Home() {
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -113,78 +113,90 @@ export default function Home() {
     >
       {/* Featured Film Hero with navigation */}
       {featuredMovie && (
-        <section className="relative">
+        <section className="relative overflow-hidden">
           {/* Left arrow */}
           <button
             onClick={() => cycleHero('prev')}
-            className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-400 hover:scale-110 group"
+            className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 group shadow-2xl"
             style={{
-              backgroundColor: 'rgba(12, 10, 9, 0.3)',
+              backgroundColor: 'rgba(12, 10, 9, 0.4)',
               backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(200, 148, 92, 0.1)',
-              color: 'rgba(200, 148, 92, 0.5)',
+              border: '1px solid rgba(200, 148, 92, 0.2)',
+              color: 'rgba(200, 148, 92, 0.7)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.15)';
+              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.25)';
               e.currentTarget.style.color = '#c8945c';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.3)';
-              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.5)';
+              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.4)';
+              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.7)';
             }}
             aria-label="Previous movie"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
             </svg>
           </button>
 
-          <HeroSection movie={featuredMovie} />
+          {/* Animate Hero Transitions smoothly */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={featuredMovie.id}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.6, ease: CINEMATIC_EASE }}
+            >
+              <HeroSection movie={featuredMovie} />
+            </motion.div>
+          </AnimatePresence>
 
           {/* Right arrow */}
           <button
             onClick={() => cycleHero('next')}
-            className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-400 hover:scale-110 group"
+            className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 group shadow-2xl"
             style={{
-              backgroundColor: 'rgba(12, 10, 9, 0.3)',
+              backgroundColor: 'rgba(12, 10, 9, 0.4)',
               backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(200, 148, 92, 0.1)',
-              color: 'rgba(200, 148, 92, 0.5)',
+              border: '1px solid rgba(200, 148, 92, 0.2)',
+              color: 'rgba(200, 148, 92, 0.7)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.15)';
+              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.25)';
               e.currentTarget.style.color = '#c8945c';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.3)';
-              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.5)';
+              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.4)';
+              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.7)';
             }}
             aria-label="Next movie"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
             </svg>
           </button>
 
           {/* Progress dots */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+          <div className="absolute bottom-6 left-1/2 -translate-y-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
             {movies.slice(0, Math.min(7, movies.length)).map((_, i) => (
               <button
                 key={i}
                 onClick={() => setFeaturedIndex(i)}
                 className="rounded-full transition-all duration-400"
                 style={{
-                  width: i === featuredIndex ? 24 : 6,
-                  height: 6,
+                  width: i === featuredIndex ? 28 : 7,
+                  height: 7,
                   backgroundColor: i === featuredIndex
                     ? 'var(--theme-accent, #c8945c)'
-                    : 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)',
+                    : 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)',
+                  boxShadow: i === featuredIndex ? '0 0 10px rgba(200,148,92,0.8)' : 'none',
                 }}
                 aria-label={`Go to movie ${i + 1}`}
               />
             ))}
             {movies.length > 7 && (
-              <span className="text-[10px] font-mono" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>
+              <span className="text-[10px] font-mono" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
                 +{movies.length - 7}
               </span>
             )}
@@ -195,16 +207,16 @@ export default function Home() {
       {/* Library Grid with Category Selector */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 pt-12">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.8, ease: CINEMATIC_EASE }}
+          viewport={{ once: true, margin: '-60px' }}
+          transition={{ duration: 0.6, ease: CINEMATIC_EASE }}
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
               <h2 className="section-title mb-3">Library</h2>
               <div className="section-accent-line" />
-              <p className="text-sm mt-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
+              <p className="text-sm mt-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}>
                 {activeTab === 'movies'
                   ? `${movies.length} films`
                   : activeTab === 'shows'
@@ -213,39 +225,40 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Category Filter Tabs */}
-            <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-black/40 backdrop-blur-xl border border-white/10 self-start sm:self-auto">
-              <button
-                onClick={() => setActiveTab('all')}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-all duration-300 ${
-                  activeTab === 'all'
-                    ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                All ({movies.length + shows.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('movies')}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-all duration-300 ${
-                  activeTab === 'movies'
-                    ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                Movies ({movies.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('shows')}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-all duration-300 ${
-                  activeTab === 'shows'
-                    ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                TV Shows ({shows.length})
-              </button>
-            </div>
+            {/* Category Filter Tabs with Sliding Active Pill */}
+            <LayoutGroup id="library-tabs">
+              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-black/40 backdrop-blur-xl border border-white/10 self-start sm:self-auto relative">
+                {(['all', 'movies', 'shows'] as const).map((tab) => {
+                  const isActive = activeTab === tab;
+                  const label =
+                    tab === 'all'
+                      ? `All (${movies.length + shows.length})`
+                      : tab === 'movies'
+                      ? `Movies (${movies.length})`
+                      : `TV Shows (${shows.length})`;
+
+                  return (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveTab(tab)}
+                      className={`relative px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-colors duration-300 z-10 ${
+                        isActive ? 'text-black font-bold' : 'text-white/60 hover:text-white'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="activeFilterPill"
+                          className="absolute inset-0 bg-[#c8945c] rounded-xl shadow-lg shadow-[#c8945c]/25"
+                          style={{ zIndex: -1 }}
+                          transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+                        />
+                      )}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
           </div>
 
           {/* Grid */}

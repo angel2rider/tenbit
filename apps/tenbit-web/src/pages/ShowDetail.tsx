@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
   fetchShow,
   fetchSignedEpisodeStreamUrl,
@@ -15,7 +15,7 @@ import type { TvShow, TvEpisode } from '../types';
 import Badge from '../components/Badge';
 import { FeaturedFilmSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
-import { fadePageVariants, fadeUp } from '../lib/motion';
+import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../lib/motion';
 import WebPlayer from '../components/WebPlayer';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 
@@ -284,41 +284,57 @@ export default function ShowDetail() {
           </div>
         )}
 
-        {/* Season Selector Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-white/10 scrollbar-none">
-          {show.seasons.map((season) => (
-            <button
-              key={season.seasonNumber}
-              onClick={() => setSelectedSeasonNumber(season.seasonNumber)}
-              className={`px-5 py-2.5 rounded-2xl text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
-                selectedSeasonNumber === season.seasonNumber
-                  ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/25'
-                  : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white border border-white/5'
-              }`}
-            >
-              {season.title || `Season ${season.seasonNumber}`} ({season.episodes?.length || 0})
-            </button>
-          ))}
-        </div>
+        {/* Season Selector Tabs with Sliding Indicator */}
+        <LayoutGroup id="show-seasons">
+          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-white/10 scrollbar-none relative">
+            {show.seasons.map((season) => {
+              const isActive = selectedSeasonNumber === season.seasonNumber;
+              return (
+                <button
+                  key={season.seasonNumber}
+                  onClick={() => setSelectedSeasonNumber(season.seasonNumber)}
+                  className={`relative px-5 py-2.5 rounded-2xl text-sm font-semibold whitespace-nowrap transition-colors duration-300 z-10 ${
+                    isActive ? 'text-black font-bold' : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeSeasonTab"
+                      className="absolute inset-0 bg-[#c8945c] rounded-2xl shadow-lg shadow-[#c8945c]/25"
+                      style={{ zIndex: -1 }}
+                      transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+                    />
+                  )}
+                  {season.title || `Season ${season.seasonNumber}`} ({season.episodes?.length || 0})
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
 
-        {/* Episodes List */}
-        <div className="space-y-4">
-          {episodes.map((ep) => {
-            const stillUrl = ep.stillPath
-              ? getTmdbBackdropUrl(ep.stillPath)
-              : ep.tmdbStillUrl
-              ? getTmdbBackdropUrl(ep.tmdbStillUrl)
-              : backdropUrl;
+        {/* Episodes List with Smooth Season Transition */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={selectedSeasonNumber}
+            variants={staggerContainer(0.04, 0.05)}
+            initial="initial"
+            animate="animate"
+            exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
+            className="space-y-4"
+          >
+            {episodes.map((ep) => {
+              const stillUrl = ep.stillPath
+                ? getTmdbBackdropUrl(ep.stillPath)
+                : ep.tmdbStillUrl
+                ? getTmdbBackdropUrl(ep.tmdbStillUrl)
+                : backdropUrl;
 
-            return (
-              <motion.div
-                key={ep.id}
-                variants={fadeUp}
-                initial="initial"
-                whileInView="animate"
-                viewport={{ once: true }}
-                className="group relative rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 hover:border-white/15 p-4 sm:p-5 transition-all duration-300 backdrop-blur-md"
-              >
+              return (
+                <motion.div
+                  key={ep.id}
+                  variants={fadeUp}
+                  className="group relative rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 hover:border-white/15 p-4 sm:p-5 transition-all duration-300 backdrop-blur-md"
+                >
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
                   {/* Episode Thumbnail */}
                   <div
@@ -443,7 +459,8 @@ export default function ShowDetail() {
               </motion.div>
             );
           })}
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </section>
 
       {/* Web Player Modal with TV Show Queue Support */}
