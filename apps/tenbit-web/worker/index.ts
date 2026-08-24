@@ -131,6 +131,11 @@ export default {
       return handleVidmoly(env);
     }
 
+    // GET /api/speedtest - Stream generated payload for speed measurement and latency check
+    if (path === "/api/speedtest") {
+      return handleSpeedtest(url);
+    }
+
     // GET /api/stream-url?movie=<id>&version=<version-id> — resolve a movie
     // (and optional version) to its signed /api/dl URL. The frontend uses this
     // for copy/open/playlist actions; the signature scopes the URL to exactly
@@ -1370,4 +1375,54 @@ function getContentType(filePath: string): string {
     json: "application/json",
   };
   return mimeTypes[ext || ""] || "application/octet-stream";
+}
+
+function handleSpeedtest(url: URL): Response {
+  const sizeParam = url.searchParams.get("size");
+  let totalBytes = 5 * 1024 * 1024; // 5 MB default
+  if (sizeParam === "1mb") totalBytes = 1 * 1024 * 1024;
+  else if (sizeParam === "2mb") totalBytes = 2 * 1024 * 1024;
+  else if (sizeParam === "5mb") totalBytes = 5 * 1024 * 1024;
+  else if (sizeParam === "10mb") totalBytes = 10 * 1024 * 1024;
+  else if (sizeParam === "probe" || sizeParam === "ping") totalBytes = 64 * 1024; // 64 KB
+  else if (sizeParam) {
+    const parsed = parseInt(sizeParam, 10);
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 25 * 1024 * 1024) {
+      totalBytes = parsed;
+    }
+  }
+
+  // Pre-generate 64 KB block with pseudo-random byte variation (resists compression)
+  const chunkSize = 64 * 1024;
+  const chunk = new Uint8Array(chunkSize);
+  for (let i = 0; i < chunkSize; i++) {
+    chunk[i] = (i * 31 + 17) & 0xff;
+  }
+
+  let bytesSent = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (bytesSent >= totalBytes) {
+        controller.close();
+        return;
+      }
+      const remaining = totalBytes - bytesSent;
+      const toSend = Math.min(remaining, chunkSize);
+      controller.enqueue(toSend === chunkSize ? chunk : chunk.subarray(0, toSend));
+      bytesSent += toSend;
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "Content-Length": totalBytes.toString(),
+      "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      "Pragma": "no-cache",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "Content-Length",
+      "Timing-Allow-Origin": "*",
+    },
+  });
 }

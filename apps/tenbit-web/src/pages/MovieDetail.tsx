@@ -20,6 +20,7 @@ import { FeaturedFilmSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
 import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../lib/motion';
 import WebPlayer from '../components/WebPlayer';
+import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 
 function resolutionLabel(res: string | undefined): string {
   if (!res) return '';
@@ -779,6 +780,11 @@ export default function MovieDetail() {
                 ))}
               </motion.div>
             )}
+
+            {/* Playback Compatibility & Network Speed Check */}
+            <div className="mb-6">
+              <PlaybackSuitabilityCard video={specs} />
+            </div>
 
             {/* === PRIMARY ACTIONS — copy URL first, then browser preview,
                 then local players (VLC/IINA, then MPV) === */}

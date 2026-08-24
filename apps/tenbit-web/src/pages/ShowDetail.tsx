@@ -17,6 +17,7 @@ import { FeaturedFilmSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
 import { fadePageVariants, fadeUp } from '../lib/motion';
 import WebPlayer from '../components/WebPlayer';
+import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 
 export default function ShowDetail() {
   const { id } = useParams<{ id: string }>();
@@ -276,6 +277,13 @@ export default function ShowDetail() {
 
       {/* Main Content Area: Seasons & Episodes */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {/* Playback Compatibility & Network Speed Check */}
+        {episodes.length > 0 && (
+          <div className="mb-8">
+            <PlaybackSuitabilityCard video={episodes[0]!} />
+          </div>
+        )}
+
         {/* Season Selector Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-white/10 scrollbar-none">
           {show.seasons.map((season) => (

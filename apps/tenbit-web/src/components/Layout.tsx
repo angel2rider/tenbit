@@ -2,7 +2,9 @@ import { ReactNode, useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import SearchBar from './SearchBar';
+import SpeedTestModal from './SpeedTestModal';
 import { getTheme as getStoredTheme, setTheme as storeTheme } from '../lib/storage';
+import { getStoredSpeedProfile, type SpeedTestResult } from '../lib/speedtest';
 
 interface LayoutProps {
   children: ReactNode;
@@ -10,6 +12,8 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const [speedModalOpen, setSpeedModalOpen] = useState(false);
+  const [speedProfile, setSpeedProfile] = useState<SpeedTestResult | null>(() => getStoredSpeedProfile());
   const [scrolled, setScrolled] = useState(false);
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => getStoredTheme());
   const location = useLocation();
@@ -120,6 +124,36 @@ export default function Layout({ children }: LayoutProps) {
                   color: 'inherit',
                   opacity: 0.5,
                 }}>⌘K</kbd>
+              </button>
+
+              {/* Speed Test Diagnostic Trigger */}
+              <button
+                onClick={() => setSpeedModalOpen(true)}
+                className="relative flex items-center gap-1.5 px-3 h-9 rounded-xl transition-all duration-400 group"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
+                  backdropFilter: 'blur(16px)',
+                  border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)',
+                  color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 10%, transparent)';
+                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 20%, transparent)';
+                  e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-accent, #c8945c) 70%, transparent)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
+                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)';
+                  e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)';
+                }}
+                title={speedProfile ? `Edge Speed: ${speedProfile.downloadSpeedMbps} Mbps · Click to re-test` : 'Test playback performance & speed'}
+                aria-label="Speed test & playback diagnostics"
+              >
+                <span className="text-xs">⚡</span>
+                <span className="text-[10px] font-mono font-semibold hidden sm:inline">
+                  {speedProfile ? `${speedProfile.downloadSpeedMbps}M` : 'Speed'}
+                </span>
               </button>
 
               {/* Theme Toggle */}
@@ -278,6 +312,12 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
       </footer>
+
+      <SpeedTestModal
+        isOpen={speedModalOpen}
+        onClose={() => setSpeedModalOpen(false)}
+        onCompleted={(res) => setSpeedProfile(res)}
+      />
     </div>
   );
 }
