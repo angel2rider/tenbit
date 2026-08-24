@@ -546,6 +546,8 @@ pub struct VersionEditRequest {
 pub struct VidmolyOverview {
     pub account: Option<VidmolyAccountView>,
     pub movies: Vec<VidmolyMovieView>,
+    #[serde(default)]
+    pub shows: Vec<VidmolyShowView>,
     pub updated_at: Option<String>,
     pub quota: Option<VidmolyQuotaView>,
     /// True when VIDMOLY_API_KEY is set on the server. Independent of the
@@ -592,6 +594,40 @@ pub struct VidmolyMovieView {
     pub backdrop: Option<String>,
     pub tmdbPosterUrl: Option<String>,
     pub tmdbBackdropUrl: Option<String>,
+    pub versions: Vec<VidmolyVersionView>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Serialize)]
+pub struct VidmolyShowView {
+    pub id: String,
+    pub title: String,
+    pub firstAirYear: u32,
+    pub poster: Option<String>,
+    pub backdrop: Option<String>,
+    pub tmdbPosterUrl: Option<String>,
+    pub tmdbBackdropUrl: Option<String>,
+    pub seasons: Vec<VidmolySeasonView>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Serialize)]
+pub struct VidmolySeasonView {
+    pub seasonNumber: u32,
+    pub episodes: Vec<VidmolyEpisodeView>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Serialize)]
+pub struct VidmolyEpisodeView {
+    pub id: String,
+    pub episodeNumber: u32,
+    pub seasonNumber: u32,
+    pub title: String,
+    pub stream: String,
+    pub resolution: String,
+    pub fileSize: u64,
+    pub vidmoly: Option<vidmoly::VidmolyEntry>,
     pub versions: Vec<VidmolyVersionView>,
 }
 
@@ -2132,17 +2168,67 @@ fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOvervi
         })
         .collect();
 
+    let shows = manifest
+        .shows
+        .iter()
+        .map(|s| {
+            let seasons = s
+                .seasons
+                .iter()
+                .map(|sn| {
+                    let episodes = sn
+                        .episodes
+                        .iter()
+                        .map(|ep| {
+                            let versions = ep
+                                .versions
+                                .iter()
+                                .map(|v| VidmolyVersionView {
+                                    id: v.id.clone(),
+                                    label: v.label.clone(),
+                                    resolution: v.resolution.clone(),
+                                    stream: v.stream.clone(),
+                                    vidmoly: state.entry_for(&v.stream).cloned(),
+                                })
+                                .collect();
+                            VidmolyEpisodeView {
+                                id: ep.id.clone(),
+                                episodeNumber: ep.episodeNumber,
+                                seasonNumber: ep.seasonNumber,
+                                title: ep.title.clone(),
+                                stream: ep.stream.clone(),
+                                resolution: ep.resolution.clone(),
+                                fileSize: ep.fileSize,
+                                vidmoly: state.entry_for(&ep.stream).cloned(),
+                                versions,
+                            }
+                        })
+                        .collect();
+                    VidmolySeasonView {
+                        seasonNumber: sn.seasonNumber,
+                        episodes,
+                    }
+                })
+                .collect();
+            VidmolyShowView {
+                id: s.id.clone(),
+                title: s.title.clone(),
+                firstAirYear: s.firstAirYear,
+                poster: s.poster.clone(),
+                backdrop: s.backdrop.clone(),
+                tmdbPosterUrl: s.tmdbPosterUrl.clone(),
+                tmdbBackdropUrl: s.tmdbBackdropUrl.clone(),
+                seasons,
+            }
+        })
+        .collect();
+
     // Honest storage estimate: sum the SOURCE file sizes of every stream
     // (version or primary) that has a vidmoly entry. Vidmoly's own
     // `account/info` numbers are unreliable — the API reported ~113 MB used
     // for an account holding dozens of multi-GB films, and `file/list`
     // exposes no sizes — so we compute what we actually mirrored instead of
     // parroting that.
-    //
-    // Build a stream → size map from the manifest first (entries are keyed
-    // by stream path, and auto-links may live on the primary `movie.stream`
-    // rather than a version stream), then sum only streams that have an
-    // entry — a HashMap key dedupes shared streams across un-merged movies.
     let mut stream_size: std::collections::HashMap<&str, u64> =
         std::collections::HashMap::new();
     for m in &manifest.movies {
@@ -2152,6 +2238,20 @@ fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOvervi
         for v in &m.versions {
             if !v.stream.is_empty() {
                 stream_size.insert(v.stream.as_str(), v.fileSize);
+            }
+        }
+    }
+    for s in &manifest.shows {
+        for sn in &s.seasons {
+            for ep in &sn.episodes {
+                if !ep.stream.is_empty() {
+                    stream_size.insert(ep.stream.as_str(), ep.fileSize);
+                }
+                for v in &ep.versions {
+                    if !v.stream.is_empty() {
+                        stream_size.insert(v.stream.as_str(), v.fileSize);
+                    }
+                }
             }
         }
     }
@@ -2172,6 +2272,7 @@ fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOvervi
             storage_estimated: true,
         }),
         movies,
+        shows,
         updated_at: state.updated_at.clone(),
         quota: vidmoly::quota_view().map(|(q, stale)| VidmolyQuotaView {
             limit: q.limit,
@@ -2298,34 +2399,45 @@ async fn vidmoly_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Respon
                 .into_response()
         }
     };
-    let movie = match manifest.movies.iter().find(|m| m.id == req.movie_id) {
-        Some(m) => m,
-        None => {
+    let (title, stream, source_url) = if let Some(movie) = manifest.movies.iter().find(|m| m.id == req.movie_id) {
+        let (stream, _size, version_id) = match &req.version_stream {
+            Some(ws) if !ws.is_empty() => {
+                let vid = movie
+                    .versions
+                    .iter()
+                    .find(|v| &v.stream == ws)
+                    .map(|v| v.id.clone());
+                (ws.clone(), 0, vid)
+            }
+            _ => vidmoly::pick_upload_stream(movie),
+        };
+        let source_url = vidmoly::upload_source_url(movie, version_id.as_deref());
+        (movie.title.clone(), stream, source_url)
+    } else {
+        // Look up episode in shows
+        let mut ep_match = None;
+        for s in &manifest.shows {
+            for sn in &s.seasons {
+                for ep in &sn.episodes {
+                    if ep.id == req.movie_id || ep.stream == req.movie_id || req.version_stream.as_deref() == Some(&ep.stream) {
+                        ep_match = Some((format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber), ep));
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some((ep_title, ep)) = ep_match {
+            let stream = req.version_stream.clone().unwrap_or_else(|| ep.stream.clone());
+            let source_url = vidmoly::upload_source_url_for_stream(&stream);
+            (ep_title, stream, source_url)
+        } else {
             return (
                 StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": format!("movie '{}' not found", req.movie_id) })),
+                Json(serde_json::json!({ "error": format!("media '{}' not found", req.movie_id) })),
             )
-                .into_response()
+                .into_response();
         }
     };
-
-    // Resolve the stream path to upload: an explicitly-picked version, or the
-    // SMALLEST version by default (fastest encode — it's only a preview).
-    // The source URL uses the title slug + version id — never the raw file
-    // path — because filenames containing `#`/`%` break vidmoly's downloader
-    // (it decodes %23 -> # and the URL truncates -> worker 502).
-    let (stream, _size, version_id) = match &req.version_stream {
-        Some(ws) if !ws.is_empty() => {
-            let vid = movie
-                .versions
-                .iter()
-                .find(|v| &v.stream == ws)
-                .map(|v| v.id.clone());
-            (ws.clone(), 0, vid)
-        }
-        _ => vidmoly::pick_upload_stream(movie),
-    };
-    let source_url = vidmoly::upload_source_url(movie, version_id.as_deref());
 
     let file_code = match client.upload_url(&source_url).await {
         Ok(c) => c,
@@ -2361,7 +2473,7 @@ async fn vidmoly_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Respon
     spawn_vidmoly_publish();
     log::emit_line(format!(
         "↑ Queued vidmoly upload for {} ({}) — file code {}",
-        movie.title, stream, file_code
+        title, stream, file_code
     ));
 
     Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "stream": stream, "file_code": file_code }))
@@ -2397,22 +2509,47 @@ async fn vidmoly_mark_ready_handler(Json(req): Json<VidmolyMarkReadyRequest>) ->
     let streams: Vec<String> = match &req.movie_id {
         None => state.entries.keys().cloned().collect(),
         Some(mid) => {
-            let movie = match manifest.movies.iter().find(|m| m.id == *mid) {
-                Some(m) => m,
-                None => {
+            if let Some(movie) = manifest.movies.iter().find(|m| m.id == *mid) {
+                movie
+                    .versions
+                    .iter()
+                    .map(|v| v.stream.clone())
+                    .chain(std::iter::once(movie.stream.clone()))
+                    .collect()
+            } else {
+                let mut ep_streams = Vec::new();
+                for s in &manifest.shows {
+                    if s.id == *mid {
+                        for sn in &s.seasons {
+                            for ep in &sn.episodes {
+                                ep_streams.push(ep.stream.clone());
+                                for v in &ep.versions {
+                                    ep_streams.push(v.stream.clone());
+                                }
+                            }
+                        }
+                    } else {
+                        for sn in &s.seasons {
+                            for ep in &sn.episodes {
+                                if ep.id == *mid || ep.stream == *mid {
+                                    ep_streams.push(ep.stream.clone());
+                                    for v in &ep.versions {
+                                        ep_streams.push(v.stream.clone());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if ep_streams.is_empty() {
                     return (
                         StatusCode::NOT_FOUND,
-                        Json(serde_json::json!({ "error": format!("movie '{}' not found", mid) })),
+                        Json(serde_json::json!({ "error": format!("media '{}' not found", mid) })),
                     )
-                        .into_response()
+                        .into_response();
                 }
-            };
-            movie
-                .versions
-                .iter()
-                .map(|v| v.stream.clone())
-                .chain(std::iter::once(movie.stream.clone()))
-                .collect()
+                ep_streams
+            }
         }
     };
 
@@ -2554,12 +2691,22 @@ async fn vidmoly_refresh_handler(
     }
 
     // Prune entries whose file no longer exists in the bucket
-    let live: std::collections::HashSet<String> = manifest
+    let mut live: std::collections::HashSet<String> = manifest
         .movies
         .iter()
         .flat_map(|m| m.versions.iter().map(|v| v.stream.clone()))
         .chain(manifest.movies.iter().map(|m| m.stream.clone()))
         .collect();
+    for s in &manifest.shows {
+        for sn in &s.seasons {
+            for ep in &sn.episodes {
+                live.insert(ep.stream.clone());
+                for v in &ep.versions {
+                    live.insert(v.stream.clone());
+                }
+            }
+        }
+    }
     let pruned = state.prune_missing(&live);
     if let Err(e) = state.save() {
         return (
@@ -2592,7 +2739,7 @@ async fn vidmoly_refresh_handler(
     .into_response()
 }
 
-/// POST /api/vidmoly/link — manually link a movie to an existing file code.
+/// POST /api/vidmoly/link — manually link a movie or episode to an existing file code.
 async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
     let client = match vidmoly::VidmolyClient::new() {
         Ok(c) => c,
@@ -2615,19 +2762,34 @@ async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
                 .into_response()
         }
     };
-    let movie = match manifest.movies.iter().find(|m| m.id == req.movie_id) {
-        Some(m) => m,
-        None => {
+    let (title, stream) = if let Some(movie) = manifest.movies.iter().find(|m| m.id == req.movie_id) {
+        let stream = match &req.version_stream {
+            Some(ws) if !ws.is_empty() => ws.clone(),
+            _ => movie.stream.clone(),
+        };
+        (movie.title.clone(), stream)
+    } else {
+        let mut ep_match = None;
+        for s in &manifest.shows {
+            for sn in &s.seasons {
+                for ep in &sn.episodes {
+                    if ep.id == req.movie_id || ep.stream == req.movie_id || req.version_stream.as_deref() == Some(&ep.stream) {
+                        ep_match = Some((format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber), ep.stream.clone()));
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some((ep_title, ep_stream)) = ep_match {
+            let stream = req.version_stream.clone().unwrap_or(ep_stream);
+            (ep_title, stream)
+        } else {
             return (
                 StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": format!("movie '{}' not found", req.movie_id) })),
+                Json(serde_json::json!({ "error": format!("media '{}' not found", req.movie_id) })),
             )
-                .into_response()
+                .into_response();
         }
-    };
-    let stream = match &req.version_stream {
-        Some(ws) if !ws.is_empty() => ws.clone(),
-        _ => movie.stream.clone(),
     };
 
     let mut entry = vidmoly::VidmolyEntry {
@@ -2656,7 +2818,7 @@ async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
     spawn_vidmoly_publish();
     log::emit_line(format!(
         "🔗 Linked {} to vidmoly file {}",
-        movie.title, req.file_code
+        title, req.file_code
     ));
     Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "stream": stream })).into_response()
 }

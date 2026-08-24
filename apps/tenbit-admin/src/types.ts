@@ -266,9 +266,38 @@ export interface VidmolyQuota {
   stale?: boolean;
 }
 
+export interface VidmolyEpisode {
+  id: string;
+  episodeNumber: number;
+  seasonNumber: number;
+  title: string;
+  stream: string;
+  resolution: string;
+  fileSize: number;
+  vidmoly?: VidmolyEntry | null;
+  versions: VidmolyVersion[];
+}
+
+export interface VidmolySeason {
+  seasonNumber: number;
+  episodes: VidmolyEpisode[];
+}
+
+export interface VidmolyShow {
+  id: string;
+  title: string;
+  firstAirYear: number;
+  poster?: string | null;
+  backdrop?: string | null;
+  tmdbPosterUrl?: string | null;
+  tmdbBackdropUrl?: string | null;
+  seasons: VidmolySeason[];
+}
+
 export interface VidmolyOverview {
   account: VidmolyAccount | null;
   movies: VidmolyMovie[];
+  shows?: VidmolyShow[];
   updated_at?: string | null;
   quota?: VidmolyQuota | null;
   configured: boolean;

@@ -1102,6 +1102,16 @@ pub fn heal_wrong_resolution_links(
         }
         slot_tiers.insert(movie.stream.as_str(), resolution_tier(&movie.resolution));
     }
+    for show in &manifest.shows {
+        for season in &show.seasons {
+            for ep in &season.episodes {
+                for v in &ep.versions {
+                    slot_tiers.insert(v.stream.as_str(), resolution_tier(&v.resolution));
+                }
+                slot_tiers.insert(ep.stream.as_str(), resolution_tier(&ep.resolution));
+            }
+        }
+    }
 
     // Map file_code -> tier from the vidmoly file list.
     let file_tiers: HashMap<&str, u32> = files
@@ -1251,7 +1261,74 @@ pub fn match_vidmoly_files(
             out.insert(stream.clone(), (f.file_code.clone(), score));
         }
     }
+
+    for show in &manifest.shows {
+        for season in &show.seasons {
+            for ep in &season.episodes {
+                let mut slots: Vec<(String, u32)> = Vec::new();
+                let mut seen: HashSet<String> = HashSet::new();
+                let mut push = |stream: &str, tier: u32| {
+                    if !stream.is_empty() && seen.insert(stream.to_string()) {
+                        slots.push((stream.to_string(), tier));
+                    }
+                };
+                if !ep.stream.is_empty() {
+                    push(&ep.stream, resolution_tier(&ep.resolution));
+                }
+                for v in &ep.versions {
+                    push(&v.stream, resolution_tier(&v.resolution));
+                }
+                if slots.is_empty() {
+                    continue;
+                }
+
+                slots.sort_by_key(|(_, tier)| *tier);
+
+                for (stream, slot_tier) in &slots {
+                    if out.contains_key(stream) {
+                        continue;
+                    }
+                    let stem = stream.rsplit('/').next().unwrap_or(stream).to_string();
+                    let ep_title = format!("{} S{:02}E{:02}", show.title, season.seasonNumber, ep.episodeNumber);
+                    let Some((score, f)) = best_file_for_episode(vidmoly_files, &ep_title, &stem, &taken) else {
+                        continue;
+                    };
+                    let file_tier = resolution_tier(&f.title);
+                    if file_tier != 0 && file_tier < *slot_tier {
+                        continue;
+                    }
+                    taken.insert(f.file_code.clone());
+                    out.insert(stream.clone(), (f.file_code.clone(), score));
+                }
+            }
+        }
+    }
+
     out
+}
+
+fn best_file_for_episode<'a>(
+    vidmoly_files: &'a [VidmolyFile],
+    ep_title: &str,
+    stream_stem: &str,
+    taken: &HashSet<String>,
+) -> Option<(f64, &'a VidmolyFile)> {
+    let mut best: Option<(f64, &VidmolyFile)> = None;
+    for f in vidmoly_files {
+        if taken.contains(&f.file_code) {
+            continue;
+        }
+        let by_title = title_match_score(&f.title, ep_title, 0);
+        let by_filename = title_match_score(&f.title, stream_stem, 0);
+        let score = by_title.max(by_filename);
+        if score >= 0.50 {
+            match &best {
+                Some((bs, _)) if *bs >= score => {}
+                _ => best = Some((score, f)),
+            }
+        }
+    }
+    best
 }
 
 // ---------------------------------------------------------------------------
@@ -1323,9 +1400,21 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 /// fragment and truncates the path, so the pull downloads garbage. Filenames
 /// with a `#` should be renamed in the bucket (Xet dedup makes the copy
 /// instant) before uploading.
-pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
+pub fn upload_source_url_for_stream(stream: &str) -> String {
     let worker = std::env::var("TENBIT_WORKER_URL")
         .unwrap_or_else(|_| "https://tenbit.dpdns.org".to_string());
+    let mut url = format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(stream));
+    if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
+        if !secret.trim().is_empty() {
+            let expires = chrono::Utc::now().timestamp() + 24 * 3600;
+            let sig = hmac_sha256_hex(secret.trim(), &format!("{}:{}", stream, expires));
+            url = format!("{}?expires={}&sig={}", url, expires, sig);
+        }
+    }
+    url
+}
+
+pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
     let stream = match version_id {
         Some(vid) if !vid.is_empty() => movie
             .versions
@@ -1335,20 +1424,7 @@ pub fn upload_source_url(movie: &Movie, version_id: Option<&str>) -> String {
             .unwrap_or_else(|| movie.stream.clone()),
         _ => movie.stream.clone(),
     };
-    let mut url = format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(&stream));
-    // The worker requires a per-path HMAC signature when STREAM_SIGNING_SECRET
-    // is set (privacy hardening — otherwise anyone could stream the library).
-    // Sign the same message the worker verifies: `<bucket path>:<expires>`.
-    // The signature is valid for 24h, which comfortably covers vidmoly pulling
-    // the file (uploads start within minutes of the request).
-    if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
-        if !secret.trim().is_empty() {
-            let expires = chrono::Utc::now().timestamp() + 24 * 3600;
-            let sig = hmac_sha256_hex(secret.trim(), &format!("{}:{}", stream, expires));
-            url = format!("{}?expires={}&sig={}", url, expires, sig);
-        }
-    }
-    url
+    upload_source_url_for_stream(&stream)
 }
 
 /// HMAC-SHA256 over `msg` with `secret`, hex-encoded (matches the worker's
