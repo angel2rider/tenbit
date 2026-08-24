@@ -60,7 +60,7 @@ impl GoogleAuth {
         let client_id = std::env::var("GOOGLE_CLIENT_ID").ok()?;
         let client_secret = std::env::var("GOOGLE_CLIENT_SECRET").ok()?;
         let redirect_uri = std::env::var("GOOGLE_REDIRECT_URI")
-            .unwrap_or_else(|_| "https://admin.thegt.dpdns.org/api/auth/callback".to_string());
+            .unwrap_or_else(|_| "https://panel.thegt.dpdns.org/api/auth/callback".to_string());
         let allowed_email = std::env::var("GOOGLE_ALLOWED_EMAIL").ok();
         Some(Self {
             client_id,

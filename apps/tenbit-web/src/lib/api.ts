@@ -1,4 +1,4 @@
-import type { Movie } from '../types';
+import type { Movie, TvShow } from '../types';
 
 const API_BASE = '/api';
 
@@ -22,6 +22,52 @@ export async function fetchMovies(): Promise<Movie[]> {
   }
   const manifest = await manifestRes.json();
   return manifest.movies || [];
+}
+
+export async function fetchShows(): Promise<TvShow[]> {
+  try {
+    const response = await fetch(`${API_BASE}/shows`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.shows) {
+        return data.data.shows;
+      }
+    }
+  } catch {
+    // Fallback
+  }
+
+  const manifestRes = await fetch('/manifest.json');
+  if (!manifestRes.ok) return [];
+  const manifest = await manifestRes.json();
+  return manifest.shows || [];
+}
+
+export async function fetchShow(id: string): Promise<TvShow> {
+  try {
+    const response = await fetch(`${API_BASE}/shows/${encodeURIComponent(id)}`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.show) {
+        return data.data.show;
+      }
+    }
+  } catch {
+    // Fallback
+  }
+
+  const manifestRes = await fetch('/manifest.json');
+  if (!manifestRes.ok) {
+    throw new Error(`TV Show '${id}' not found`);
+  }
+  const manifest = await manifestRes.json();
+  const show = (manifest.shows || []).find(
+    (s: TvShow) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugifyTitle(s.title) === id
+  );
+  if (!show) {
+    throw new Error(`TV Show '${id}' not found`);
+  }
+  return show;
 }
 
 export async function fetchMovie(id: string): Promise<Movie> {
@@ -82,6 +128,28 @@ export async function fetchSignedStreamUrl(
     // fall through — caller uses the legacy URL
   }
   return null;
+}
+
+export async function fetchSignedEpisodeStreamUrl(
+  episodeId: string,
+  versionId?: string | null
+): Promise<string | null> {
+  try {
+    const params = new URLSearchParams({ episode: episodeId });
+    if (versionId) params.set('version', versionId);
+    const response = await fetch(`${API_BASE}/stream-url?${params.toString()}`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && data.data?.url) return data.data.url;
+    }
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+export function getDirectEpisodeStreamUrl(streamPath: string): string {
+  return `${API_BASE}/dl/${encodeURIComponent(streamPath)}`;
 }
 
 // A TMDb image path is a full https://image.tmdb.org URL, a bare `t/p/...`

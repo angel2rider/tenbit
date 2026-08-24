@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import MovieDetail from './pages/MovieDetail';
+import ShowDetail from './pages/ShowDetail';
 
 export default function App() {
   const location = useLocation();
@@ -12,6 +13,7 @@ export default function App() {
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<Home />} />
           <Route path="/movie/:id" element={<MovieDetail />} />
+          <Route path="/show/:id" element={<ShowDetail />} />
         </Routes>
       </AnimatePresence>
     </Layout>

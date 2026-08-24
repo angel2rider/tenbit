@@ -1,0 +1,143 @@
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import type { TvShow } from '../types';
+import { getPosterUrl, getTmdbPosterUrl } from '../lib/api';
+import { CINEMATIC_EASE } from '../lib/motion';
+
+interface ShowCardProps {
+  show: TvShow;
+  index?: number;
+  variant?: 'default' | 'compact' | 'landscape';
+}
+
+const PREMIUM_BADGES = ['4K', 'Dolby Vision', 'DV', 'HDR', 'HDR10', 'Atmos', 'Dolby Atmos', 'IMAX'];
+
+export default function ShowCard({ show, index = 0, variant = 'default' }: ShowCardProps) {
+  const posterUrl = show.poster
+    ? getPosterUrl(show.poster)
+    : show.tmdbPosterUrl
+    ? getTmdbPosterUrl(show.tmdbPosterUrl)
+    : null;
+
+  const isLandscape = variant === 'landscape';
+
+  const totalEpisodes = show.seasons?.reduce((acc, s) => acc + (s.episodes?.length || 0), 0) || 0;
+  const seasonCount = show.seasons?.length || 1;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        delay: index * 0.05,
+        duration: 0.8,
+        ease: CINEMATIC_EASE,
+      }}
+    >
+      <Link to={`/show/${encodeURIComponent(show.id)}`} className="movie-card group block">
+        {/* Poster wrapper */}
+        <div className={isLandscape ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-[rgba(240,237,232,0.03)]' : 'poster-wrapper'}>
+          {posterUrl ? (
+            <img
+              src={posterUrl}
+              alt={show.title}
+              className={isLandscape ? 'w-full h-full object-cover transition-all duration-800 group-hover:scale-105' : 'poster-img'}
+              loading="lazy"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: 'rgba(240,237,232,0.03)' }}>
+              <span className="text-4xl opacity-15">📺</span>
+            </div>
+          )}
+
+          {/* Glass reflection */}
+          <div className="card-gloss" />
+
+          {/* TV Tag top-right */}
+          <div className="absolute top-2.5 right-2.5 pointer-events-none">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase backdrop-blur-md bg-black/60 text-[#c8945c] border border-[#c8945c]/20">
+              SERIES
+            </span>
+          </div>
+
+          {/* Hover overlay with info */}
+          <div className="card-overlay">
+            <div
+              className="absolute bottom-0 left-0 right-0 p-4"
+              style={{
+                background: 'linear-gradient(0deg, rgba(12,10,9,0.95) 0%, rgba(12,10,9,0.3) 70%, transparent 100%)',
+                borderRadius: '0 0 calc(1rem - 1px) calc(1rem - 1px)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-white/50">
+                  <span>{seasonCount} {seasonCount === 1 ? 'Season' : 'Seasons'}</span>
+                  <span className="text-white/20">•</span>
+                  <span>{totalEpisodes} {totalEpisodes === 1 ? 'Episode' : 'Episodes'}</span>
+                </div>
+                {/* Rating */}
+                {show.rating && show.rating > 0 && (
+                  <span
+                    className="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-xl text-[11px] font-semibold"
+                    style={{
+                      backgroundColor: 'rgba(12,10,9,0.5)',
+                      backdropFilter: 'blur(8px)',
+                      color: 'var(--theme-accent, #c8945c)',
+                    }}
+                  >
+                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                    </svg>
+                    {show.rating.toFixed(1)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Top badges — premium ones */}
+          <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 pointer-events-none">
+            {PREMIUM_BADGES.filter((b) => show.badges?.includes(b))
+              .slice(0, 3)
+              .map((badge) => {
+                let className = '';
+                if (badge === '4K') className = 'badge-4k';
+                else if (badge === 'Dolby Vision' || badge === 'DV') className = 'badge-dv';
+                else if (badge === 'HDR' || badge === 'HDR10') className = 'badge-hdr';
+                else if (badge === 'Atmos' || badge === 'Dolby Atmos') className = 'badge-atmos';
+                else if (badge === 'IMAX') className = 'badge-imax';
+                else className = 'badge-4k';
+                return (
+                  <span key={badge} className={`badge text-[10px] px-1.5 py-0.5 ${className}`}>
+                    {badge === 'Dolby Vision' ? 'DV' : badge === 'Dolby Atmos' ? 'Atmos' : badge}
+                  </span>
+                );
+              })}
+          </div>
+        </div>
+
+        {/* Title & info */}
+        <div className="mt-3.5 px-0.5">
+          <h3
+            className="text-sm sm:text-base font-semibold leading-snug truncate transition-all duration-400 group-hover:tracking-wide text-white/80 group-hover:text-[#c8945c]"
+          >
+            {show.title}
+          </h3>
+          <div
+            className="flex items-center gap-2 text-xs mt-1.5 text-white/40"
+          >
+            <span>{show.firstAirYear || ''}</span>
+            {show.genres && show.genres.length > 0 && (
+              <>
+                <span className="text-white/20">•</span>
+                <span className="truncate">{show.genres[0]}</span>
+              </>
+            )}
+            <span className="text-white/20">•</span>
+            <span>{seasonCount}S • {totalEpisodes}EP</span>
+          </div>
+        </div>
+      </Link>
+    </motion.div>
+  );
+}

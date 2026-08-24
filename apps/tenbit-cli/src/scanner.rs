@@ -126,16 +126,18 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     let files = hf.list_files().await?;
 
     let folders = hf::discover_movies(&files);
+    let tv_show_folders = hf::discover_tv_shows(&files);
     println!(
-        "    {} Found {} movies",
+        "    {} Found {} movies, {} TV shows",
         "✓".bright_green(),
-        folders.len().to_string().bright_yellow().bold()
+        folders.len().to_string().bright_yellow().bold(),
+        tv_show_folders.len().to_string().bright_yellow().bold()
     );
-    log::emit_line(format!("✓ Found {} movies", folders.len()));
+    log::emit_line(format!("✓ Found {} movies, {} TV shows", folders.len(), tv_show_folders.len()));
     println!();
 
-    if folders.is_empty() {
-        println!("  {} No movies found in bucket", "⚠".bright_yellow());
+    if folders.is_empty() && tv_show_folders.is_empty() {
+        println!("  {} No media found in bucket", "⚠".bright_yellow());
         return Ok(());
     }
 
@@ -572,17 +574,52 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         );
     }
 
-    let total_size: u64 = all_movies
+    // Probe TV show episode files
+    let mut tv_probe_map: HashMap<String, ProbeResult> = HashMap::new();
+    if !tv_show_folders.is_empty() {
+        println!("  {}", "3.5/4 Probing TV episode files via CDN...".bright_white());
+        log::emit_line("Probing TV episode files via CDN...".to_string());
+        for show in &tv_show_folders {
+            for season in &show.seasons {
+                for ep in &season.episodes {
+                    for video in &ep.video_files {
+                        if let Ok(cdn_url) = hf.get_cdn_url(&video.path).await {
+                            if let Ok(result) = probe::probe_url(&cdn_url).await {
+                                tv_probe_map.insert(video.path.clone(), result);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let all_shows = build_tv_shows(&tv_show_folders, &tv_probe_map, tmdb.as_ref().as_ref()).await;
+
+    let total_movie_size: u64 = all_movies
         .iter()
         .flat_map(|m| m.versions.iter().map(|v| v.fileSize))
+        .sum();
+
+    let total_show_size: u64 = all_shows
+        .iter()
+        .flat_map(|s| s.seasons.iter().flat_map(|sn| sn.episodes.iter().flat_map(|e| e.versions.iter().map(|v| v.fileSize))))
+        .sum();
+
+    let total_episodes: usize = all_shows
+        .iter()
+        .map(|s| s.seasons.iter().map(|sn| sn.episodes.len()).sum::<usize>())
         .sum();
 
     let manifest = Manifest {
         version: 1,
         generated_at: chrono::Utc::now().to_rfc3339(),
         total_movies: all_movies.len(),
-        total_size,
+        total_shows: all_shows.len(),
+        total_episodes,
+        total_size: total_movie_size + total_show_size,
         movies: all_movies,
+        shows: all_shows,
     };
 
     let manifest_path = "manifest.json";
@@ -1273,6 +1310,279 @@ fn build_movies(
     }
 
     movies
+}
+
+fn build_episode_version(video: &VideoFile, probe: Option<&ProbeResult>, idx: usize) -> crate::manifest::EpisodeVersion {
+    if let Some(probe) = probe {
+        let video_stream = get_video_stream(probe);
+        let audio_streams = get_audio_streams(probe);
+        let subtitle_streams = get_subtitle_streams(probe);
+
+        let width = video_stream.and_then(|s| s.width).unwrap_or(0);
+        let height = video_stream.and_then(|s| s.height).unwrap_or(0);
+        let codec = video_stream
+            .and_then(|s| s.codec_name.clone())
+            .unwrap_or_else(|| "unknown".to_string());
+        let mut hdr = probe::extract_badges(probe)
+            .iter()
+            .any(|b| b == "HDR10" || b == "Dolby Vision");
+        let mut dolby_vision = probe::has_dolby_vision(probe);
+
+        let fname = video.filename.to_lowercase();
+        if !hdr && fname.contains("hdr") {
+            hdr = true;
+        }
+        if !dolby_vision && (fname.contains("dovi") || fname.contains("dolby vision") || fname.contains("dolbyvision")) {
+            dolby_vision = true;
+        }
+
+        let resolution = if width > 0 && height > 0 {
+            format!("{}x{}", width, height)
+        } else {
+            "Unknown".to_string()
+        };
+
+        let bitrate = probe.format.bit_rate.unwrap_or(0)
+            .max(video_stream.and_then(|s| s.bit_rate).unwrap_or(0)) as u32;
+
+        let container = probe
+            .format
+            .format_name
+            .clone()
+            .unwrap_or_else(|| "unknown".to_string());
+
+        let mut badges = probe::extract_badges(probe);
+        if hdr && !badges.iter().any(|b| b == "HDR10") {
+            badges.push("HDR10".to_string());
+        }
+        if dolby_vision && !badges.iter().any(|b| b == "Dolby Vision") {
+            badges.push("Dolby Vision".to_string());
+        }
+
+        let audio_tracks: Vec<crate::manifest::AudioTrack> = audio_streams
+            .iter()
+            .enumerate()
+            .map(|(a_idx, s)| {
+                let is_default = s.disposition.as_ref().and_then(|d| d.default).unwrap_or(0) == 1;
+                crate::manifest::AudioTrack {
+                    index: a_idx as u32,
+                    codec: s.codec_name.clone().unwrap_or_else(|| "unknown".to_string()),
+                    language: s.tags.as_ref().and_then(|t| t.get("language").cloned()).unwrap_or_else(|| "und".to_string()),
+                    channels: s.channels.unwrap_or(2),
+                    bitrate: s.bit_rate.map(|b| b as u32),
+                    isDefault: is_default,
+                }
+            })
+            .collect();
+
+        let subtitle_tracks: Vec<crate::manifest::SubtitleTrack> = subtitle_streams
+            .iter()
+            .enumerate()
+            .map(|(s_idx, s)| {
+                let is_default = s.disposition.as_ref().and_then(|d| d.default).unwrap_or(0) == 1;
+                let is_forced = s.disposition.as_ref().and_then(|d| d.forced).unwrap_or(0) == 1;
+                crate::manifest::SubtitleTrack {
+                    index: s_idx as u32,
+                    language: s.tags.as_ref().and_then(|t| t.get("language").cloned()).unwrap_or_else(|| "und".to_string()),
+                    codec: s.codec_name.clone().unwrap_or_else(|| "unknown".to_string()),
+                    isDefault: is_default,
+                    forced: is_forced,
+                    vtt_url: None,
+                }
+            })
+            .collect();
+
+        let fps = video_stream.and_then(|s| s.r_frame_rate.as_deref()).map(probe::parse_frame_rate).unwrap_or(0.0);
+        let res_label = resolution_label(width, height);
+        let label = format!("{} {}{}", res_label, if hdr { "HDR" } else { "SDR" }, if dolby_vision { " + DV" } else { "" });
+        let version_id = if idx == 0 {
+            res_label.to_lowercase()
+        } else {
+            format!("{}-{}", res_label.to_lowercase(), idx + 1)
+        };
+
+        crate::manifest::EpisodeVersion {
+            id: version_id,
+            label,
+            stream: video.path.clone(),
+            resolution,
+            codec,
+            bitrate,
+            fps,
+            hdr,
+            dolbyVision: dolby_vision,
+            container,
+            fileSize: video.size.unwrap_or(0),
+            audioTracks: audio_tracks,
+            subtitleTracks: subtitle_tracks,
+            badges,
+        }
+    } else {
+        let meta = hf::parse_filename_metadata(&video.filename);
+        let res_label = resolution_label(meta.width, meta.height);
+        let label = format!("{} {}", res_label, if meta.hdr { "HDR" } else { "SDR" });
+        let version_id = if idx == 0 {
+            res_label.to_lowercase()
+        } else {
+            format!("{}-{}", res_label.to_lowercase(), idx + 1)
+        };
+
+        crate::manifest::EpisodeVersion {
+            id: version_id,
+            label,
+            stream: video.path.clone(),
+            resolution: meta.resolution,
+            codec: meta.codec,
+            bitrate: 0,
+            fps: 0.0,
+            hdr: meta.hdr,
+            dolbyVision: meta.dolby_vision,
+            container: meta.container,
+            fileSize: video.size.unwrap_or(0),
+            audioTracks: vec![],
+            subtitleTracks: vec![],
+            badges: vec![],
+        }
+    }
+}
+
+pub async fn build_tv_shows(
+    shows_to_process: &[hf::TvShowFolder],
+    probe_map: &HashMap<String, ProbeResult>,
+    tmdb: Option<&TmdbClient>,
+) -> Vec<crate::manifest::TvShow> {
+    let mut out_shows = Vec::new();
+
+    for show_folder in shows_to_process {
+        let show_id = hf::slugify(&show_folder.show_name);
+        let mut tmdb_show: Option<crate::tmdb::TmdbTvShowDetails> = None;
+
+        if let Some(client) = tmdb {
+            if let Ok(Some(details)) = client.find_tv_show(&show_folder.show_name, show_folder.first_air_year).await {
+                tmdb_show = Some(details);
+            }
+        }
+
+        let first_air_year = tmdb_show.as_ref()
+            .and_then(|d| crate::tmdb::TmdbClient::extract_year(&d.first_air_date))
+            .or(show_folder.first_air_year)
+            .unwrap_or(0);
+
+        let title = tmdb_show.as_ref()
+            .map(|d| d.name.clone())
+            .unwrap_or_else(|| show_folder.show_name.clone());
+
+        let overview = tmdb_show.as_ref().map(|d| d.overview.clone()).filter(|s| !s.is_empty());
+        let poster = tmdb_show.as_ref().and_then(|d| d.poster_path.as_ref()).map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500"));
+        let backdrop = tmdb_show.as_ref().and_then(|d| d.backdrop_path.as_ref()).map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "original"));
+        let tmdb_poster_url = poster.clone();
+        let tmdb_backdrop_url = backdrop.clone();
+        let genres = tmdb_show.as_ref().map(|d| d.genres.iter().map(|g| g.name.clone()).collect());
+        let rating = tmdb_show.as_ref().and_then(|d| d.vote_average);
+        let tmdb_id = tmdb_show.as_ref().map(|d| d.id);
+
+        let mut seasons = Vec::new();
+        let mut show_badges_set: HashSet<String> = HashSet::new();
+
+        for season_folder in &show_folder.seasons {
+            let mut tmdb_season: Option<crate::tmdb::TmdbSeasonDetails> = None;
+            if let (Some(client), Some(t_id)) = (tmdb, tmdb_id) {
+                if let Ok(s_details) = client.get_tv_season_details(t_id, season_folder.season_number).await {
+                    tmdb_season = Some(s_details);
+                }
+            }
+
+            let mut episodes = Vec::new();
+
+            for ep_file in &season_folder.episodes {
+                let ep_id = format!("{}-s{:02}e{:02}", show_id, season_folder.season_number, ep_file.episode_number);
+
+                let tmdb_ep = tmdb_season.as_ref().and_then(|s| {
+                    s.episodes.iter().find(|e| e.episode_number == ep_file.episode_number)
+                });
+
+                let ep_title = tmdb_ep.map(|e| e.name.clone())
+                    .or(ep_file.episode_title.clone())
+                    .unwrap_or_else(|| format!("Episode {}", ep_file.episode_number));
+
+                let ep_overview = tmdb_ep.and_then(|e| e.overview.clone()).filter(|s| !s.is_empty());
+                let ep_air_date = tmdb_ep.and_then(|e| e.air_date.clone());
+                let ep_still = tmdb_ep.and_then(|e| e.still_path.clone());
+                let ep_tmdb_still_url = ep_still.as_ref().map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "w780"));
+                let ep_rating = tmdb_ep.and_then(|e| e.vote_average);
+
+                let mut versions = Vec::new();
+                for (v_idx, video) in ep_file.video_files.iter().enumerate() {
+                    let probe = probe_map.get(&video.path);
+                    let version = build_episode_version(video, probe, v_idx);
+                    for b in &version.badges {
+                        show_badges_set.insert(b.clone());
+                    }
+                    versions.push(version);
+                }
+
+                if let Some(first_v) = versions.first() {
+                    let ep_duration = tmdb_ep.and_then(|e| e.runtime).map(|m| m * 60).unwrap_or(0);
+
+                    episodes.push(crate::manifest::TvEpisode {
+                        id: ep_id,
+                        episodeNumber: ep_file.episode_number,
+                        seasonNumber: season_folder.season_number,
+                        title: ep_title,
+                        overview: ep_overview,
+                        airDate: ep_air_date,
+                        stillPath: ep_still,
+                        tmdbStillUrl: ep_tmdb_still_url,
+                        rating: ep_rating,
+                        duration: ep_duration,
+                        resolution: first_v.resolution.clone(),
+                        codec: first_v.codec.clone(),
+                        bitrate: first_v.bitrate,
+                        fps: first_v.fps,
+                        hdr: first_v.hdr,
+                        dolbyVision: first_v.dolbyVision,
+                        container: first_v.container.clone(),
+                        fileSize: first_v.fileSize,
+                        stream: first_v.stream.clone(),
+                        audioTracks: first_v.audioTracks.clone(),
+                        subtitleTracks: first_v.subtitleTracks.clone(),
+                        badges: first_v.badges.clone(),
+                        versions,
+                    });
+                }
+            }
+
+            seasons.push(crate::manifest::TvSeason {
+                seasonNumber: season_folder.season_number,
+                title: tmdb_season.as_ref().and_then(|s| s.name.clone()).or_else(|| Some(format!("Season {}", season_folder.season_number))),
+                overview: tmdb_season.as_ref().and_then(|s| s.overview.clone()),
+                poster: tmdb_season.as_ref().and_then(|s| s.poster_path.clone()),
+                tmdbPosterUrl: tmdb_season.as_ref().and_then(|s| s.poster_path.as_ref()).map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500")),
+                episodes,
+            });
+        }
+
+        let mut badges: Vec<String> = show_badges_set.into_iter().collect();
+        badges.sort();
+
+        out_shows.push(crate::manifest::TvShow {
+            id: show_id,
+            title,
+            firstAirYear: first_air_year,
+            overview,
+            poster,
+            backdrop,
+            tmdbId: tmdb_id,
+            genres,
+            rating,
+            tmdbPosterUrl: tmdb_poster_url,
+            tmdbBackdropUrl: tmdb_backdrop_url,
+            badges,
+            seasons,
+        });
+    }
+
+    out_shows
 }
 
 /// Push an arbitrary JSON value to a Cloudflare KV key using the REST API.

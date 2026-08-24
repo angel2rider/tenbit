@@ -1,15 +1,18 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { motion } from 'framer-motion';
-import { fetchMovies } from '../lib/api';
-import type { Movie } from '../types';
+import { fetchMovies, fetchShows } from '../lib/api';
+import type { Movie, TvShow } from '../types';
 import HeroSection from '../components/HeroSection';
 import MovieCard from '../components/MovieCard';
+import ShowCard from '../components/ShowCard';
 import { FeaturedFilmSkeleton, MovieCardSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
 import { pageVariants, CINEMATIC_EASE } from '../lib/motion';
 
 export default function Home() {
   const [movies, setMovies] = useState<Movie[]>([]);
+  const [shows, setShows] = useState<TvShow[]>([]);
+  const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'shows'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -24,17 +27,17 @@ export default function Home() {
     let cancelled = false;
     let firstLoad = true;
     const load = () => {
-      fetchMovies()
-        .then((fetched) => {
+      Promise.all([fetchMovies(), fetchShows()])
+        .then(([fetchedMovies, fetchedShows]) => {
           if (cancelled) return;
-          setMovies(fetched);
+          setMovies(fetchedMovies);
+          setShows(fetchedShows);
           setFeaturedIndex((prev) => {
-            if (firstLoad && fetched.length > 0) {
-              // Random featured film on each visit
+            if (firstLoad && fetchedMovies.length > 0) {
               firstLoad = false;
-              return Math.floor(Math.random() * fetched.length);
+              return Math.floor(Math.random() * fetchedMovies.length);
             }
-            return Math.min(prev, Math.max(fetched.length - 1, 0));
+            return Math.min(prev, Math.max(fetchedMovies.length - 1, 0));
           });
           setError(null);
         })
@@ -43,7 +46,6 @@ export default function Home() {
     };
     load();
 
-    // Live refresh: pick up syncs / admin edits without a manual reload
     const interval = window.setInterval(load, 15_000);
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', onVisible);
@@ -190,7 +192,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* All Movies — single grid */}
+      {/* Library Grid with Category Selector */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 pt-12">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -198,17 +200,76 @@ export default function Home() {
           viewport={{ once: true, margin: '-80px' }}
           transition={{ duration: 0.8, ease: CINEMATIC_EASE }}
         >
-          <div className="mb-8">
-            <h2 className="section-title mb-3">Library</h2>
-            <div className="section-accent-line" />
-            <p className="text-sm mt-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
-              {movies.length} films in your collection
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 className="section-title mb-3">Library</h2>
+              <div className="section-accent-line" />
+              <p className="text-sm mt-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
+                {activeTab === 'movies'
+                  ? `${movies.length} films`
+                  : activeTab === 'shows'
+                  ? `${shows.length} series`
+                  : `${movies.length} films, ${shows.length} series in your collection`}
+              </p>
+            </div>
+
+            {/* Category Filter Tabs */}
+            <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-black/40 backdrop-blur-xl border border-white/10 self-start sm:self-auto">
+              <button
+                onClick={() => setActiveTab('all')}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-all duration-300 ${
+                  activeTab === 'all'
+                    ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20'
+                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                All ({movies.length + shows.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('movies')}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-all duration-300 ${
+                  activeTab === 'movies'
+                    ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20'
+                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                Movies ({movies.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('shows')}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-all duration-300 ${
+                  activeTab === 'shows'
+                    ? 'bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20'
+                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                TV Shows ({shows.length})
+              </button>
+            </div>
           </div>
+
+          {/* Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 sm:gap-6">
-            {movies.map((movie, i) => (
-              <MovieCard key={movie.id} movie={movie} index={i} />
-            ))}
+            {activeTab === 'all' && (
+              <>
+                {movies.map((movie, i) => (
+                  <MovieCard key={`movie-${movie.id}`} movie={movie} index={i} />
+                ))}
+                {shows.map((show, i) => (
+                  <ShowCard key={`show-${show.id}`} show={show} index={movies.length + i} />
+                ))}
+              </>
+            )}
+            {activeTab === 'movies' && (
+              movies.map((movie, i) => (
+                <MovieCard key={movie.id} movie={movie} index={i} />
+              ))
+            )}
+            {activeTab === 'shows' && (
+              shows.map((show, i) => (
+                <ShowCard key={show.id} show={show} index={i} />
+              ))
+            )}
           </div>
         </motion.div>
       </div>

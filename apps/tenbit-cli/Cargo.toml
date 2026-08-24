@@ -21,6 +21,7 @@ rust-embed = "8"
 getrandom = "0.2"
 hmac = "0.12"
 sha2 = "0.10"
+regex = "1"
 
 [profile.release]
 # Tiny static binary for the VPS micro instance

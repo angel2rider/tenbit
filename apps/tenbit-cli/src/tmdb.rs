@@ -33,6 +33,64 @@ pub struct TmdbMovieDetails {
 }
 
 #[derive(Debug, Deserialize)]
+struct TmdbTvSearchResponse {
+    results: Vec<TmdbTvSearchResult>,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+pub struct TmdbTvSearchResult {
+    pub id: u32,
+    pub name: String,
+    pub overview: String,
+    pub first_air_date: Option<String>,
+    pub poster_path: Option<String>,
+    pub backdrop_path: Option<String>,
+    pub vote_average: Option<f64>,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+pub struct TmdbTvShowDetails {
+    pub id: u32,
+    pub name: String,
+    pub overview: String,
+    pub first_air_date: Option<String>,
+    pub poster_path: Option<String>,
+    pub backdrop_path: Option<String>,
+    pub vote_average: Option<f64>,
+    pub genres: Vec<TmdbGenre>,
+    pub number_of_seasons: Option<u32>,
+    pub number_of_episodes: Option<u32>,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+pub struct TmdbSeasonDetails {
+    pub id: u32,
+    pub season_number: u32,
+    pub name: Option<String>,
+    pub overview: Option<String>,
+    pub poster_path: Option<String>,
+    #[serde(default)]
+    pub episodes: Vec<TmdbEpisodeDetails>,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+pub struct TmdbEpisodeDetails {
+    pub id: u32,
+    pub episode_number: u32,
+    pub season_number: u32,
+    pub name: String,
+    pub overview: Option<String>,
+    pub air_date: Option<String>,
+    pub still_path: Option<String>,
+    pub vote_average: Option<f64>,
+    pub runtime: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct TmdbGenre {
     pub name: String,
 }
@@ -140,6 +198,79 @@ impl TmdbClient {
 
         let data: TmdbMovieDetails = response.json().await.context("Failed to parse TMDb details")?;
         Ok(data)
+    }
+
+    /// Search for a TV show by title
+    pub async fn search_tv_show(&self, query: &str, year: Option<u32>) -> Result<Vec<TmdbTvSearchResult>> {
+        let mut url = format!(
+            "{}/search/tv?api_key={}&query={}&language=en-US",
+            TMDB_BASE_URL,
+            self.api_key,
+            urlencoding::encode(query)
+        );
+
+        if let Some(year) = year {
+            url.push_str(&format!("&first_air_date_year={}", year));
+        }
+
+        let response = self.get_with_retry(&url).await?;
+
+        if !response.status().is_success() {
+            anyhow::bail!("TMDb TV search failed: {}", response.status());
+        }
+
+        let data: TmdbTvSearchResponse = response.json().await.context("Failed to parse TMDb TV response")?;
+        Ok(data.results)
+    }
+
+    /// Get detailed TV show information
+    pub async fn get_tv_show_details(&self, show_id: u32) -> Result<TmdbTvShowDetails> {
+        let url = format!(
+            "{}/tv/{}?api_key={}&language=en-US",
+            TMDB_BASE_URL, show_id, self.api_key
+        );
+
+        let response = self.get_with_retry(&url).await?;
+
+        if !response.status().is_success() {
+            anyhow::bail!("TMDb TV show details failed: {}", response.status());
+        }
+
+        let data: TmdbTvShowDetails = response.json().await.context("Failed to parse TMDb TV show details")?;
+        Ok(data)
+    }
+
+    /// Get detailed TV season information with episode listing
+    pub async fn get_tv_season_details(&self, show_id: u32, season_number: u32) -> Result<TmdbSeasonDetails> {
+        let url = format!(
+            "{}/tv/{}/season/{}?api_key={}&language=en-US",
+            TMDB_BASE_URL, show_id, season_number, self.api_key
+        );
+
+        let response = self.get_with_retry(&url).await?;
+
+        if !response.status().is_success() {
+            anyhow::bail!("TMDb TV season details failed: {}", response.status());
+        }
+
+        let data: TmdbSeasonDetails = response.json().await.context("Failed to parse TMDb TV season details")?;
+        Ok(data)
+    }
+
+    /// Find a TV show by title with smart fallback
+    pub async fn find_tv_show(&self, title: &str, year: Option<u32>) -> Result<Option<TmdbTvShowDetails>> {
+        let mut results = self.search_tv_show(title, year).await?;
+
+        if results.is_empty() && year.is_some() {
+            results = self.search_tv_show(title, None).await?;
+        }
+
+        if let Some(best) = results.first() {
+            let details = self.get_tv_show_details(best.id).await?;
+            Ok(Some(details))
+        } else {
+            Ok(None)
+        }
     }
 
     /// Build poster URL from path

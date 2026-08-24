@@ -300,13 +300,13 @@ findings + what's done and what remains:
 
 **Remaining (user's choice — see conversation):**
 - `tenbit.dpdns.org` is on the same Cloudflare account as the admin panel
-  (`admin.thegt.dpdns.org` on the `thegt.dpdns.org` zone) — an investigator
+  (`panel.thegt.dpdns.org` / `admin.thegt.dpdns.org` on the `thegt.dpdns.org` zone) — an investigator
   who finds the public site could connect the two via the account and reach
   the admin panel (which ends at a Google login). "tenbit" is also the
   product name (not a personal identifier), which is the point of this domain.
   A fully neutral domain (WHOIS privacy, separate account) would be the
   ultimate step if this ever matters.
-- `admin.thegt.dpdns.org` / `micro.thegt.dpdns.org` hostnames contain the
+- `panel.thegt.dpdns.org` / `admin.thegt.dpdns.org` / `micro.thegt.dpdns.org` hostnames contain the
   username "thegt" (left as-is for now).
 - `HF_TOKEN`/`TMDB_API_KEY` are `[vars]` in wrangler.toml (server-side only,
   not client-visible; could move to `[secrets]` for account hygiene).

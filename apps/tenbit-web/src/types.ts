@@ -74,3 +74,73 @@ export interface SubtitleTrack {
   forced: boolean;
   vttUrl?: string;
 }
+
+export interface TvShow {
+  id: string;
+  title: string;
+  firstAirYear: number;
+  overview?: string;
+  poster?: string;
+  backdrop?: string;
+  tmdbId?: number;
+  genres?: string[];
+  rating?: number;
+  tmdbPosterUrl?: string;
+  tmdbBackdropUrl?: string;
+  badges: string[];
+  seasons: TvSeason[];
+}
+
+export interface TvSeason {
+  seasonNumber: number;
+  title?: string;
+  overview?: string;
+  poster?: string;
+  tmdbPosterUrl?: string;
+  episodes: TvEpisode[];
+}
+
+export interface TvEpisode {
+  id: string;
+  episodeNumber: number;
+  seasonNumber: number;
+  title: string;
+  overview?: string;
+  airDate?: string;
+  stillPath?: string;
+  tmdbStillUrl?: string;
+  rating?: number;
+  duration: number;
+  resolution: string;
+  codec: string;
+  bitrate: number;
+  fps: number;
+  hdr: boolean;
+  dolbyVision: boolean;
+  container: string;
+  fileSize: number;
+  stream: string;
+  audioTracks: AudioTrack[];
+  subtitleTracks: SubtitleTrack[];
+  badges: string[];
+  versions: EpisodeVersion[];
+  vidmoly?: VidmolyInfo | null;
+}
+
+export interface EpisodeVersion {
+  id: string;
+  label: string;
+  stream: string;
+  resolution: string;
+  codec: string;
+  bitrate: number;
+  fps?: number;
+  hdr: boolean;
+  dolbyVision: boolean;
+  container: string;
+  fileSize: number;
+  audioTracks: AudioTrack[];
+  subtitleTracks: SubtitleTrack[];
+  badges: string[];
+  vidmoly?: VidmolyInfo | null;
+}

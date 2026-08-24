@@ -75,7 +75,7 @@ GEMINI_MODEL=...             # analyze — default gemini-3.6-flash (override wh
 └── tenbit-admin/dist # built admin UI (served by tenbit serve)
 /etc/systemd/system/tenbit.service   # systemd unit (Restart=always)
 /etc/cloudflared/                    # tunnel config + credentials
-    ├── config.yml                   # ingress: admin.thegt.dpdns.org → 127.0.0.1:8788
+    ├── config.yml                   # ingress: panel.thegt.dpdns.org (and admin.thegt.dpdns.org) → 127.0.0.1:8788
     └── <tunnel-id>.json             # tunnel creds (tunnel: tenbit-admin-v2)
 ```
 

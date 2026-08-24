@@ -95,6 +95,23 @@ export default {
       }
     }
 
+    // GET /api/shows - List all TV shows
+    if (path === "/api/shows") {
+      return handleShows(env);
+    }
+
+    // GET /api/shows/:id - Get TV show details or season details
+    if (path.startsWith("/api/shows/")) {
+      const rest = path.replace("/api/shows/", "");
+      const parts = rest.split("/");
+      const showId = decodeURIComponent(parts[0] || "");
+      if (parts.length >= 3 && parts[1] === "season" && parts[2]) {
+        const seasonNum = parseInt(parts[2], 10);
+        return handleSeasonDetail(showId, seasonNum, env);
+      }
+      return handleShowDetail(showId, env);
+    }
+
     // GET /api/search?q= — full-text search over the catalog (D1 FTS5)
     if (path === "/api/search") {
       const q = url.searchParams.get("q") || "";
@@ -328,12 +345,39 @@ async function verifySignature(
   return timingSafeEqualHex(sig.toLowerCase(), expected);
 }
 
-/// GET /api/stream-url?movie=<id>&version=<version-id>
+/// GET /api/stream-url?movie=<id>&version=<version-id> or ?episode=<id> or ?stream=<path>
 async function handleStreamUrl(url: URL, env: Env): Promise<Response> {
   try {
+    const rawStream = url.searchParams.get("stream");
+    if (rawStream) {
+      const streamUrl = await signStreamUrl(env, rawStream);
+      return jsonResponse({ success: true, data: { url: streamUrl } });
+    }
+
+    const episodeId = url.searchParams.get("episode");
     const movieId = url.searchParams.get("movie") || "";
     const versionId = url.searchParams.get("version");
-    const manifest = (await fetchManifestData(env)) as ManifestData;
+    const manifest = (await fetchManifestData(env)) as ManifestData & { shows?: any[] };
+
+    if (episodeId) {
+      for (const show of manifest.shows || []) {
+        for (const season of show.seasons || []) {
+          for (const ep of season.episodes || []) {
+            if (ep.id === episodeId) {
+              let filePath = ep.stream;
+              if (versionId && ep.versions) {
+                const v = ep.versions.find((ver: any) => ver.id === versionId);
+                if (v) filePath = v.stream;
+              }
+              const streamUrl = await signStreamUrl(env, filePath);
+              return jsonResponse({ success: true, data: { url: streamUrl } });
+            }
+          }
+        }
+      }
+      return jsonResponse({ success: false, error: "Episode not found" }, 404);
+    }
+
     const movie = manifest.movies.find(
       (m) =>
         m.id === movieId ||
@@ -649,6 +693,62 @@ async function handleMovieDetail(id: string, env: Env): Promise<Response> {
   } catch (error) {
     return jsonResponse(
       { success: false, error: `Failed to fetch movie: ${error}` },
+      500
+    );
+  }
+}
+
+async function handleShows(env: Env): Promise<Response> {
+  try {
+    const manifest = (await fetchManifestData(env)) as { shows?: any[] };
+    const shows = manifest.shows || [];
+    return jsonResponse({
+      success: true,
+      data: { shows, total: shows.length },
+    });
+  } catch (error) {
+    return jsonResponse(
+      { success: false, error: `Failed to fetch TV shows: ${error}` },
+      500
+    );
+  }
+}
+
+async function handleShowDetail(id: string, env: Env): Promise<Response> {
+  try {
+    const manifest = (await fetchManifestData(env)) as { shows?: any[] };
+    const show = (manifest.shows || []).find(
+      (s) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugify(s.title) === id
+    );
+    if (!show) {
+      return jsonResponse({ success: false, error: `TV Show '${id}' not found` }, 404);
+    }
+    return jsonResponse({ success: true, data: { show } });
+  } catch (error) {
+    return jsonResponse(
+      { success: false, error: `Failed to fetch TV show: ${error}` },
+      500
+    );
+  }
+}
+
+async function handleSeasonDetail(showId: string, seasonNum: number, env: Env): Promise<Response> {
+  try {
+    const manifest = (await fetchManifestData(env)) as { shows?: any[] };
+    const show = (manifest.shows || []).find(
+      (s) => s.id === showId || s.title.toLowerCase() === showId.toLowerCase() || slugify(s.title) === showId
+    );
+    if (!show) {
+      return jsonResponse({ success: false, error: `TV Show '${showId}' not found` }, 404);
+    }
+    const season = (show.seasons || []).find((s: any) => s.seasonNumber === seasonNum);
+    if (!season) {
+      return jsonResponse({ success: false, error: `Season ${seasonNum} not found` }, 404);
+    }
+    return jsonResponse({ success: true, data: { season, showTitle: show.title } });
+  } catch (error) {
+    return jsonResponse(
+      { success: false, error: `Failed to fetch season: ${error}` },
       500
     );
   }

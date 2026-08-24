@@ -195,7 +195,7 @@ pub fn list_trailer_files(files: &[HfFileEntry]) -> Vec<String> {
         .collect()
 }
 
-/// Discover movie folders from the file listing
+/// Discover movie folders from the file listing (excluding TV show episodes and trailers)
 pub fn discover_movies(files: &[HfFileEntry]) -> Vec<MovieFolder> {
     let video_extensions = ["mkv", "mp4", "avi", "mov", "webm", "m4v"];
     let mut folders: std::collections::HashMap<String, MovieFolder> =
@@ -214,6 +214,11 @@ pub fn discover_movies(files: &[HfFileEntry]) -> Vec<MovieFolder> {
         });
 
         if !is_video {
+            continue;
+        }
+
+        // Skip TV episodes — they are handled by discover_tv_shows
+        if parse_episode_info(filename).is_some() {
             continue;
         }
 
@@ -236,6 +241,242 @@ pub fn discover_movies(files: &[HfFileEntry]) -> Vec<MovieFolder> {
     }
 
     folders.into_values().collect()
+}
+
+/// Parsed episode information extracted from a video filename or path
+#[allow(dead_code)]
+#[derive(Debug, Clone)]
+pub struct ParsedEpisode {
+    pub show_name: String,
+    pub season_number: u32,
+    pub episode_number: u32,
+    pub episode_title: Option<String>,
+    pub year: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TvShowFolder {
+    pub show_name: String,
+    pub first_air_year: Option<u32>,
+    pub seasons: Vec<TvSeasonFolder>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TvSeasonFolder {
+    pub season_number: u32,
+    pub episodes: Vec<TvEpisodeFile>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TvEpisodeFile {
+    pub episode_number: u32,
+    pub episode_title: Option<String>,
+    pub video_files: Vec<VideoFile>,
+}
+
+fn is_season_folder(name: &str) -> bool {
+    extract_season_from_folder(name).is_some()
+}
+
+fn extract_season_from_folder(name: &str) -> Option<u32> {
+    let lower = name.trim().to_lowercase();
+    if let Some(rest) = lower.strip_prefix("season") {
+        let trimmed = rest.trim_matches(|c: char| !c.is_ascii_digit());
+        if let Ok(num) = trimmed.parse::<u32>() {
+            return Some(num);
+        }
+    }
+    if let Some(rest) = lower.strip_prefix('s') {
+        if let Ok(num) = rest.trim().parse::<u32>() {
+            return Some(num);
+        }
+    }
+    None
+}
+
+fn clean_show_name(name: &str) -> String {
+    let mut cleaned = name.replace(['.', '_'], " ");
+    // Strip trailing year in parenthesis e.g. "Loki (2021)" -> "Loki"
+    if let Some(idx) = cleaned.rfind('(') {
+        if let Some(end_idx) = cleaned[idx..].find(')') {
+            let inside = &cleaned[idx + 1..idx + end_idx];
+            if inside.len() == 4 && inside.chars().all(|c| c.is_ascii_digit()) {
+                cleaned = cleaned[..idx].trim().to_string();
+            }
+        }
+    }
+    // Clean up multiple spaces
+    let parts: Vec<&str> = cleaned.split_whitespace().collect();
+    parts.join(" ")
+}
+
+fn extract_show_name_from_filename(filename: &str, end_idx: usize) -> String {
+    let prefix = &filename[..end_idx];
+    clean_show_name(prefix)
+}
+
+/// Try to parse TV show episode information from a file path
+pub fn parse_episode_info(file_path: &str) -> Option<ParsedEpisode> {
+    let clean_path = file_path.replace('\\', "/");
+    let parts: Vec<&str> = clean_path.split('/').collect();
+    let filename = parts.last().unwrap_or(&"");
+
+    // 1. Regex for standard S01E01 / S1E1 / S01.E01
+    let re_sxe = regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])[sS](\d{1,2})[.\s_\-]*[eE](\d{1,3})(?:[.\s_\-\)\]]|$)").ok()?;
+    if let Some(caps) = re_sxe.captures(filename) {
+        let s_num: u32 = caps.get(1)?.as_str().parse().ok()?;
+        let e_num: u32 = caps.get(2)?.as_str().parse().ok()?;
+
+        let show_name = if parts.len() >= 2 {
+            let parent = parts[parts.len() - 2];
+            if is_season_folder(parent) && parts.len() >= 3 {
+                parts[parts.len() - 3].to_string()
+            } else if !is_season_folder(parent) {
+                parent.to_string()
+            } else {
+                extract_show_name_from_filename(filename, caps.get(0)?.start())
+            }
+        } else {
+            extract_show_name_from_filename(filename, caps.get(0)?.start())
+        };
+
+        let show_name = clean_show_name(&show_name);
+        if !show_name.is_empty() {
+            return Some(ParsedEpisode {
+                show_name,
+                season_number: s_num,
+                episode_number: e_num,
+                episode_title: None,
+                year: None,
+            });
+        }
+    }
+
+    // 2. Regex for 1x01 / 01x02 format
+    let re_x = regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])(\d{1,2})x(\d{1,3})(?:[.\s_\-\)\]]|$)").ok()?;
+    if let Some(caps) = re_x.captures(filename) {
+        let s_num: u32 = caps.get(1)?.as_str().parse().ok()?;
+        let e_num: u32 = caps.get(2)?.as_str().parse().ok()?;
+
+        let show_name = if parts.len() >= 2 {
+            let parent = parts[parts.len() - 2];
+            if is_season_folder(parent) && parts.len() >= 3 {
+                parts[parts.len() - 3].to_string()
+            } else if !is_season_folder(parent) {
+                parent.to_string()
+            } else {
+                extract_show_name_from_filename(filename, caps.get(0)?.start())
+            }
+        } else {
+            extract_show_name_from_filename(filename, caps.get(0)?.start())
+        };
+
+        let show_name = clean_show_name(&show_name);
+        if !show_name.is_empty() {
+            return Some(ParsedEpisode {
+                show_name,
+                season_number: s_num,
+                episode_number: e_num,
+                episode_title: None,
+                year: None,
+            });
+        }
+    }
+
+    // 3. Check for Season folder + EPxx / Episode xx
+    if parts.len() >= 2 {
+        let parent = parts[parts.len() - 2];
+        if let Some(s_num) = extract_season_from_folder(parent) {
+            let re_ep = regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])(?:ep|episode|e)[.\s_\-]*(\d{1,3})(?:[.\s_\-\)\]]|$)").ok()?;
+            if let Some(caps) = re_ep.captures(filename) {
+                let e_num: u32 = caps.get(1)?.as_str().parse().ok()?;
+                let show_name = if parts.len() >= 3 {
+                    parts[parts.len() - 3].to_string()
+                } else {
+                    extract_show_name_from_filename(filename, caps.get(0)?.start())
+                };
+                let show_name = clean_show_name(&show_name);
+                if !show_name.is_empty() {
+                    return Some(ParsedEpisode {
+                        show_name,
+                        season_number: s_num,
+                        episode_number: e_num,
+                        episode_title: None,
+                        year: None,
+                    });
+                }
+            }
+        }
+    }
+
+    None
+}
+
+/// Discover TV show series, seasons, and episodes from the bucket file listing
+pub fn discover_tv_shows(files: &[HfFileEntry]) -> Vec<TvShowFolder> {
+    let video_extensions = ["mkv", "mp4", "avi", "mov", "webm", "m4v"];
+    // map: show_name -> season_number -> episode_number -> Vec<VideoFile>
+    let mut show_map: std::collections::BTreeMap<String, std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<VideoFile>>>> =
+        std::collections::BTreeMap::new();
+
+    for file in files {
+        let filename = &file.rfilename;
+
+        if filename.to_lowercase().starts_with("trailers/") {
+            continue;
+        }
+
+        let is_video = video_extensions.iter().any(|ext| {
+            filename.to_lowercase().ends_with(&format!(".{}", ext))
+        });
+
+        if !is_video {
+            continue;
+        }
+
+        if let Some(ep) = parse_episode_info(filename) {
+            let video = VideoFile {
+                path: filename.clone(),
+                filename: filename.clone(),
+                size: file.size,
+            };
+
+            show_map
+                .entry(ep.show_name)
+                .or_default()
+                .entry(ep.season_number)
+                .or_default()
+                .entry(ep.episode_number)
+                .or_default()
+                .push(video);
+        }
+    }
+
+    let mut shows = Vec::new();
+    for (show_name, seasons_map) in show_map {
+        let mut seasons = Vec::new();
+        for (season_number, episodes_map) in seasons_map {
+            let mut episodes = Vec::new();
+            for (episode_number, video_files) in episodes_map {
+                episodes.push(TvEpisodeFile {
+                    episode_number,
+                    episode_title: None,
+                    video_files,
+                });
+            }
+            seasons.push(TvSeasonFolder {
+                season_number,
+                episodes,
+            });
+        }
+        shows.push(TvShowFolder {
+            show_name,
+            first_air_year: None,
+            seasons,
+        });
+    }
+
+    shows
 }
 
 /// Parsed metadata extracted from a video filename (fallback for when probing fails)
