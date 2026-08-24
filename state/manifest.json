@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generated_at": "2026-08-24T12:54:29.216447103+00:00",
+  "generated_at": "2026-08-24T14:29:22.586803242+00:00",
   "total_movies": 62,
   "total_shows": 1,
-  "total_episodes": 16,
-  "total_size": 1180163856671,
+  "total_episodes": 24,
+  "total_size": 1247823310790,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -16578,6 +16578,1467 @@
                     },
                     {
                       "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "seasonNumber": 3,
+          "title": "Season 3",
+          "overview": "Based on \"Persuader,\" Reacher hurtles into the dark heart of a vast criminal enterprise when trying to rescue an undercover DEA informant whose time is running out. There he finds a world of secrecy and violence—and confronts some unfinished business from his own past.",
+          "poster": "/31GlRQMiDunO8cl3NxTz34U64rf.jpg",
+          "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/31GlRQMiDunO8cl3NxTz34U64rf.jpg",
+          "episodes": [
+            {
+              "id": "reacher-s03e01",
+              "episodeNumber": 1,
+              "seasonNumber": 3,
+              "title": "Persuader",
+              "overview": "Reacher's attempt to thwart a kidnapping brings him into contact with mysterious businessman Zachary Beck.",
+              "airDate": "2025-02-20",
+              "stillPath": "/rOH23zL2aisDvZ3aCDlj65gsmdZ.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/rOH23zL2aisDvZ3aCDlj65gsmdZ.jpg",
+              "rating": 7.775,
+              "duration": 3206,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22384974,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8972703611,
+              "stream": "Reacher.S03E01.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E01.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22384974,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8972703611,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e02",
+              "episodeNumber": 2,
+              "seasonNumber": 3,
+              "title": "Truckin'",
+              "overview": "Tasked with transporting cargo for his new employer Zachary Beck, Reacher must juggle the involvement of the DEA and a nosy new associate.",
+              "airDate": "2025-02-20",
+              "stillPath": "/cxjl8M0822xIaetKhseEC12znKY.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/cxjl8M0822xIaetKhseEC12znKY.jpg",
+              "rating": 7.404,
+              "duration": 2580,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22029276,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 7104970526,
+              "stream": "Reacher.S03E02.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E02.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22029276,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 7104970526,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e03",
+              "episodeNumber": 3,
+              "seasonNumber": 3,
+              "title": "Number 2 with a Bullet",
+              "overview": "As a rising body count threatens his undercover position, Reacher makes a dangerous play to secure Beck's trust.",
+              "airDate": "2025-02-20",
+              "stillPath": "/xewDe800NB1qdxu1l3vjINtBwJK.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/xewDe800NB1qdxu1l3vjINtBwJK.jpg",
+              "rating": 7.264,
+              "duration": 3269,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22406964,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 9156561386,
+              "stream": "Reacher.S03E03.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E03.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22406964,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 9156561386,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e04",
+              "episodeNumber": 4,
+              "seasonNumber": 3,
+              "title": "Dominique",
+              "overview": "Reacher reunites with Duffy and Villanueva and finally shares the painful details of his history with Xavier Quinn.",
+              "airDate": "2025-02-27",
+              "stillPath": "/ypZpH089L0AD45fH0SiixqW3MK8.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/ypZpH089L0AD45fH0SiixqW3MK8.jpg",
+              "rating": 7.052,
+              "duration": 3159,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22282832,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8799668710,
+              "stream": "Reacher.S03E04.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E04.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22282832,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8799668710,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e05",
+              "episodeNumber": 5,
+              "seasonNumber": 3,
+              "title": "Smackdown",
+              "overview": "When a DEA tragedy puts the entire mission at risk, Reacher, Duffy, and Villanueva improvise a drastic plan to save their cover.",
+              "airDate": "2025-03-06",
+              "stillPath": "/4r5BUAgNyzhsk28Pr9OpnrQXsvZ.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/4r5BUAgNyzhsk28Pr9OpnrQXsvZ.jpg",
+              "rating": 6.9,
+              "duration": 2916,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22274648,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8119644092,
+              "stream": "Reacher.S03E05.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E05.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22274648,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8119644092,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e06",
+              "episodeNumber": 6,
+              "seasonNumber": 3,
+              "title": "Smoke on the Water",
+              "overview": "Reacher is torn between his desire to kill Quinn and his promise to Duffy to save Teresa.",
+              "airDate": "2025-03-13",
+              "stillPath": "/2gpbqF4AiqwuKuths8jKyap16I6.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/2gpbqF4AiqwuKuths8jKyap16I6.jpg",
+              "rating": 7.0,
+              "duration": 2898,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22220772,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8050052559,
+              "stream": "Reacher.S03E06.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": true
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 2,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E06.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22220772,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8050052559,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": true
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 2,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e07",
+              "episodeNumber": 7,
+              "seasonNumber": 3,
+              "title": "L.A. Story",
+              "overview": "After Reacher and Duffy travel to Los Angeles to arrange a deal, Neagley arrives in Maine to help Reacher get answers.",
+              "airDate": "2025-03-20",
+              "stillPath": "/h6n5EXzNYTYycAH72J8FVMqXw9u.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/h6n5EXzNYTYycAH72J8FVMqXw9u.jpg",
+              "rating": 7.1,
+              "duration": 3132,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22349011,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8750889450,
+              "stream": "Reacher.S03E07.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E07.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22349011,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8750889450,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    }
+                  ],
+                  "badges": [
+                    "4K",
+                    "HEVC",
+                    "HDR10"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reacher-s03e08",
+              "episodeNumber": 8,
+              "seasonNumber": 3,
+              "title": "Unfinished Business",
+              "overview": "Reacher finally faces off with both Paulie and Quinn.",
+              "airDate": "2025-03-27",
+              "stillPath": "/y0LEFFyCAZqZPM7zggm4KysdF2h.jpg",
+              "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/y0LEFFyCAZqZPM7zggm4KysdF2h.jpg",
+              "rating": 7.9,
+              "duration": 3116,
+              "resolution": "3840x1920",
+              "codec": "hevc",
+              "bitrate": 22343565,
+              "fps": 23.976023976023978,
+              "hdr": true,
+              "dolbyVision": false,
+              "container": "matroska,webm",
+              "fileSize": 8704963785,
+              "stream": "Reacher.S03E08.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+              "audioTracks": [
+                {
+                  "index": 0,
+                  "codec": "eac3",
+                  "language": "hin",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": true
+                },
+                {
+                  "index": 1,
+                  "codec": "eac3",
+                  "language": "tam",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 2,
+                  "codec": "eac3",
+                  "language": "tel",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 3,
+                  "codec": "eac3",
+                  "language": "mal",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 4,
+                  "codec": "eac3",
+                  "language": "kan",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                },
+                {
+                  "index": 5,
+                  "codec": "eac3",
+                  "language": "eng",
+                  "channels": 6,
+                  "bitrate": 640000,
+                  "isDefault": false
+                }
+              ],
+              "subtitleTracks": [
+                {
+                  "index": 0,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": true
+                },
+                {
+                  "index": 1,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                },
+                {
+                  "index": 2,
+                  "language": "eng",
+                  "codec": "subrip",
+                  "isDefault": false,
+                  "forced": false
+                }
+              ],
+              "badges": [
+                "4K",
+                "HEVC",
+                "HDR10"
+              ],
+              "versions": [
+                {
+                  "id": "4k",
+                  "label": "4K HDR",
+                  "stream": "Reacher.S03E08.2160p.AMZN.WEB-DL.DDP5.1.DV.HDR.H.265-XDMovies.com.mkv",
+                  "resolution": "3840x1920",
+                  "codec": "hevc",
+                  "bitrate": 22343565,
+                  "fps": 23.976023976023978,
+                  "hdr": true,
+                  "dolbyVision": false,
+                  "container": "matroska,webm",
+                  "fileSize": 8704963785,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "eac3",
+                      "language": "hin",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "eac3",
+                      "language": "tam",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 2,
+                      "codec": "eac3",
+                      "language": "tel",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 3,
+                      "codec": "eac3",
+                      "language": "mal",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 4,
+                      "codec": "eac3",
+                      "language": "kan",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    },
+                    {
+                      "index": 5,
+                      "codec": "eac3",
+                      "language": "eng",
+                      "channels": 6,
+                      "bitrate": 640000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [
+                    {
+                      "index": 0,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": true
+                    },
+                    {
+                      "index": 1,
+                      "language": "eng",
+                      "codec": "subrip",
+                      "isDefault": false,
+                      "forced": false
+                    },
+                    {
+                      "index": 2,
                       "language": "eng",
                       "codec": "subrip",
                       "isDefault": false,
