@@ -882,8 +882,25 @@ function buildFtsQuery(q: string): string {
 async function handleSearch(q: string, env: Env): Promise<Response> {
   const trimmed = q.trim().slice(0, 100);
   if (!trimmed) {
-    return jsonResponse({ success: true, data: { movies: [], total: 0 } });
+    return jsonResponse({ success: true, data: { movies: [], shows: [], total: 0 } });
   }
+
+  let movies: any[] = [];
+  let shows: any[] = [];
+
+  const manifest = (await fetchManifestData(env)) as { movies?: any[]; shows?: any[] };
+  const ql = trimmed.toLowerCase();
+
+  // Search shows in memory
+  shows = (manifest.shows || [])
+    .filter(
+      (s: any) =>
+        s.title?.toLowerCase().includes(ql) ||
+        String(s.firstAirYear).includes(trimmed) ||
+        (s.genres || []).some((g: string) => g.toLowerCase().includes(ql))
+    )
+    .slice(0, 10);
+
   if (env.DB) {
     try {
       const res = await env.DB.prepare(
@@ -893,25 +910,28 @@ async function handleSearch(q: string, env: Env): Promise<Response> {
         .all();
       const ids = (res.results || []).map((r: any) => r.id);
       if (ids.length) {
-        const movies = await fetchSearchMoviesByIds(env.DB, ids);
-        return jsonResponse({ success: true, data: { movies, total: movies.length } });
+        movies = await fetchSearchMoviesByIds(env.DB, ids);
       }
-      return jsonResponse({ success: true, data: { movies: [], total: 0 } });
     } catch (e) {
       // D1 search failed — fall through to in-memory filter
     }
   }
-  const manifest = (await fetchManifestData(env)) as { movies: any[] };
-  const ql = trimmed.toLowerCase();
-  const movies = (manifest.movies || [])
-    .filter(
-      (m: any) =>
-        m.title?.toLowerCase().includes(ql) ||
-        String(m.year).includes(trimmed) ||
-        (m.genres || []).some((g: string) => g.toLowerCase().includes(ql))
-    )
-    .slice(0, 25);
-  return jsonResponse({ success: true, data: { movies, total: movies.length } });
+
+  if (!movies.length) {
+    movies = (manifest.movies || [])
+      .filter(
+        (m: any) =>
+          m.title?.toLowerCase().includes(ql) ||
+          String(m.year).includes(trimmed) ||
+          (m.genres || []).some((g: string) => g.toLowerCase().includes(ql))
+      )
+      .slice(0, 25);
+  }
+
+  return jsonResponse({
+    success: true,
+    data: { movies, shows, total: movies.length + shows.length },
+  });
 }
 
 /// Compact movie objects (id/title/year/specs/badges — all the SearchBar

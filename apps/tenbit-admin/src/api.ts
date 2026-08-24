@@ -17,6 +17,12 @@ import type {
   TrailersResponse,
   VersionOverride,
   MovieView,
+  TvShow,
+  TvSeason,
+  TvEpisode,
+  EpisodeVersion,
+  TvShowView,
+  ShowOverride,
   VidmolyOverview,
   VidmolySummary,
   VidmolyActionResponse,
@@ -40,6 +46,12 @@ export type {
   TrailersResponse,
   VersionOverride,
   MovieView,
+  TvShow,
+  TvSeason,
+  TvEpisode,
+  EpisodeVersion,
+  TvShowView,
+  ShowOverride,
   VidmolyOverview,
   VidmolySummary,
   VidmolyActionResponse,
@@ -135,7 +147,18 @@ export const api = {
 
   movies: () => request<MoviesResponse>('/api/movies'),
 
-  shows: () => request<{ shows: TvShow[]; total: number; manifest_generated_at?: string }>('/api/shows'),
+  shows: () => request<{ shows: TvShowView[]; total: number; manifest_generated_at?: string }>('/api/shows'),
+
+  show: (id: string) => request<{ show: TvShowView }>(`/api/shows/${encodeURIComponent(id)}`),
+
+  patchShow: (id: string, patch: Partial<ShowOverride>) =>
+    request<{ ok: boolean }>(`/api/shows/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deleteShowOverride: (id: string) =>
+    request<{ ok: boolean }>(`/api/shows/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   movie: (id: string) => request<MovieView>(`/api/movies/${encodeMovieId(id)}`),
 
@@ -162,10 +185,21 @@ export const api = {
       `/api/tmdb/search?q=${encodeURIComponent(q)}${year ? `&year=${year}` : ''}`
     ),
 
+  tmdbSearchTv: (q: string, year?: number) =>
+    request<{ results: TmdbSearchHit[] }>(
+      `/api/tmdb/search-tv?q=${encodeURIComponent(q)}${year ? `&year=${year}` : ''}`
+    ),
+
   tmdbRematch: (movieId: string, tmdbId: number) =>
     request<{ ok: boolean; message: string }>('/api/tmdb/rematch', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, tmdb_id: tmdbId }),
+    }),
+
+  tmdbRematchTv: (showId: string, tmdbId: number) =>
+    request<{ ok: boolean; message: string }>('/api/tmdb/rematch-tv', {
+      method: 'POST',
+      body: JSON.stringify({ show_id: showId, tmdb_id: tmdbId }),
     }),
 
   trailers: () => request<TrailersResponse>('/api/trailers'),

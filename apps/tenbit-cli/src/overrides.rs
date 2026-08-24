@@ -32,6 +32,8 @@ pub struct Overrides {
     pub version: u32,
     #[serde(default)]
     pub movies: HashMap<String, MovieOverride>,
+    #[serde(default)]
+    pub shows: HashMap<String, ShowOverride>,
 }
 
 impl Default for Overrides {
@@ -39,6 +41,7 @@ impl Default for Overrides {
         Self {
             version: 1,
             movies: HashMap::new(),
+            shows: HashMap::new(),
         }
     }
 }
@@ -80,6 +83,31 @@ pub struct MovieOverride {
 pub struct VersionOverride {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
+}
+
+#[allow(non_snake_case)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ShowOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub firstAirYear: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tmdbId: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overview: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genres: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poster: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backdrop: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub badges: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
 }
@@ -258,6 +286,56 @@ pub fn effective_movie(movie: &Movie, ov: Option<&MovieOverride>) -> Movie {
     if let Some(ov) = ov {
         apply_movie_override(&mut clone, ov);
         clone.versions.retain(|v| !v.id.ends_with("-hidden"));
+    }
+    clone
+}
+
+/// Resolve the override that applies to a TV show.
+pub fn resolve_show_override<'a>(
+    overrides: &'a Overrides,
+    show: &crate::manifest::TvShow,
+) -> Option<&'a ShowOverride> {
+    overrides.shows.get(&show.id)
+}
+
+/// Apply a single show override onto a TvShow, mutating it in place.
+pub fn apply_show_override(show: &mut crate::manifest::TvShow, ov: &ShowOverride) {
+    if let Some(t) = &ov.title {
+        show.title = t.clone();
+    }
+    if let Some(y) = ov.firstAirYear {
+        show.firstAirYear = y;
+    }
+    if let Some(t) = ov.tmdbId {
+        show.tmdbId = Some(t);
+    }
+    if let Some(o) = &ov.overview {
+        show.overview = Some(o.clone());
+    }
+    if let Some(g) = &ov.genres {
+        show.genres = Some(g.clone());
+    }
+    if let Some(r) = ov.rating {
+        show.rating = Some(r);
+    }
+    if let Some(p) = &ov.poster {
+        show.poster = Some(p.clone());
+        show.tmdbPosterUrl = Some(p.clone());
+    }
+    if let Some(b) = &ov.backdrop {
+        show.backdrop = Some(b.clone());
+        show.tmdbBackdropUrl = Some(b.clone());
+    }
+    if let Some(b) = &ov.badges {
+        show.badges = b.clone();
+    }
+}
+
+/// Clone of a TV show with its override applied.
+pub fn effective_show(show: &crate::manifest::TvShow, ov: Option<&ShowOverride>) -> crate::manifest::TvShow {
+    let mut clone = show.clone();
+    if let Some(ov) = ov {
+        apply_show_override(&mut clone, ov);
     }
     clone
 }

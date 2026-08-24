@@ -84,6 +84,19 @@ export interface MovieOverride {
   versions?: Record<string, VersionOverride>;
 }
 
+export interface ShowOverride {
+  title?: string;
+  firstAirYear?: number;
+  tmdbId?: number;
+  overview?: string;
+  genres?: string[];
+  rating?: number;
+  poster?: string;
+  backdrop?: string;
+  badges?: string[];
+  hidden?: boolean;
+}
+
 export interface MovieView {
   // flattened Movie
   id: string;

@@ -237,23 +237,33 @@ export async function resolveTrailerUrl(movie: {
   return { url: `${API_BASE}/dl/trailers/${slug}.mp4`, authoritative: false };
 }
 
-// ============================================================
-// D1-backed state: search
-// ============================================================
+export interface SearchResults {
+  movies: Movie[];
+  shows: TvShow[];
+}
 
-/** Full-text search over the catalog (D1 FTS5 on the worker). */
-export async function searchMovies(q: string): Promise<Movie[]> {
+/** Full-text search over the catalog (movies & TV shows). */
+export async function searchCatalog(q: string): Promise<SearchResults> {
   try {
     const response = await fetch(`${API_BASE}/search?q=${encodeURIComponent(q)}`);
     if (response.ok) {
       const data = await response.json();
-      if (data.success && data.data?.movies) {
-        return data.data.movies;
+      if (data.success && data.data) {
+        return {
+          movies: data.data.movies || [],
+          shows: data.data.shows || [],
+        };
       }
     }
   } catch {
     // fall through
   }
-  return [];
+  return { movies: [], shows: [] };
+}
+
+/** Full-text search over the movies catalog. */
+export async function searchMovies(q: string): Promise<Movie[]> {
+  const res = await searchCatalog(q);
+  return res.movies;
 }
 

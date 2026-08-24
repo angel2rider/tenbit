@@ -675,9 +675,11 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/movies", get(movies_handler))
         .route("/movies/{*rest}", axum::routing::any(movies_router))
         .route("/shows", get(shows_handler))
-        .route("/shows/{*rest}", get(show_detail_handler))
+        .route("/shows/{*rest}", axum::routing::any(shows_router))
         .route("/tmdb/search", get(tmdb_search_handler))
+        .route("/tmdb/search-tv", get(tmdb_search_tv_handler))
         .route("/tmdb/rematch", post(tmdb_rematch_handler))
+        .route("/tmdb/rematch-tv", post(tmdb_rematch_tv_handler))
         .route("/analyze", post(analyze_handler))
         .route("/trailers", get(trailers_handler))
         .route("/trailers/assign", post(trailers_assign_handler))
@@ -1281,9 +1283,18 @@ async fn movies_handler() -> Response {
     .into_response()
 }
 
+#[allow(non_snake_case)]
+#[derive(Debug, Clone, Serialize)]
+pub struct TvShowView {
+    #[serde(flatten)]
+    pub show: crate::manifest::TvShow,
+    pub overridden: bool,
+    pub hidden: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ShowsResponse {
-    pub shows: Vec<crate::manifest::TvShow>,
+    pub shows: Vec<TvShowView>,
     pub total: usize,
     pub manifest_generated_at: Option<String>,
 }
@@ -1299,17 +1310,58 @@ async fn shows_handler() -> Response {
                 .into_response()
         }
     };
+    let overrides = Overrides::load().unwrap_or_default();
 
-    let total = manifest.shows.len();
+    let views: Vec<TvShowView> = manifest
+        .shows
+        .iter()
+        .map(|s| {
+            let ov = overrides::resolve_show_override(&overrides, s);
+            let hidden = ov.and_then(|o| o.hidden).unwrap_or(false);
+            TvShowView {
+                show: overrides::effective_show(s, ov),
+                overridden: ov.is_some(),
+                hidden,
+            }
+        })
+        .collect();
+
+    let total = views.len();
     Json(ShowsResponse {
-        shows: manifest.shows,
+        shows: views,
         total,
         manifest_generated_at: Some(manifest.generated_at),
     })
     .into_response()
 }
 
-async fn show_detail_handler(AxPath(rest): AxPath<Vec<String>>) -> Response {
+async fn shows_router(
+    AxPath(rest): AxPath<Vec<String>>,
+    method: axum::http::Method,
+    State(_state): State<AppState>,
+    body: axum::body::Bytes,
+) -> Response {
+    let show_id = rest.join("/");
+    match method {
+        axum::http::Method::GET => show_get(&show_id).await,
+        axum::http::Method::PUT => match serde_json::from_slice::<crate::overrides::ShowOverride>(&body) {
+            Ok(patch) => show_patch(&show_id, patch).await,
+            Err(e) => (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("Invalid show patch JSON: {e}") })),
+            )
+                .into_response(),
+        },
+        axum::http::Method::DELETE => show_delete(&show_id).await,
+        _ => (
+            StatusCode::METHOD_NOT_ALLOWED,
+            Json(serde_json::json!({ "error": "Method not allowed on /api/shows/*" })),
+        )
+            .into_response(),
+    }
+}
+
+async fn show_get(show_id: &str) -> Response {
     let manifest = match load_manifest() {
         Ok(m) => m,
         Err(_) => {
@@ -1320,21 +1372,87 @@ async fn show_detail_handler(AxPath(rest): AxPath<Vec<String>>) -> Response {
                 .into_response()
         }
     };
+    let overrides = Overrides::load().unwrap_or_default();
 
-    let id = rest.join("/");
-    let id_clean = id.trim().to_lowercase();
-    let show = manifest.shows.into_iter().find(|s| {
+    let id_clean = show_id.trim().to_lowercase();
+    let raw = manifest.shows.iter().find(|s| {
         s.id.to_lowercase() == id_clean || s.title.to_lowercase() == id_clean
     });
 
-    match show {
-        Some(s) => Json(serde_json::json!({ "show": s })).into_response(),
+    match raw {
+        Some(s) => {
+            let ov = overrides::resolve_show_override(&overrides, s);
+            let hidden = ov.and_then(|o| o.hidden).unwrap_or(false);
+            let view = TvShowView {
+                show: overrides::effective_show(s, ov),
+                overridden: ov.is_some(),
+                hidden,
+            };
+            Json(serde_json::json!({ "show": view })).into_response()
+        }
         None => (
             StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": format!("TV show '{}' not found", id) })),
+            Json(serde_json::json!({ "error": format!("TV show '{}' not found", show_id) })),
         )
             .into_response(),
     }
+}
+
+async fn show_patch(show_id: &str, patch: crate::overrides::ShowOverride) -> Response {
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let entry = overrides.shows.entry(show_id.to_string()).or_default();
+    if let Some(t) = patch.title { entry.title = Some(t); }
+    if let Some(y) = patch.firstAirYear { entry.firstAirYear = Some(y); }
+    if let Some(t) = patch.tmdbId { entry.tmdbId = Some(t); }
+    if let Some(o) = patch.overview { entry.overview = Some(o); }
+    if let Some(g) = patch.genres { entry.genres = Some(g); }
+    if let Some(r) = patch.rating { entry.rating = Some(r); }
+    if let Some(p) = patch.poster { entry.poster = Some(p); }
+    if let Some(b) = patch.backdrop { entry.backdrop = Some(b); }
+    if let Some(b) = patch.badges { entry.badges = Some(b); }
+    if let Some(h) = patch.hidden { entry.hidden = Some(h); }
+
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    Json(serde_json::json!({ "ok": true, "showId": show_id })).into_response()
+}
+
+async fn show_delete(show_id: &str) -> Response {
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let existed = overrides.shows.remove(show_id).is_some();
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    Json(serde_json::json!({ "ok": true, "removed": existed })).into_response()
 }
 
 /// Unified handler for `/api/movies/{*rest}`.
@@ -1692,6 +1810,167 @@ async fn tmdb_rematch_handler(Json(req): Json<RematchRequest>) -> Response {
     Json(RematchResponse {
         ok: true,
         message: format!("Re-matched to {} (TMDb #{})", details.title, details.id),
+    })
+    .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RematchTvRequest {
+    pub show_id: String,
+    pub tmdb_id: u32,
+}
+
+async fn tmdb_search_tv_handler(Query(q): Query<TmdbSearchQuery>) -> Response {
+    let key = match std::env::var("TMDB_API_KEY") {
+        Ok(k) => k,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "TMDB_API_KEY not set" })),
+            )
+                .into_response()
+        }
+    };
+    let client = match TmdbClient::new(&key) {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    if let Ok(tmdb_id) = q.q.trim().parse::<u32>() {
+        match client.get_tv_show_details(tmdb_id).await {
+            Ok(d) => {
+                let hits = vec![TmdbSearchHit {
+                    id: d.id,
+                    title: d.name,
+                    year: crate::tmdb::TmdbClient::extract_year(&d.first_air_date),
+                    overview: d.overview,
+                    poster: d
+                        .poster_path
+                        .as_ref()
+                        .map(|p| TmdbClient::poster_url(p, "w342")),
+                    rating: d.vote_average,
+                }];
+                return Json(serde_json::json!({ "results": hits })).into_response();
+            }
+            Err(e) => {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({
+                        "error": format!("No TMDb TV show with ID {tmdb_id}: {e}")
+                    })),
+                )
+                    .into_response();
+            }
+        }
+    }
+    match client.search_tv_show(&q.q, q.year).await {
+        Ok(results) => {
+            let hits: Vec<TmdbSearchHit> = results
+                .into_iter()
+                .take(10)
+                .map(|r| TmdbSearchHit {
+                    id: r.id,
+                    title: r.name,
+                    year: crate::tmdb::TmdbClient::extract_year(&r.first_air_date),
+                    overview: r.overview,
+                    poster: r
+                        .poster_path
+                        .as_ref()
+                        .map(|p| TmdbClient::poster_url(p, "w342")),
+                    rating: r.vote_average,
+                })
+                .collect();
+            Json(serde_json::json!({ "results": hits })).into_response()
+        }
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn tmdb_rematch_tv_handler(Json(req): Json<RematchTvRequest>) -> Response {
+    let key = match std::env::var("TMDB_API_KEY") {
+        Ok(k) => k,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "TMDB_API_KEY not set" })),
+            )
+                .into_response()
+        }
+    };
+    let client = match TmdbClient::new(&key) {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+    let details = match client.get_tv_show_details(req.tmdb_id).await {
+        Ok(d) => d,
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(RematchResponse {
+                    ok: false,
+                    message: format!("TMDb TV lookup failed: {e}"),
+                }),
+            )
+                .into_response()
+        }
+    };
+
+    let mut overrides = match Overrides::load() {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(RematchResponse {
+                    ok: false,
+                    message: e.to_string(),
+                }),
+            )
+                .into_response()
+        }
+    };
+    let entry = overrides.shows.entry(req.show_id.clone()).or_default();
+    entry.tmdbId = Some(details.id);
+    entry.title = Some(details.name.clone());
+    entry.overview = Some(details.overview.clone());
+    entry.genres = Some(details.genres.iter().map(|g| g.name.clone()).collect());
+    entry.rating = details.vote_average;
+    entry.firstAirYear = TmdbClient::extract_year(&details.first_air_date);
+    if let Some(p) = &details.poster_path {
+        entry.poster = Some(TmdbClient::poster_url(p, "w500"));
+    }
+    if let Some(b) = &details.backdrop_path {
+        entry.backdrop = Some(TmdbClient::backdrop_url(b, "w1280"));
+    }
+
+    if let Err(e) = overrides.save() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(RematchResponse {
+                ok: false,
+                message: e.to_string(),
+            }),
+        )
+            .into_response();
+    }
+    spawn_kv_publish();
+    Json(RematchResponse {
+        ok: true,
+        message: format!("Re-matched to {} (TMDb #{})", details.name, details.id),
     })
     .into_response()
 }

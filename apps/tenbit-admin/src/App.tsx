@@ -6,11 +6,12 @@ import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Movies from './components/Movies';
 import MovieEditor from './components/MovieEditor';
+import ShowEditor from './components/ShowEditor';
 import VidmolyView from './components/Vidmoly';
 import Analyze from './components/Analyze';
 import { formatBytes } from './lib/format';
 
-type View = 'dashboard' | 'movies' | 'vidmoly' | 'analyze' | 'editor';
+type View = 'dashboard' | 'movies' | 'vidmoly' | 'analyze' | 'editor' | 'show-editor';
 
 export default function App() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
@@ -18,6 +19,7 @@ export default function App() {
   const [checking, setChecking] = useState(true);
   const [view, setView] = useState<View>('dashboard');
   const [selectedMovieId, setSelectedMovieId] = useState<string | null>(null);
+  const [selectedShowId, setSelectedShowId] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -56,6 +58,11 @@ export default function App() {
   const openMovie = (id: string) => {
     setSelectedMovieId(id);
     setView('editor');
+  };
+
+  const openShow = (id: string) => {
+    setSelectedShowId(id);
+    setView('show-editor');
   };
 
   if (checking) {
@@ -134,19 +141,26 @@ export default function App() {
       <main className="mx-auto max-w-7xl px-6 py-8">
         <AnimatePresence mode="wait">
           <motion.div
-            key={view + (selectedMovieId ?? '')}
+            key={view + (selectedMovieId ?? '') + (selectedShowId ?? '')}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
             {view === 'dashboard' && <Dashboard status={status} onRefresh={refreshStatus} />}
-            {view === 'movies' && <Movies onOpen={openMovie} />}
+            {view === 'movies' && <Movies onOpen={openMovie} onOpenShow={openShow} />}
             {view === 'analyze' && <Analyze />}
             {view === 'vidmoly' && <VidmolyView />}
             {view === 'editor' && selectedMovieId && (
               <MovieEditor
                 movieId={selectedMovieId}
+                onBack={() => setView('movies')}
+                onSaved={refreshStatus}
+              />
+            )}
+            {view === 'show-editor' && selectedShowId && (
+              <ShowEditor
+                showId={selectedShowId}
                 onBack={() => setView('movies')}
                 onSaved={refreshStatus}
               />

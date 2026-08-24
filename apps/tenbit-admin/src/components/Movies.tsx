@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { api } from '../api';
-import type { MovieView, TvShow } from '../types';
+import type { MovieView, TvShowView } from '../types';
 import { bustArtwork, formatBytes, formatResolution } from '../lib/format';
 
-export default function Movies({ onOpen }: { onOpen: (id: string) => void }) {
+export default function Movies({
+  onOpen,
+  onOpenShow,
+}: {
+  onOpen: (id: string) => void;
+  onOpenShow?: (id: string) => void;
+}) {
   const [movies, setMovies] = useState<MovieView[]>([]);
-  const [shows, setShows] = useState<TvShow[]>([]);
+  const [shows, setShows] = useState<TvShowView[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'shows'>('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -186,11 +192,12 @@ export default function Movies({ onOpen }: { onOpen: (id: string) => void }) {
             filteredShows.map((s, i) => {
               const epCount = (s.seasons || []).reduce((acc, sn) => acc + (sn.episodes || []).length, 0);
               return (
-                <motion.div
+                <motion.button
                   key={`s-${s.id}`}
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.35, delay: Math.min((movies.length + i) * 0.02, 0.4) }}
+                  onClick={() => onOpenShow?.(s.id)}
                   className="group relative overflow-hidden rounded-2xl border border-warm-faint bg-surface-300 text-left transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-[0_12px_40px_rgba(0,0,0,0.5)]"
                 >
                   {/* Poster */}
@@ -211,6 +218,16 @@ export default function Movies({ onOpen }: { onOpen: (id: string) => void }) {
                     <span className="absolute left-2 top-2 rounded-full border border-purple-400/40 bg-black/70 px-2 py-0.5 text-[10px] font-bold text-purple-300 backdrop-blur">
                       TV Series
                     </span>
+                    {s.overridden && (
+                      <span className="absolute right-2 top-2 rounded-full border border-accent/50 bg-black/70 px-2 py-0.5 text-[10px] font-bold text-accent-light backdrop-blur">
+                        ✎ edited
+                      </span>
+                    )}
+                    {s.hidden && (
+                      <span className="absolute left-2 top-2 rounded-full border border-red-400/40 bg-black/70 px-2 py-0.5 text-[10px] font-bold text-red-300 backdrop-blur">
+                        hidden
+                      </span>
+                    )}
                   </div>
                   {/* Info */}
                   <div className="p-3">
@@ -231,7 +248,7 @@ export default function Movies({ onOpen }: { onOpen: (id: string) => void }) {
                       ))}
                     </div>
                   </div>
-                </motion.div>
+                </motion.button>
               );
             })}
         </div>

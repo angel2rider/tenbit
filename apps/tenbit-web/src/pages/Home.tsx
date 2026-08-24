@@ -252,11 +252,29 @@ export default function Home() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 sm:gap-6">
             {activeTab === 'all' && (
               <>
+                {shows.length > 0 && (
+                  <div className="col-span-full mb-4">
+                    <div className="flex items-center gap-2 mb-4">
+                      <span className="text-xs font-bold uppercase tracking-widest text-[#c8945c]">
+                        Series & Shows ({shows.length})
+                      </span>
+                      <div className="h-[1px] flex-1 bg-white/10" />
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 sm:gap-6">
+                      {shows.map((show, i) => (
+                        <ShowCard key={`show-${show.id}`} show={show} index={i} />
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 mt-10 mb-4">
+                      <span className="text-xs font-bold uppercase tracking-widest text-white/40">
+                        Films & Cinema ({movies.length})
+                      </span>
+                      <div className="h-[1px] flex-1 bg-white/10" />
+                    </div>
+                  </div>
+                )}
                 {movies.map((movie, i) => (
                   <MovieCard key={`movie-${movie.id}`} movie={movie} index={i} />
-                ))}
-                {shows.map((show, i) => (
-                  <ShowCard key={`show-${show.id}`} show={show} index={movies.length + i} />
                 ))}
               </>
             )}

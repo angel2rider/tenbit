@@ -1,17 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { fetchMovies, searchMovies, getPosterUrl, getTmdbPosterUrl } from '../lib/api';
-import type { Movie } from '../types';
+import { fetchMovies, fetchShows, searchCatalog, getPosterUrl, getTmdbPosterUrl } from '../lib/api';
+import type { Movie, TvShow } from '../types';
 
 interface SearchBarProps {
   onClose: () => void;
 }
 
+type SearchItem =
+  | { type: 'movie'; data: Movie }
+  | { type: 'show'; data: TvShow };
+
 export default function SearchBar({ onClose }: SearchBarProps) {
   const [query, setQuery] = useState('');
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [results, setResults] = useState<Movie[]>([]);
+  const [initialItems, setInitialItems] = useState<SearchItem[]>([]);
+  const [results, setResults] = useState<SearchItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(0);
@@ -20,8 +24,14 @@ export default function SearchBar({ onClose }: SearchBarProps) {
 
   // Full archive for the empty-query "recent" list (fast, local)
   useEffect(() => {
-    fetchMovies()
-      .then(setMovies)
+    Promise.all([fetchMovies().catch(() => []), fetchShows().catch(() => [])])
+      .then(([movies, shows]) => {
+        const items: SearchItem[] = [
+          ...shows.map((s) => ({ type: 'show' as const, data: s })),
+          ...movies.map((m) => ({ type: 'movie' as const, data: m })),
+        ];
+        setInitialItems(items);
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -30,8 +40,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
     inputRef.current?.focus();
   }, []);
 
-  // Server-side full-text search (D1 FTS5) — debounced so keystrokes feel
-  // instant while the worker does the heavy lifting.
+  // Server-side full-text search (D1 FTS5 + manifest fallback) — debounced
   useEffect(() => {
     const q = query.trim();
     if (!q) {
@@ -41,8 +50,14 @@ export default function SearchBar({ onClose }: SearchBarProps) {
     }
     setSearching(true);
     const timer = window.setTimeout(() => {
-      searchMovies(q)
-        .then(setResults)
+      searchCatalog(q)
+        .then((res) => {
+          const items: SearchItem[] = [
+            ...res.shows.map((s) => ({ type: 'show' as const, data: s })),
+            ...res.movies.map((m) => ({ type: 'movie' as const, data: m })),
+          ];
+          setResults(items);
+        })
         .catch(() => {})
         .finally(() => setSearching(false));
     }, 250);
@@ -50,7 +65,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
   }, [query]);
 
   const q = query.trim();
-  const filtered = q ? results : movies.slice(0, 8);
+  const filtered = q ? results : initialItems.slice(0, 10);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -60,16 +75,22 @@ export default function SearchBar({ onClose }: SearchBarProps) {
       e.preventDefault();
       setSelected((s) => Math.max(s - 1, 0));
     } else if (e.key === 'Enter' && filtered[selected]) {
-      navigate(`/movie/${encodeURIComponent(filtered[selected].id)}`);
+      const item = filtered[selected];
+      if (item.type === 'show') {
+        navigate(`/show/${encodeURIComponent(item.data.id)}`);
+      } else {
+        navigate(`/movie/${encodeURIComponent(item.data.id)}`);
+      }
       onClose();
     } else if (e.key === 'Escape') {
       onClose();
     }
   };
 
-  const getMoviePoster = (movie: Movie) => {
-    if (movie.poster) return getPosterUrl(movie.poster);
-    if (movie.tmdbPosterUrl) return getTmdbPosterUrl(movie.tmdbPosterUrl);
+  const getItemPoster = (item: SearchItem) => {
+    const d = item.data;
+    if (d.poster) return getPosterUrl(d.poster);
+    if (d.tmdbPosterUrl) return getTmdbPosterUrl(d.tmdbPosterUrl);
     return null;
   };
 
@@ -185,77 +206,126 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                 overflowY: 'auto',
               }}
             >
-              {filtered.map((movie, index) => (
-                <button
-                  key={movie.id}
-                  className="w-full flex items-center gap-4 px-4 py-3.5 text-left transition-all duration-200"
-                  style={{
-                    backgroundColor: index === selected ? 'color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)' : 'transparent',
-                    borderLeft: index === selected ? '2px solid var(--theme-accent, #c8945c)' : '2px solid transparent',
-                  }}
-                  onClick={() => {
-                    navigate(`/movie/${encodeURIComponent(movie.id)}`);
-                    onClose();
-                  }}
-                  onMouseEnter={() => setSelected(index)}
-                >
-                  {/* Thumbnail */}
-                  <div
-                    className="w-10 h-14 rounded-xl overflow-hidden flex-shrink-0"
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)',
-                      border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)',
-                    }}
-                  >
-                    {getMoviePoster(movie) ? (
-                      <img
-                        src={getMoviePoster(movie)!}
-                        alt={movie.title}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'rgba(240, 237, 232, 0.1)' }}>
-                        🎬
-                      </div>
-                    )}
-                  </div>
+              {filtered.map((item, index) => {
+                const isShow = item.type === 'show';
+                const d = item.data;
+                const poster = getItemPoster(item);
+                const title = d.title;
+                const year = isShow ? (d as TvShow).firstAirYear : (d as Movie).year;
+                const rating = d.rating;
+                const badges = d.badges || [];
 
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate" style={{ color: index === selected ? 'var(--theme-text, #f0ede8)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>
-                      {movie.title}
-                    </div>
-                    <div className="text-xs mt-0.5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
-                      {movie.year > 0 && <span>{movie.year} / </span>}
-                      <span>{movie.resolution}</span>
-                      {movie.duration > 0 && (
-                        <> / <span>{Math.round(movie.duration / 60)} min</span></>
+                return (
+                  <button
+                    key={`${item.type}-${d.id}`}
+                    className="w-full flex items-center gap-4 px-4 py-3.5 text-left transition-all duration-200"
+                    style={{
+                      backgroundColor:
+                        index === selected
+                          ? 'color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)'
+                          : 'transparent',
+                      borderLeft:
+                        index === selected
+                          ? '2px solid var(--theme-accent, #c8945c)'
+                          : '2px solid transparent',
+                    }}
+                    onClick={() => {
+                      if (isShow) {
+                        navigate(`/show/${encodeURIComponent(d.id)}`);
+                      } else {
+                        navigate(`/movie/${encodeURIComponent(d.id)}`);
+                      }
+                      onClose();
+                    }}
+                    onMouseEnter={() => setSelected(index)}
+                  >
+                    {/* Thumbnail */}
+                    <div
+                      className="w-10 h-14 rounded-xl overflow-hidden flex-shrink-0"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)',
+                        border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)',
+                      }}
+                    >
+                      {poster ? (
+                        <img src={poster} alt={title} className="w-full h-full object-cover" />
+                      ) : (
+                        <div
+                          className="w-full h-full flex items-center justify-center text-xs"
+                          style={{ color: 'rgba(240, 237, 232, 0.1)' }}
+                        >
+                          {isShow ? '📺' : '🎬'}
+                        </div>
                       )}
                     </div>
-                  </div>
 
-                  {/* Badges inline */}
-                  <div className="flex gap-1.5 flex-shrink-0">
-                    {movie.badges.includes('4K') && (
-                      <span className="badge-4k text-[9px] px-1.5 py-0.5">4K</span>
-                    )}
-                    {movie.dolbyVision && (
-                      <span className="badge-dv text-[9px] px-1.5 py-0.5">DV</span>
-                    )}
-                    {movie.hdr && !movie.dolbyVision && (
-                      <span className="badge-hdr text-[9px] px-1.5 py-0.5">HDR</span>
-                    )}
-                    {movie.rating && movie.rating > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-medium" style={{ color: 'var(--theme-accent, #c8945c)' }}>
-                        <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                        </svg>
-                        {movie.rating.toFixed(1)}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              ))}
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="text-sm font-medium truncate"
+                          style={{
+                            color:
+                              index === selected
+                                ? 'var(--theme-text, #f0ede8)'
+                                : 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)',
+                          }}
+                        >
+                          {title}
+                        </span>
+                        {isShow && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#c8945c]/20 text-[#c8945c] border border-[#c8945c]/30">
+                            Series
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className="text-xs mt-0.5"
+                        style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}
+                      >
+                        {year > 0 && <span>{year} / </span>}
+                        {isShow ? (
+                          <span>
+                            {(d as TvShow).seasons?.length || 1} Season
+                            {((d as TvShow).seasons?.length || 1) === 1 ? '' : 's'}
+                          </span>
+                        ) : (
+                          <>
+                            <span>{(d as Movie).resolution}</span>
+                            {(d as Movie).duration > 0 && (
+                              <> / <span>{Math.round((d as Movie).duration / 60)} min</span></>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Badges inline */}
+                    <div className="flex gap-1.5 flex-shrink-0">
+                      {badges.includes('4K') && (
+                        <span className="badge-4k text-[9px] px-1.5 py-0.5">4K</span>
+                      )}
+                      {!isShow && (d as Movie).dolbyVision && (
+                        <span className="badge-dv text-[9px] px-1.5 py-0.5">DV</span>
+                      )}
+                      {!isShow && (d as Movie).hdr && !(d as Movie).dolbyVision && (
+                        <span className="badge-hdr text-[9px] px-1.5 py-0.5">HDR</span>
+                      )}
+                      {rating && rating > 0 && (
+                        <span
+                          className="inline-flex items-center gap-0.5 text-[11px] font-medium"
+                          style={{ color: 'var(--theme-accent, #c8945c)' }}
+                        >
+                          <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                          </svg>
+                          {rating.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </motion.div>
           ) : q ? (
             <motion.div
