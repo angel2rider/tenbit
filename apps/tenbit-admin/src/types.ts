@@ -172,7 +172,13 @@ export interface StatusResponse {
   tmdb_configured: boolean;
   ffprobe_present: boolean;
   ui_built: boolean;
-  manifest: { generated_at: string; total_movies: number; total_size: number } | null;
+  manifest: {
+    generated_at: string;
+    total_movies: number;
+    total_shows?: number;
+    total_episodes?: number;
+    total_size: number;
+  } | null;
   sync: SyncState;
   overrides_count: number;
 }

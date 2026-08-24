@@ -135,6 +135,8 @@ export const api = {
 
   movies: () => request<MoviesResponse>('/api/movies'),
 
+  shows: () => request<{ shows: TvShow[]; total: number; manifest_generated_at?: string }>('/api/shows'),
+
   movie: (id: string) => request<MovieView>(`/api/movies/${encodeMovieId(id)}`),
 
   patchMovie: (id: string, patch: Partial<MovieOverride>) =>

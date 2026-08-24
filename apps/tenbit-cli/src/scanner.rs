@@ -739,14 +739,33 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
 
     // Summary
     println!("{}", "✨ Sync complete!".bright_green().bold());
+    let tv_summary = if manifest.total_shows > 0 {
+        format!(
+            ", {} TV shows ({} episodes)",
+            manifest.total_shows.to_string().bright_yellow().bold(),
+            manifest.total_episodes.to_string().bright_cyan()
+        )
+    } else {
+        String::new()
+    };
+    let tv_log = if manifest.total_shows > 0 {
+        format!(
+            ", {} TV shows ({} episodes)",
+            manifest.total_shows, manifest.total_episodes
+        )
+    } else {
+        String::new()
+    };
     println!(
-        "   {} movies, {} total",
+        "   {} movies{}, {} total",
         manifest.total_movies.to_string().bright_yellow().bold(),
+        tv_summary,
         format_bytes(manifest.total_size).bright_cyan()
     );
     log::emit_line(format!(
-        "✨ Sync complete! {} movies, {} total",
+        "✨ Sync complete! {} movies{}, {} total",
         manifest.total_movies,
+        tv_log,
         format_bytes(manifest.total_size)
     ));
 

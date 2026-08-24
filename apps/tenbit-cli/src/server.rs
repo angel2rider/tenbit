@@ -442,6 +442,8 @@ pub struct StatusResponse {
 pub struct ManifestSummary {
     pub generated_at: String,
     pub total_movies: usize,
+    pub total_shows: usize,
+    pub total_episodes: usize,
     pub total_size: u64,
 }
 
@@ -672,6 +674,8 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/commands", get(commands_handler))
         .route("/movies", get(movies_handler))
         .route("/movies/{*rest}", axum::routing::any(movies_router))
+        .route("/shows", get(shows_handler))
+        .route("/shows/{*rest}", get(show_detail_handler))
         .route("/tmdb/search", get(tmdb_search_handler))
         .route("/tmdb/rematch", post(tmdb_rematch_handler))
         .route("/analyze", post(analyze_handler))
@@ -889,6 +893,8 @@ async fn status_handler(
         manifest: manifest.as_ref().map(|m| ManifestSummary {
             generated_at: m.generated_at.clone(),
             total_movies: m.total_movies,
+            total_shows: m.total_shows,
+            total_episodes: m.total_episodes,
             total_size: m.total_size,
         }),
         sync,
@@ -1273,6 +1279,62 @@ async fn movies_handler() -> Response {
         manifest_generated_at: Some(manifest.generated_at),
     })
     .into_response()
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShowsResponse {
+    pub shows: Vec<crate::manifest::TvShow>,
+    pub total: usize,
+    pub manifest_generated_at: Option<String>,
+}
+
+async fn shows_handler() -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "manifest.json not found — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    let total = manifest.shows.len();
+    Json(ShowsResponse {
+        shows: manifest.shows,
+        total,
+        manifest_generated_at: Some(manifest.generated_at),
+    })
+    .into_response()
+}
+
+async fn show_detail_handler(AxPath(rest): AxPath<Vec<String>>) -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "manifest.json not found — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    let id = rest.join("/");
+    let id_clean = id.trim().to_lowercase();
+    let show = manifest.shows.into_iter().find(|s| {
+        s.id.to_lowercase() == id_clean || s.title.to_lowercase() == id_clean
+    });
+
+    match show {
+        Some(s) => Json(serde_json::json!({ "show": s })).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": format!("TV show '{}' not found", id) })),
+        )
+            .into_response(),
+    }
 }
 
 /// Unified handler for `/api/movies/{*rest}`.

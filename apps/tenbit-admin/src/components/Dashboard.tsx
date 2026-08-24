@@ -292,7 +292,25 @@ export default function Dashboard({
     <div className="space-y-6">
       {/* Status cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard label="Movies" value={manifest ? String(manifest.total_movies) : '—'} sub={manifest ? `${formatBytes(manifest.total_size)}` : 'run a sync'} />
+        <StatCard
+          label="Library"
+          value={
+            manifest
+              ? `${manifest.total_movies} film${manifest.total_movies === 1 ? '' : 's'}${
+                  (manifest.total_shows ?? 0) > 0
+                    ? ` · ${manifest.total_shows} show${(manifest.total_shows ?? 0) === 1 ? '' : 's'}`
+                    : ''
+                }`
+              : '—'
+          }
+          sub={
+            manifest
+              ? `${formatBytes(manifest.total_size)}${
+                  (manifest.total_episodes ?? 0) > 0 ? ` · ${manifest.total_episodes} eps` : ''
+                }`
+              : 'run a sync'
+          }
+        />
         <StatCard label="Last sync" value={manifest ? timeAgo(manifest.generated_at) : 'never'} sub={manifest ? new Date(manifest.generated_at).toLocaleTimeString() : ''} />
         <StatCard
           label="Environment"
