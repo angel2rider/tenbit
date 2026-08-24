@@ -546,7 +546,17 @@ function sanitizeManifest(manifest: any): any {
  * caller falls back to KV/bucket.
  */
 async function fetchManifestFromD1(db: any): Promise<any> {
-  const [metaRes, movieRes, versionRes, audioRes, subRes] = await db.batch([
+  const [
+    metaRes,
+    movieRes,
+    versionRes,
+    audioRes,
+    subRes,
+    showRes,
+    seasonRes,
+    episodeRes,
+    epVersionRes,
+  ] = await db.batch([
     db.prepare("SELECT key, value FROM meta"),
     db.prepare("SELECT * FROM movies ORDER BY sort_order"),
     db.prepare("SELECT * FROM versions ORDER BY movie_id, sort_order"),
@@ -556,6 +566,10 @@ async function fetchManifestFromD1(db: any): Promise<any> {
     db.prepare(
       "SELECT owner_type, owner_id, idx, language, codec, is_default, forced, vtt_url FROM subtitle_tracks"
     ),
+    db.prepare("SELECT * FROM shows ORDER BY sort_order"),
+    db.prepare("SELECT * FROM seasons ORDER BY show_id, sort_order, season_number"),
+    db.prepare("SELECT * FROM episodes ORDER BY show_id, season_number, sort_order, episode_number"),
+    db.prepare("SELECT * FROM episode_versions ORDER BY episode_id, sort_order"),
   ]);
 
   const meta = new Map<string, string>();
@@ -640,12 +654,110 @@ async function fetchManifestFromD1(db: any): Promise<any> {
     };
   });
 
+  const showRows = showRes?.results || [];
+  const seasonRows = seasonRes?.results || [];
+  const episodeRows = episodeRes?.results || [];
+  const epVersionRows = epVersionRes?.results || [];
+
+  const shows = showRows.map((s: any) => {
+    const seasons = seasonRows
+      .filter((sn: any) => sn.show_id === s.id)
+      .map((sn: any) => {
+        const episodes = episodeRows
+          .filter((e: any) => e.show_id === s.id && e.season_number === sn.season_number)
+          .map((e: any) => {
+            const versions = epVersionRows
+              .filter((ev: any) => ev.episode_id === e.id)
+              .map((ev: any) => ({
+                id: ev.id,
+                label: ev.label,
+                stream: ev.stream,
+                resolution: ev.resolution,
+                codec: ev.codec,
+                bitrate: ev.bitrate,
+                fps: ev.fps,
+                hdr: !!ev.hdr,
+                dolbyVision: !!ev.dolby_vision,
+                container: ev.container,
+                fileSize: ev.file_size,
+                audioTracks: audioRows
+                  .filter((a: any) => a.owner_type === "episode_version" && a.owner_id === ev.id)
+                  .map(toAudio),
+                subtitleTracks: subRows
+                  .filter((sub: any) => sub.owner_type === "episode_version" && sub.owner_id === ev.id)
+                  .map(toSub),
+                badges: JSON.parse(ev.badges || "[]"),
+              }));
+
+            return {
+              id: e.id,
+              episodeNumber: e.episode_number,
+              seasonNumber: e.season_number,
+              title: e.title,
+              overview: e.overview,
+              airDate: e.air_date,
+              stillPath: e.still_path,
+              tmdbStillUrl: e.tmdb_still_url,
+              rating: e.rating,
+              duration: e.duration,
+              resolution: e.resolution,
+              codec: e.codec,
+              bitrate: e.bitrate,
+              fps: e.fps,
+              hdr: !!e.hdr,
+              dolbyVision: !!e.dolby_vision,
+              container: e.container,
+              fileSize: e.file_size,
+              stream: e.stream,
+              audioTracks: audioRows
+                .filter((a: any) => a.owner_type === "episode" && a.owner_id === e.id)
+                .map(toAudio),
+              subtitleTracks: subRows
+                .filter((sub: any) => sub.owner_type === "episode" && sub.owner_id === e.id)
+                .map(toSub),
+              badges: JSON.parse(e.badges || "[]"),
+              versions,
+            };
+          });
+
+        return {
+          seasonNumber: sn.season_number,
+          title: sn.title || `Season ${sn.season_number}`,
+          overview: sn.overview,
+          poster: sn.poster,
+          tmdbPosterUrl: sn.tmdb_poster_url,
+          episodes,
+        };
+      });
+
+    return {
+      id: s.id,
+      title: s.title,
+      firstAirYear: s.first_air_year,
+      overview: s.overview,
+      poster: s.poster,
+      backdrop: s.backdrop,
+      tmdbId: s.tmdb_id,
+      genres: s.genres ? JSON.parse(s.genres) : null,
+      rating: s.rating,
+      tmdbPosterUrl: s.tmdb_poster_url,
+      tmdbBackdropUrl: s.tmdb_backdrop_url,
+      badges: JSON.parse(s.badges || "[]"),
+      seasons,
+    };
+  });
+
+  const totalEpisodes = shows.reduce((sum: number, s: any) => sum + (s.seasons || []).reduce((sSum: number, sn: any) => sSum + (sn.episodes || []).length, 0), 0);
+
   return {
     version: Number(meta.get("manifest_version") || 1),
     generated_at: meta.get("generated_at") || "",
     total_movies: Number(meta.get("total_movies") || movies.length),
+    total_shows: Number(meta.get("total_shows") || shows.length),
+    total_episodes: Number(meta.get("total_episodes") || totalEpisodes),
     total_size: Number(meta.get("total_size") || 0),
     movies,
+    shows,
   };
 }
 

@@ -2067,8 +2067,11 @@ mod tests {
             version: 1,
             generated_at: String::new(),
             total_movies: 1,
+            total_shows: 0,
+            total_episodes: 0,
             total_size: 0,
             movies: vec![m],
+            shows: vec![],
         };
         let files = vec![VidmolyFile {
             file_code: "abc123".into(),
@@ -2096,8 +2099,11 @@ mod tests {
             version: 1,
             generated_at: String::new(),
             total_movies: 1,
+            total_shows: 0,
+            total_episodes: 0,
             total_size: 0,
             movies: vec![m],
+            shows: vec![],
         };
         let files = vec![
             VidmolyFile {
@@ -2134,31 +2140,31 @@ mod tests {
         );
     }
 
+    static ENV_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
-    fn upload_source_url_signs_when_secret_is_set() {
+    fn upload_source_url_signed_and_unsigned() {
+        let _lock = ENV_MUTEX.lock().unwrap();
+
+        // 1. Signed mode
         std::env::set_var("STREAM_SIGNING_SECRET", "test-secret");
         std::env::set_var("TENBIT_WORKER_URL", "https://worker.example");
-        let mut m = movie("Test", "My Movie.mkv", "1920x1080");
+        let m = movie("Test", "My Movie.mkv", "1920x1080");
         let url = upload_source_url(&m, None);
         // Signed form: /api/dl/<encoded path>?expires=...&sig=<64 hex>
         assert!(url.starts_with("https://worker.example/api/dl/My%20Movie.mkv?expires="));
         let after = url.split("sig=").nth(1).unwrap_or("");
         assert_eq!(after.len(), 64);
-        // Sig covers `<stream>:<expires>` — recompute and compare.
         let expires = url.split("expires=").nth(1).unwrap().split('&').next().unwrap();
         let expected = hmac_sha256_hex("test-secret", &format!("My Movie.mkv:{}", expires));
         assert_eq!(after, expected);
-        std::env::remove_var("STREAM_SIGNING_SECRET");
-        std::env::remove_var("TENBIT_WORKER_URL");
-    }
 
-    #[test]
-    fn upload_source_url_unsigned_without_secret() {
+        // 2. Unsigned mode
         std::env::remove_var("STREAM_SIGNING_SECRET");
         std::env::remove_var("TENBIT_WORKER_URL");
-        let m = movie("Test", "plain.mkv", "1920x1080");
-        let url = upload_source_url(&m, None);
-        assert_eq!(url, "https://tenbit.dpdns.org/api/dl/plain.mkv");
+        let m_plain = movie("Test", "plain.mkv", "1920x1080");
+        let url_plain = upload_source_url(&m_plain, None);
+        assert_eq!(url_plain, "https://tenbit.dpdns.org/api/dl/plain.mkv");
     }
 
     #[test]
@@ -2185,8 +2191,11 @@ mod tests {
             version: 1,
             generated_at: String::new(),
             total_movies: 1,
+            total_shows: 0,
+            total_episodes: 0,
             total_size: 0,
             movies: vec![m],
+            shows: vec![],
         };
         // A genuine 1080p file wrongly linked to the 4K slot.
         let files = vec![VidmolyFile {
@@ -2219,8 +2228,11 @@ mod tests {
             version: 1,
             generated_at: String::new(),
             total_movies: 1,
+            total_shows: 0,
+            total_episodes: 0,
             total_size: 0,
             movies: vec![m2],
+            shows: vec![],
         };
         let files2 = vec![VidmolyFile {
             file_code: "def456".into(),

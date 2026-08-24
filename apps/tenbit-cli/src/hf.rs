@@ -274,45 +274,141 @@ pub struct TvEpisodeFile {
     pub video_files: Vec<VideoFile>,
 }
 
-fn is_season_folder(name: &str) -> bool {
-    extract_season_from_folder(name).is_some()
-}
-
 fn extract_season_from_folder(name: &str) -> Option<u32> {
     let lower = name.trim().to_lowercase();
+    // 1. "Season 01" / "Season1"
     if let Some(rest) = lower.strip_prefix("season") {
         let trimmed = rest.trim_matches(|c: char| !c.is_ascii_digit());
         if let Ok(num) = trimmed.parse::<u32>() {
             return Some(num);
         }
     }
+    // 2. "S1" / "S02"
     if let Some(rest) = lower.strip_prefix('s') {
         if let Ok(num) = rest.trim().parse::<u32>() {
+            return Some(num);
+        }
+    }
+    // 3. Embedded "S01" / "S1" tag in folder name (e.g. "Reacher.S01.2160p...")
+    let re_s = regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])[sS](\d{1,2})(?:[.\s_\-\)\]]|$)").ok()?;
+    if let Some(caps) = re_s.captures(&lower) {
+        if let Ok(num) = caps[1].parse::<u32>() {
             return Some(num);
         }
     }
     None
 }
 
-fn clean_show_name(name: &str) -> String {
-    let mut cleaned = name.replace(['.', '_'], " ");
-    // Strip trailing year in parenthesis e.g. "Loki (2021)" -> "Loki"
-    if let Some(idx) = cleaned.rfind('(') {
-        if let Some(end_idx) = cleaned[idx..].find(')') {
-            let inside = &cleaned[idx + 1..idx + end_idx];
-            if inside.len() == 4 && inside.chars().all(|c| c.is_ascii_digit()) {
-                cleaned = cleaned[..idx].trim().to_string();
+/// Extract a clean TV show title from a filename or folder name.
+/// Matches the movie extraction logic by stripping site prefixes, season tags,
+/// release groups, codecs, and scene quality markers.
+pub fn clean_show_name(raw: &str) -> String {
+    // Strip file extension only if it's a known video/archive extension
+    let name = if let Some((base, ext)) = raw.rsplit_once('.') {
+        let ext_lower = ext.to_lowercase();
+        if matches!(ext_lower.as_str(), "mkv" | "mp4" | "avi" | "mov" | "webm" | "m4v" | "ts" | "zip" | "rar") {
+            base
+        } else {
+            raw
+        }
+    } else {
+        raw
+    };
+
+    // Normalize: replace underscores and dots with spaces
+    let mut normalized = name.replace(['.', '_'], " ");
+    let mut lower = normalized.to_lowercase();
+
+    // Step 1: Remove site prefixes like "www.1TamilMV.cards - TITLE..."
+    if let Some(pos) = lower.find(" - ") {
+        let prefix = &lower[..pos];
+        if prefix.starts_with("www.")
+            || prefix.contains("1tamilmv")
+            || prefix.contains("tamilyogi")
+            || prefix.contains("isaimini")
+            || prefix.contains("moviesda")
+            || prefix.contains("todaypk")
+        {
+            normalized = normalized[pos + 3..].trim().to_string();
+            lower = normalized.to_lowercase();
+        }
+    }
+
+    // Step 2: Strip season/episode markers (e.g. "S01", "S01E01", "Season 1", "1x01")
+    if let Ok(re_season) = regex::Regex::new(r"(?i)(?:^|\s)(?:s\d{1,2}(?:[.\s_\-]*e\d{1,3})?|season\s*\d{1,2}|\d{1,2}x\d{1,3})(?:\s|$)") {
+        if let Some(mat) = re_season.find(&normalized) {
+            let prefix = normalized[..mat.start()].trim();
+            if !prefix.is_empty() {
+                normalized = prefix.to_string();
+                lower = normalized.to_lowercase();
             }
         }
     }
-    // Clean up multiple spaces
-    let parts: Vec<&str> = cleaned.split_whitespace().collect();
-    parts.join(" ")
-}
 
-fn extract_show_name_from_filename(filename: &str, end_idx: usize) -> String {
-    let prefix = &filename[..end_idx];
-    clean_show_name(prefix)
+    // Step 3: Look for (YYYY) pattern
+    if let Some(paren_pos) = normalized.find('(') {
+        if let Some(close_paren) = normalized[paren_pos..].find(')') {
+            let inner = &normalized[paren_pos + 1..paren_pos + close_paren];
+            if inner.len() == 4 && inner.chars().all(|c| c.is_ascii_digit()) {
+                let show = normalized[..paren_pos].trim();
+                if !show.is_empty() {
+                    normalized = show.to_string();
+                    lower = normalized.to_lowercase();
+                }
+            }
+        }
+    }
+
+    // Step 4: Look for standalone 4-digit year
+    for year in (1900u32..=max_plausible_year()).rev() {
+        let year_str = year.to_string();
+        let spaced = format!(" {} ", year_str);
+        if let Some(pos) = lower.find(&spaced) {
+            let show = normalized[..pos].trim();
+            if !show.is_empty() {
+                normalized = show.to_string();
+                lower = normalized.to_lowercase();
+            }
+            break;
+        }
+        if let Some(pos) = lower.rfind(&format!(" {}", year_str)) {
+            if pos + 5 == lower.len() {
+                let show = normalized[..pos].trim();
+                if !show.is_empty() {
+                    normalized = show.to_string();
+                    lower = normalized.to_lowercase();
+                }
+                break;
+            }
+        }
+    }
+
+    // Step 5: Split on known quality/release markers
+    let markers = [
+        " true web-dl", " true_web", " web-dl", " webrip", " bluray", " bdrip", " remux",
+        " 1080p", " 2160p", " 720p", " 480p", " 4k",
+        " amzn", " amazon", " nf ", " netflix", " dsnp", " disney",
+        " hdrip", " hq ", " hc ", " hdr",
+        " x264", " x265", " hevc", " avc", " av1",
+        " [", " -",
+    ];
+
+    let mut earliest_pos = normalized.len();
+    for marker in &markers {
+        if let Some(pos) = lower.find(marker) {
+            if pos < earliest_pos && pos > 0 {
+                earliest_pos = pos;
+            }
+        }
+    }
+
+    if earliest_pos < normalized.len() {
+        normalized = normalized[..earliest_pos].trim().to_string();
+    }
+
+    // Clean up whitespace
+    let parts: Vec<&str> = normalized.split_whitespace().collect();
+    parts.join(" ")
 }
 
 /// Try to parse TV show episode information from a file path
@@ -327,20 +423,25 @@ pub fn parse_episode_info(file_path: &str) -> Option<ParsedEpisode> {
         let s_num: u32 = caps.get(1)?.as_str().parse().ok()?;
         let e_num: u32 = caps.get(2)?.as_str().parse().ok()?;
 
-        let show_name = if parts.len() >= 2 {
+        let fn_prefix = &filename[..caps.get(0)?.start()];
+        let fn_cleaned = clean_show_name(fn_prefix);
+
+        let show_name = if !fn_cleaned.is_empty() {
+            fn_cleaned
+        } else if parts.len() >= 2 {
             let parent = parts[parts.len() - 2];
-            if is_season_folder(parent) && parts.len() >= 3 {
-                parts[parts.len() - 3].to_string()
-            } else if !is_season_folder(parent) {
-                parent.to_string()
+            let p_cleaned = clean_show_name(parent);
+            if !p_cleaned.is_empty() {
+                p_cleaned
+            } else if parts.len() >= 3 {
+                clean_show_name(parts[parts.len() - 3])
             } else {
-                extract_show_name_from_filename(filename, caps.get(0)?.start())
+                "Unknown Show".to_string()
             }
         } else {
-            extract_show_name_from_filename(filename, caps.get(0)?.start())
+            "Unknown Show".to_string()
         };
 
-        let show_name = clean_show_name(&show_name);
         if !show_name.is_empty() {
             return Some(ParsedEpisode {
                 show_name,
@@ -358,20 +459,25 @@ pub fn parse_episode_info(file_path: &str) -> Option<ParsedEpisode> {
         let s_num: u32 = caps.get(1)?.as_str().parse().ok()?;
         let e_num: u32 = caps.get(2)?.as_str().parse().ok()?;
 
-        let show_name = if parts.len() >= 2 {
+        let fn_prefix = &filename[..caps.get(0)?.start()];
+        let fn_cleaned = clean_show_name(fn_prefix);
+
+        let show_name = if !fn_cleaned.is_empty() {
+            fn_cleaned
+        } else if parts.len() >= 2 {
             let parent = parts[parts.len() - 2];
-            if is_season_folder(parent) && parts.len() >= 3 {
-                parts[parts.len() - 3].to_string()
-            } else if !is_season_folder(parent) {
-                parent.to_string()
+            let p_cleaned = clean_show_name(parent);
+            if !p_cleaned.is_empty() {
+                p_cleaned
+            } else if parts.len() >= 3 {
+                clean_show_name(parts[parts.len() - 3])
             } else {
-                extract_show_name_from_filename(filename, caps.get(0)?.start())
+                "Unknown Show".to_string()
             }
         } else {
-            extract_show_name_from_filename(filename, caps.get(0)?.start())
+            "Unknown Show".to_string()
         };
 
-        let show_name = clean_show_name(&show_name);
         if !show_name.is_empty() {
             return Some(ParsedEpisode {
                 show_name,
@@ -390,12 +496,22 @@ pub fn parse_episode_info(file_path: &str) -> Option<ParsedEpisode> {
             let re_ep = regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])(?:ep|episode|e)[.\s_\-]*(\d{1,3})(?:[.\s_\-\)\]]|$)").ok()?;
             if let Some(caps) = re_ep.captures(filename) {
                 let e_num: u32 = caps.get(1)?.as_str().parse().ok()?;
-                let show_name = if parts.len() >= 3 {
-                    parts[parts.len() - 3].to_string()
+                let fn_prefix = &filename[..caps.get(0)?.start()];
+                let fn_cleaned = clean_show_name(fn_prefix);
+
+                let show_name = if !fn_cleaned.is_empty() {
+                    fn_cleaned
                 } else {
-                    extract_show_name_from_filename(filename, caps.get(0)?.start())
+                    let p_cleaned = clean_show_name(parent);
+                    if !p_cleaned.is_empty() {
+                        p_cleaned
+                    } else if parts.len() >= 3 {
+                        clean_show_name(parts[parts.len() - 3])
+                    } else {
+                        "Unknown Show".to_string()
+                    }
                 };
-                let show_name = clean_show_name(&show_name);
+
                 if !show_name.is_empty() {
                     return Some(ParsedEpisode {
                         show_name,
@@ -912,4 +1028,42 @@ pub struct VideoFile {
     pub path: String,
     pub filename: String,
     pub size: Option<u64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_reacher_episode() {
+        let path = "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E05.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv";
+        let parsed = parse_episode_info(path).expect("Should parse reacher episode");
+        assert_eq!(parsed.show_name, "Reacher");
+        assert_eq!(parsed.season_number, 1);
+        assert_eq!(parsed.episode_number, 5);
+    }
+
+    #[test]
+    fn test_parse_various_tv_formats() {
+        let raw = "Stranger.Things";
+        println!("CLEANED: '{}'", clean_show_name(raw));
+        let p1 = "Stranger Things/Season 04/Stranger.Things.S04E01.1080p.mkv";
+        let res1 = parse_episode_info(p1).unwrap();
+        println!("RES1: '{:?}'", res1);
+        assert_eq!(res1.show_name, "Stranger Things");
+        assert_eq!(res1.season_number, 4);
+        assert_eq!(res1.episode_number, 1);
+
+        let p2 = "Chernobyl/1x01.mkv";
+        let res2 = parse_episode_info(p2).unwrap();
+        assert_eq!(res2.show_name, "Chernobyl");
+        assert_eq!(res2.season_number, 1);
+        assert_eq!(res2.episode_number, 1);
+
+        let p3 = "Loki.S01E02.2160p.WEB-DL.mkv";
+        let res3 = parse_episode_info(p3).unwrap();
+        assert_eq!(res3.show_name, "Loki");
+        assert_eq!(res3.season_number, 1);
+        assert_eq!(res3.episode_number, 2);
+    }
 }

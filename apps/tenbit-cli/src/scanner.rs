@@ -574,24 +574,63 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         );
     }
 
-    // Probe TV show episode files
+    // Probe TV show episode files in parallel via CDN
     let mut tv_probe_map: HashMap<String, ProbeResult> = HashMap::new();
     if !tv_show_folders.is_empty() {
         println!("  {}", "3.5/4 Probing TV episode files via CDN...".bright_white());
-        log::emit_line("Probing TV episode files via CDN...".to_string());
+        log::emit_line("3.5/4 Probing TV episode files via CDN...".to_string());
+
+        let mut tv_videos = Vec::new();
         for show in &tv_show_folders {
             for season in &show.seasons {
                 for ep in &season.episodes {
                     for video in &ep.video_files {
-                        if let Ok(cdn_url) = hf.get_cdn_url(&video.path).await {
-                            if let Ok(result) = probe::probe_url(&cdn_url).await {
-                                tv_probe_map.insert(video.path.clone(), result);
-                            }
-                        }
+                        tv_videos.push(video.clone());
                     }
                 }
             }
         }
+
+        let tv_pb = ProgressBar::new(tv_videos.len() as u64);
+        tv_pb.set_style(
+            ProgressStyle::default_bar()
+                .template("    {spinner:.green} [{bar:40.cyan/blue}] {pos}/{len} {msg}")
+                .unwrap(),
+        );
+        let tv_pb = Arc::new(tv_pb);
+        let mut tv_set = JoinSet::new();
+
+        for video in tv_videos {
+            let sem = probe_semaphore.clone();
+            let pb = tv_pb.clone();
+            let hf = hf.clone();
+
+            tv_set.spawn(async move {
+                let _permit = sem.acquire_owned().await.unwrap();
+                let probe = match hf.get_cdn_url(&video.path).await {
+                    Ok(cdn_url) => match probe::probe_url(&cdn_url).await {
+                        Ok(res) => Some(res),
+                        Err(e) => {
+                            log::emit_line(format!("~ TV probe fallback for {}: {}", video.path, e));
+                            None
+                        }
+                    },
+                    Err(e) => {
+                        log::emit_line(format!("~ TV CDN URL failed for {}: {}", video.path, e));
+                        None
+                    }
+                };
+                pb.inc(1);
+                (video.path, probe)
+            });
+        }
+
+        while let Some(res) = tv_set.join_next().await {
+            if let Ok((path, Some(probe))) = res {
+                tv_probe_map.insert(path, probe);
+            }
+        }
+        tv_pb.finish_with_message("done");
     }
 
     let all_shows = build_tv_shows(&tv_show_folders, &tv_probe_map, tmdb.as_ref().as_ref()).await;
@@ -1426,6 +1465,7 @@ fn build_episode_version(video: &VideoFile, probe: Option<&ProbeResult>, idx: us
         } else {
             format!("{}-{}", res_label.to_lowercase(), idx + 1)
         };
+        let badges = hf::badges_from_metadata(&meta);
 
         crate::manifest::EpisodeVersion {
             id: version_id,
@@ -1441,7 +1481,7 @@ fn build_episode_version(video: &VideoFile, probe: Option<&ProbeResult>, idx: us
             fileSize: video.size.unwrap_or(0),
             audioTracks: vec![],
             subtitleTracks: vec![],
-            badges: vec![],
+            badges,
         }
     }
 }
@@ -1522,7 +1562,10 @@ pub async fn build_tv_shows(
                 }
 
                 if let Some(first_v) = versions.first() {
-                    let ep_duration = tmdb_ep.and_then(|e| e.runtime).map(|m| m * 60).unwrap_or(0);
+                    let probe_dur = ep_file.video_files.iter().find_map(|v| {
+                        probe_map.get(&v.path).and_then(|p| p.format.duration).map(|d| d as u32)
+                    });
+                    let ep_duration = probe_dur.or(tmdb_ep.and_then(|e| e.runtime).map(|m| m * 60)).unwrap_or(0);
 
                     episodes.push(crate::manifest::TvEpisode {
                         id: ep_id,
