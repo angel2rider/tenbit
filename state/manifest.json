@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generated_at": "2026-08-16T09:04:37.400431808+00:00",
-  "total_movies": 62,
-  "total_size": 1052156697651,
+  "generated_at": "2026-08-24T10:52:06.572683+00:00",
+  "total_movies": 63,
+  "total_size": 1119146095263,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -8876,6 +8876,280 @@
           "badges": [
             "1080p",
             "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+      "title": "Reacher S01",
+      "year": 0,
+      "duration": 0,
+      "resolution": "3840x2160",
+      "codec": "HEVC",
+      "bitrate": 0,
+      "fps": 0.0,
+      "hdr": true,
+      "dolbyVision": false,
+      "container": "mkv",
+      "fileSize": 9233220638,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "EAC3",
+          "language": "und",
+          "channels": 6,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "4K",
+        "HDR10",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "2160p-hdr-ba85",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 9233220638,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-31a0",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E02.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 9064841747,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-e58f",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E03.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 8106910286,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-8e3a",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E04.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 7875339168,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-b601",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E05.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 8348927061,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-543c",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E06.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 8305574214,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-b18b",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E07.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 7077956002,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-hdr-d706",
+          "label": "4K HDR",
+          "stream": "Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com/Reacher.S01E08.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mkv",
+          "fileSize": 8976628496,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
