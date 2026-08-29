@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-08-29T05:17:53.125378734+00:00",
+  "generated_at": "2026-08-29T05:19:31.562071842+00:00",
   "total_movies": 62,
   "total_shows": 3,
   "total_episodes": 214,
@@ -40808,7 +40808,7 @@
       "rating": 8.393,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/acYXu4KaDj1NIkMgObnhe4C4a0T.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/q3pCsNvJ7CmdJUz2sJEEUY3pOPC.jpg",
-      "trailer": null,
+      "trailer": "trailers/the-mentalist.mp4",
       "badges": [
         "1080p",
         "HEVC"
