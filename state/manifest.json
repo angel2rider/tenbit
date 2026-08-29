@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-08-28T10:40:30.627548470+00:00",
+  "generated_at": "2026-08-29T05:17:53.125378734+00:00",
   "total_movies": 62,
   "total_shows": 3,
   "total_episodes": 214,
@@ -18073,7 +18073,7 @@
       "rating": 8.436,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/in1R2dDc421JxsoRWaIIAqVI2KE.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/n6vVs6z8obNbExdD3QHTr4Utu1Z.jpg",
-      "trailer": null,
+      "trailer": "trailers/the-boys.mp4",
       "badges": [
         "720p",
         "HEVC"
