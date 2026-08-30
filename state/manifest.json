@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-08-30T16:43:17.634259216+00:00",
+  "generated_at": "2026-08-30T16:45:38.633076437+00:00",
   "total_movies": 62,
   "total_shows": 5,
   "total_episodes": 536,
@@ -13652,7 +13652,7 @@
       "rating": 8.95,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
-      "trailer": null,
+      "trailer": "trailers/breaking-bad.mp4",
       "badges": [
         "1080p",
         "HEVC"
@@ -20173,7 +20173,7 @@
       "rating": 8.414,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/m3Jev59mJLyUp5bXhY5SVfIBZI0.jpg",
-      "trailer": null,
+      "trailer": "trailers/friends.mp4",
       "badges": [
         "1080p",
         "HEVC"
@@ -75821,7 +75821,7 @@
       "rating": 8.47,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/2OMB0ynKlyIenMJWI2Dy9IWT4c.jpg",
-      "trailer": null,
+      "trailer": "trailers/game-of-thrones.mp4",
       "badges": [
         "1080p",
         "720p",
