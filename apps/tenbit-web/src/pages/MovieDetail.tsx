@@ -597,11 +597,11 @@ export default function MovieDetail() {
             {/* Title + Rating */}
             <div className="flex items-start justify-between gap-4 mb-4">
               <motion.h1
-                initial={{ opacity: 0, y: 20, letterSpacing: '0.1em' }}
-                animate={{ opacity: 1, y: 0, letterSpacing: 'normal' }}
-                transition={{ delay: 0.25, duration: 0.9, ease: CINEMATIC_EASE }}
-                className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-[color:var(--theme-text)] tracking-tight leading-[1.06]"
-                style={{ textShadow: '0 2px 30px rgba(0,0,0,0.4)' }}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.25, duration: 0.8, ease: CINEMATIC_EASE }}
+                className="font-sans text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.04]"
+                style={{ textShadow: '0 4px 40px rgba(0,0,0,0.8)' }}
               >
                 {movie.title}
               </motion.h1>
@@ -610,13 +610,17 @@ export default function MovieDetail() {
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.4, duration: 0.5 }}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl shadow-lg"
-                  style={{ backgroundColor: 'rgba(200, 148, 92, 0.1)', border: '1px solid rgba(200, 148, 92, 0.15)' }}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl shadow-xl backdrop-blur-xl"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%), rgba(18, 18, 24, 0.7)',
+                    border: '1px solid rgba(207, 167, 110, 0.3)',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.5)',
+                  }}
                 >
-                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--theme-accent, #c8945c)' }}>
+                  <svg className="w-4 h-4 text-[#cfa76e]" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                   </svg>
-                  <span className="text-sm font-bold" style={{ color: 'var(--theme-accent, #c8945c)' }}>{movie.rating.toFixed(1)}</span>
+                  <span className="text-sm font-black text-[#cfa76e]">{movie.rating.toFixed(1)}</span>
                 </motion.div>
               )}
             </div>
@@ -626,7 +630,7 @@ export default function MovieDetail() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35, duration: 0.6 }}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)' }}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)' }}
             >
               {movie.year > 0 && <span className="font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>{movie.year}</span>}
               {movie.duration > 0 && <><span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>/</span><span>{formatDuration(movie.duration)}</span></>}
@@ -635,6 +639,7 @@ export default function MovieDetail() {
                   <span className="truncate">{movie.genres.slice(0, 3).join(', ')}</span>
                 </>
               )}
+              <PlaybackSuitabilityCard video={specs} />
             </motion.div>
 
             {/* === VERSION SELECTOR — premium chips === */}
@@ -666,13 +671,13 @@ export default function MovieDetail() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.5 + vi * 0.08, duration: 0.4 }}
                         onClick={() => setSelectedVersionId(version.id)}
-                        className="group relative flex flex-col items-start gap-1.5 p-4 rounded-2xl border transition-all duration-400 min-w-[180px] overflow-hidden"
+                        className={`group relative flex flex-col items-start gap-1.5 p-4 rounded-2xl min-w-[180px] overflow-hidden transition-all duration-300 ${
+                          isActive ? 'apple-glass-strong !border-[#c8945c]/50' : 'apple-glass hover:!border-white/30'
+                        }`}
                         style={{
-                          backgroundColor: isActive ? 'color-mix(in srgb, var(--theme-accent, #c8945c) 8%, transparent)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 1.5%, transparent)',
-                          borderColor: isActive ? 'color-mix(in srgb, var(--theme-accent, #c8945c) 30%, transparent)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                          boxShadow: isActive ? '0 4px 20px color-mix(in srgb, var(--theme-accent, #c8945c) 8%, transparent), inset 0 1px 0 rgba(255,255,255,0.03)' : 'none',
+                          boxShadow: isActive ? '0 12px 30px rgba(200, 148, 92, 0.2), inset 0 1.5px 1px rgba(255,255,255,0.4)' : undefined,
                         }}
-                        whileHover={!isActive ? { y: -2, backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3.5%, transparent)', borderColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)' } : undefined}
+                        whileHover={{ y: -2 }}
                         whileTap={{ scale: 0.98 }}
                       >
                         {/* Glow indicator for active */}
@@ -682,17 +687,16 @@ export default function MovieDetail() {
                             className="absolute inset-0 pointer-events-none"
                             initial={false}
                             style={{
-                              background: 'radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-accent, #c8945c) 8%, transparent) 0%, transparent 80%)',
+                              background: 'radial-gradient(ellipse at 50% 0%, rgba(200, 148, 92, 0.15) 0%, transparent 80%)',
                             }}
                           />
                         )}
                         <div className="flex items-center gap-2 w-full relative z-10">
-                          <span className="text-lg font-bold tracking-tight" style={{ color: isActive ? 'var(--theme-text, #f0ede8)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 45%, transparent)' }}>
+                          <span className="text-lg font-bold tracking-tight" style={{ color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.65)' }}>
                             {resolutionLabel(version.resolution)}
                           </span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold" style={{
-                            backgroundColor: version.hdr ? 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 2%, transparent)',
-                            color: version.hdr ? 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)',
+                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold apple-glass-capsule !p-0.5 !px-1.5" style={{
+                            color: version.hdr ? '#e6be8a' : 'rgba(255, 255, 255, 0.5)',
                           }}>
                             {version.hdr ? (version.dolbyVision ? 'DV' : 'HDR') : 'SDR'}
                           </span>
@@ -700,15 +704,14 @@ export default function MovieDetail() {
                             <motion.svg
                               initial={{ scale: 0 }}
                               animate={{ scale: 1 }}
-                              className="w-4 h-4 ml-auto relative z-10"
+                              className="w-4 h-4 ml-auto relative z-10 text-[#c8945c]"
                               viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                              style={{ color: 'var(--theme-accent, #c8945c)' }}
                             >
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                             </motion.svg>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] font-mono relative z-10" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}>
+                        <div className="flex items-center gap-2 text-[10px] font-mono relative z-10 text-white/40">
                           <span>{version.codec.toUpperCase()}</span>
                           <span>•</span>
                           <span>{formatFileSize(version.fileSize)}</span>
@@ -745,7 +748,7 @@ export default function MovieDetail() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.65, duration: 0.6 }}
-                className="text-base sm:text-lg leading-relaxed mb-5 max-w-2xl" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}
+                className="text-base sm:text-lg leading-relaxed mb-5 max-w-2xl text-white/70"
               >
                 {movie.overview}
               </motion.p>
@@ -760,31 +763,12 @@ export default function MovieDetail() {
                 className="flex flex-wrap gap-2 mb-6"
               >
                 {movie.genres.map((genre) => (
-                  <span key={genre} className="px-3 py-1.5 rounded-xl text-xs transition-all duration-400" style={{
-                    backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 2.5%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                    color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)',
-                    cursor: 'default',
-                  }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.borderColor = 'rgba(200, 148, 92, 0.15)';
-                      e.currentTarget.style.color = 'rgba(200, 148, 92, 0.45)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                      e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)';
-                    }}
-                  >
+                  <span key={genre} className="apple-glass-capsule text-xs text-white/60">
                     {genre}
                   </span>
                 ))}
               </motion.div>
             )}
-
-            {/* Playback Compatibility & Network Speed Check */}
-            <div className="mb-6">
-              <PlaybackSuitabilityCard video={specs} />
-            </div>
 
             {/* === PRIMARY ACTIONS — copy URL first, then browser preview,
                 then local players (VLC/IINA, then MPV) === */}
@@ -794,27 +778,18 @@ export default function MovieDetail() {
               transition={{ delay: 0.75, duration: 0.6 }}
               className="flex flex-col gap-4 mb-10"
             >
-              {/* Copy Stream URL — the main action (universal: paste into
-                  any player, any device) */}
+              {/* Copy Stream URL — the main action */}
               <div className="flex flex-wrap gap-3">
                 <button
                   onClick={handleCopyStreamUrl}
-                  className="group relative inline-flex items-center gap-3 px-8 py-4 font-semibold rounded-2xl overflow-hidden transition-all duration-500"
+                  className="group relative inline-flex items-center gap-3 px-8 py-4 font-semibold rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
                   style={{
-                    backgroundColor: 'var(--theme-accent, #c8945c)',
-                    color: '#0c0a09',
-                    boxShadow: '0 4px 20px color-mix(in srgb, var(--theme-accent, #c8945c) 18%, transparent)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-accent-light, #dbb07c) 100%, white)';
-                    e.currentTarget.style.boxShadow = '0 8px 28px color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--theme-accent, #c8945c)';
-                    e.currentTarget.style.boxShadow = '0 4px 20px color-mix(in srgb, var(--theme-accent, #c8945c) 18%, transparent)';
+                    background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
+                    color: '#060608',
+                    boxShadow: '0 10px 32px rgba(207, 167, 110, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8)',
                   }}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
                   <svg className="w-6 h-6 relative z-10 transition-transform duration-300 group-hover:scale-110" fill="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                   </svg>
@@ -827,63 +802,35 @@ export default function MovieDetail() {
                 </button>
               </div>
 
-              {/* Watch in Browser — the vidmoly 720p encode, a quick preview */}
+              {/* Watch in Browser */}
               <div className="flex flex-wrap gap-3">
                 <button
                   onClick={() => setShowWebPlayer(true)}
-                  className="group relative inline-flex items-center gap-3 px-6 py-3.5 font-semibold rounded-2xl transition-all duration-300"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                    color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 75%, transparent)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)';
-                    e.currentTarget.style.borderColor = 'rgba(200, 148, 92, 0.2)';
-                    e.currentTarget.style.color = 'var(--theme-text, #f0ede8)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                    e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)';
-                    e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 75%, transparent)';
-                  }}
+                  className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
                 >
-                  <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#cfa76e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   <span className="flex flex-col items-start">
-                    <span className="font-bold tracking-tight">Watch in Browser</span>
-                    <span className="text-[10px] font-medium uppercase tracking-widest opacity-50">
+                    <span className="font-bold tracking-tight text-white">Watch in Browser</span>
+                    <span className="text-[10px] font-medium uppercase tracking-widest text-white/50">
                       {movie.vidmoly?.canplay || selectedVersion?.vidmoly?.canplay ? 'Encoded Preview' : 'Preview'}
                     </span>
                   </span>
                 </button>
               </div>
 
-              {/* Desktop players — full quality in VLC / IINA */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] tracking-[0.15em] uppercase font-medium mr-1" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
+              {/* Desktop players — full quality in VLC / IINA / MPV */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[10px] tracking-[0.15em] uppercase font-bold text-white/35 mr-1 font-mono">
                   Open In
                 </span>
 
                 <a
                   href={`vlc://${launcherStreamUrl}`}
                   title="Open in VLC — the browser will ask to launch the app on first use"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                    color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 65%, transparent)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)';
-                    e.currentTarget.style.color = 'var(--theme-text, #f0ede8)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                    e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 65%, transparent)';
-                  }}
+                  className="apple-glass-capsule text-xs font-semibold text-white/80"
                 >
                   VLC
                 </a>
@@ -891,20 +838,7 @@ export default function MovieDetail() {
                 <a
                   href={`iina://weblink?url=${encodeURIComponent(launcherStreamUrl)}`}
                   title="Open in IINA"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                    color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 65%, transparent)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)';
-                    e.currentTarget.style.color = 'var(--theme-text, #f0ede8)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                    e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 65%, transparent)';
-                  }}
+                  className="apple-glass-capsule text-xs font-semibold text-white/80"
                 >
                   IINA
                 </a>
@@ -912,20 +846,7 @@ export default function MovieDetail() {
                 <a
                   href={`mpv://${launcherStreamUrl}`}
                   title="Open in MPV — the browser will ask to launch the app on first use"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                    color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 65%, transparent)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)';
-                    e.currentTarget.style.color = 'var(--theme-text, #f0ede8)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                    e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 65%, transparent)';
-                  }}
+                  className="apple-glass-capsule text-xs font-semibold text-white/80"
                 >
                   MPV
                 </a>
@@ -1226,6 +1147,8 @@ export default function MovieDetail() {
           movie={movie}
           version={movie.versions.find(v => v.id === selectedVersionId) || movie.versions.find(v => v.id === movie.defaultVersionId) || null}
           vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
+          streamUrl={signedStreamUrl}
+          posterUrl={backdropUrl || undefined}
           onClose={() => setShowWebPlayer(false)}
         />
       )}

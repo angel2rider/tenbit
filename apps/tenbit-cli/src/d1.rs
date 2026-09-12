@@ -54,6 +54,8 @@ pub struct D1PublishStats {
     pub shows_changed: usize,
     /// Shows skipped.
     pub shows_skipped: usize,
+    /// Shows removed from the catalog (and deleted from D1).
+    pub shows_deleted: usize,
 }
 
 // ---------------------------------------------------------------------------
@@ -114,34 +116,32 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
     }
 
     // Push TV Shows to D1
-    if !manifest.shows.is_empty() {
-        let existing_shows = fetch_show_fingerprints().await.unwrap_or_default();
-        let new_show_ids: HashSet<&str> = manifest.shows.iter().map(|s| s.id.as_str()).collect();
+    let existing_shows = fetch_show_fingerprints().await.unwrap_or_default();
+    let new_show_ids: HashSet<&str> = manifest.shows.iter().map(|s| s.id.as_str()).collect();
 
-        for id in existing_shows.keys().filter(|id| !new_show_ids.contains(id.as_str())) {
-            execute_batch(&[
-                ("DELETE FROM shows_fts WHERE id = ?".to_string(), vec![json!(id)]),
-                ("DELETE FROM shows WHERE id = ?".to_string(), vec![json!(id)]),
-            ])
-            .await?;
+    for id in existing_shows.keys().filter(|id| !new_show_ids.contains(id.as_str())) {
+        let del_stmts = delete_show_stmts(id);
+        for chunk in del_stmts.chunks(MAX_BATCH) {
+            execute_batch(chunk).await?;
         }
+        stats.shows_deleted += 1;
+    }
 
-        for (order, show) in manifest.shows.iter().enumerate() {
-            let fp = show_fingerprint(show);
-            if existing_shows.get(&show.id) == Some(&fp) {
-                stats.shows_skipped += 1;
-                execute_batch(&[(
-                    "UPDATE shows SET sort_order = ? WHERE id = ?".to_string(),
-                    vec![json!(order), json!(show.id)],
-                )])
-                .await?;
-                continue;
-            }
-            stats.shows_changed += 1;
-            let stmts = show_statements(show, order, &fp);
-            for chunk in stmts.chunks(MAX_BATCH) {
-                execute_batch(chunk).await?;
-            }
+    for (order, show) in manifest.shows.iter().enumerate() {
+        let fp = show_fingerprint(show);
+        if existing_shows.get(&show.id) == Some(&fp) {
+            stats.shows_skipped += 1;
+            execute_batch(&[(
+                "UPDATE shows SET sort_order = ? WHERE id = ?".to_string(),
+                vec![json!(order), json!(show.id)],
+            )])
+            .await?;
+            continue;
+        }
+        stats.shows_changed += 1;
+        let stmts = show_statements(show, order, &fp);
+        for chunk in stmts.chunks(MAX_BATCH) {
+            execute_batch(chunk).await?;
         }
     }
 
@@ -406,21 +406,46 @@ fn show_fingerprint(s: &TvShow) -> String {
     format!("{:016x}", h.finish())
 }
 
+fn delete_show_stmts(show_id: &str) -> Vec<Stmt> {
+    vec![
+        ("DELETE FROM shows_fts WHERE id = ?".to_string(), vec![json!(show_id)]),
+        (
+            "DELETE FROM audio_tracks WHERE owner_type = 'episode' AND owner_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(),
+            vec![json!(show_id)],
+        ),
+        (
+            "DELETE FROM audio_tracks WHERE owner_type = 'episode_version' AND owner_id IN (SELECT ev.id FROM episode_versions ev JOIN episodes ep ON ev.episode_id = ep.id WHERE ep.show_id = ?)".to_string(),
+            vec![json!(show_id)],
+        ),
+        (
+            "DELETE FROM subtitle_tracks WHERE owner_type = 'episode' AND owner_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(),
+            vec![json!(show_id)],
+        ),
+        (
+            "DELETE FROM subtitle_tracks WHERE owner_type = 'episode_version' AND owner_id IN (SELECT ev.id FROM episode_versions ev JOIN episodes ep ON ev.episode_id = ep.id WHERE ep.show_id = ?)".to_string(),
+            vec![json!(show_id)],
+        ),
+        (
+            "DELETE FROM episode_versions WHERE episode_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(),
+            vec![json!(show_id)],
+        ),
+        ("DELETE FROM episodes WHERE show_id = ?".to_string(), vec![json!(show_id)]),
+        ("DELETE FROM seasons WHERE show_id = ?".to_string(), vec![json!(show_id)]),
+        ("DELETE FROM shows WHERE id = ?".to_string(), vec![json!(show_id)]),
+    ]
+}
+
 fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> {
-    let mut stmts = Vec::new();
-    stmts.push(("DELETE FROM shows_fts WHERE id = ?".to_string(), vec![json!(show.id)]));
-    stmts.push(("DELETE FROM audio_tracks WHERE owner_type IN ('episode', 'episode_version') AND owner_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(), vec![json!(show.id)]));
-    stmts.push(("DELETE FROM subtitle_tracks WHERE owner_type IN ('episode', 'episode_version') AND owner_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(), vec![json!(show.id)]));
-    stmts.push(("DELETE FROM shows WHERE id = ?".to_string(), vec![json!(show.id)]));
+    let mut stmts = delete_show_stmts(&show.id);
 
     let genres_json = show.genres.as_ref().map(|g| serde_json::to_string(g).unwrap_or_default());
     let badges_json = serde_json::to_string(&show.badges).unwrap_or_else(|_| "[]".to_string());
 
     stmts.push((
-        "INSERT INTO shows \
+        "INSERT OR REPLACE INTO shows \
          (id, title, first_air_year, overview, poster, backdrop, tmdb_id, genres, rating, \
-          tmdb_poster_url, tmdb_backdrop_url, badges, sort_order, fingerprint) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          tmdb_poster_url, tmdb_backdrop_url, trailer, badges, sort_order, fingerprint) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             .to_string(),
         vec![
             json!(show.id),
@@ -434,6 +459,7 @@ fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> 
             json!(show.rating),
             json!(show.tmdbPosterUrl),
             json!(show.tmdbBackdropUrl),
+            json!(show.trailer),
             json!(badges_json),
             json!(order),
             json!(fingerprint),
@@ -450,7 +476,7 @@ fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> 
     for (s_order, season) in show.seasons.iter().enumerate() {
         let season_id = format!("{}-s{}", show.id, season.seasonNumber);
         stmts.push((
-            "INSERT INTO seasons \
+            "INSERT OR REPLACE INTO seasons \
              (id, show_id, season_number, title, overview, poster, tmdb_poster_url, sort_order) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
                 .to_string(),
@@ -469,7 +495,7 @@ fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> 
         for (e_order, ep) in season.episodes.iter().enumerate() {
             let ep_badges = serde_json::to_string(&ep.badges).unwrap_or_else(|_| "[]".to_string());
             stmts.push((
-                "INSERT INTO episodes \
+                "INSERT OR REPLACE INTO episodes \
                  (id, show_id, season_number, episode_number, title, overview, air_date, \
                   still_path, tmdb_still_url, rating, duration, resolution, codec, bitrate, \
                   fps, hdr, dolby_vision, container, file_size, stream, badges, sort_order) \
@@ -512,7 +538,7 @@ fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> 
                 let version_db_id = format!("{}-{}", ep.id, v.id);
                 let v_badges = serde_json::to_string(&v.badges).unwrap_or_else(|_| "[]".to_string());
                 stmts.push((
-                    "INSERT INTO episode_versions \
+                    "INSERT OR REPLACE INTO episode_versions \
                      (id, episode_id, label, stream, resolution, codec, bitrate, fps, hdr, dolby_vision, container, file_size, badges, sort_order) \
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                         .to_string(),
@@ -583,6 +609,14 @@ async fn fetch_movie_fingerprints() -> Result<HashMap<String, String>> {
     Ok(out)
 }
 
+static D1_CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
+    reqwest::Client::builder()
+        .tcp_keepalive(Some(std::time::Duration::from_secs(60)))
+        .pool_max_idle_per_host(10)
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+});
+
 /// POST a query body to the D1 REST API and return the parsed response.
 async fn d1_request(body: Value) -> Result<Value> {
     let token = std::env::var("CF_API_TOKEN").context("CF_API_TOKEN not set")?;
@@ -595,8 +629,7 @@ async fn d1_request(body: Value) -> Result<Value> {
         account_id, db_id
     );
 
-    let client = reqwest::Client::new();
-    let response = client
+    let response = D1_CLIENT
         .post(&url)
         .header("Authorization", format!("Bearer {}", token))
         .header("Content-Type", "application/json")

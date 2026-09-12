@@ -1,4 +1,5 @@
 {
+<<<<<<< Updated upstream
   "version": 1,
   "updated_at": "2026-08-29T17:21:43.323364082+00:00",
   "entries": {
@@ -3857,4 +3858,12 @@
     ],
     "fetched_at": "2026-08-29T04:24:15.328000050+00:00"
   }
+=======
+  "entries": {},
+  "updated_at": null,
+  "requests_today": 0,
+  "requests_date": "2026-09-12",
+  "account_cache": null,
+  "files_cache": null
+>>>>>>> Stashed changes
 }

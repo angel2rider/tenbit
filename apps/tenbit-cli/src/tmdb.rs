@@ -95,6 +95,7 @@ pub struct TmdbGenre {
     pub name: String,
 }
 
+#[derive(Clone)]
 pub struct TmdbClient {
     client: Client,
     api_key: String,

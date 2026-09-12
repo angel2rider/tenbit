@@ -1,6 +1,12 @@
 {
   "version": 1,
   "movies": {
+    "The Social Network 2010 UHD 2160p 10bit BluRay DV HDR HEVC [Hindi DDP 5.1 + English TrueHD 7.1] x265 W4NK3R-XDMovies.mkv": {
+      "trailer": "trailers/the-social-network.mp4"
+    },
+    "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv": {
+      "trailer": "trailers/the-terminator.mp4"
+    },
     "(Movies4u.Foo).Jawan.2023.1080p.Multi.Audio.EXT-CUT.WEB-DL.ESub.mkv": {
       "title": "Jawan",
       "year": 2023,
@@ -14,6 +20,15 @@
       "poster": "https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg",
       "backdrop": "https://image.tmdb.org/t/p/w1280/5LtSjMNw6j3LkG29Oa4O0iY5U8.jpg"
     },
+<<<<<<< Updated upstream
+=======
+    "American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv": {
+      "trailer": "trailers/american-psycho.mp4"
+    },
+    "Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv": {
+      "trailer": "trailers/dune.mp4"
+    },
+>>>>>>> Stashed changes
     "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv": {
       "title": "#Home",
       "year": 2021,
@@ -26,6 +41,7 @@
       "rating": 7.817,
       "poster": "https://image.tmdb.org/t/p/w500/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg",
       "backdrop": "https://image.tmdb.org/t/p/w1280/4pmn9WZgoFzXvC9eLEyA5BfMMhr.jpg"
+<<<<<<< Updated upstream
     },
     "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv": {
       "trailer": "trailers/the-terminator.mp4"
@@ -58,5 +74,8 @@
         "HEVC"
       ]
     }
+=======
+    }
+>>>>>>> Stashed changes
   }
 }

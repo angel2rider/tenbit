@@ -1,13 +1,13 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
-import { fetchMovies, fetchShows } from '../lib/api';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { motion, LayoutGroup } from 'framer-motion';
+import { fetchMovies, fetchShows, getBackdropUrl, getTmdbBackdropUrl } from '../lib/api';
 import type { Movie, TvShow } from '../types';
-import HeroSection from '../components/HeroSection';
+import HeroSection, { type FeaturedItem } from '../components/HeroSection';
 import MovieCard from '../components/MovieCard';
 import ShowCard from '../components/ShowCard';
 import { FeaturedFilmSkeleton, MovieCardSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
-import { pageVariants, CINEMATIC_EASE, fadeUp } from '../lib/motion';
+import { pageVariants, CINEMATIC_EASE } from '../lib/motion';
 
 export default function Home() {
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -15,7 +15,11 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'shows'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [featuredIndex, setFeaturedIndex] = useState(0);
+
+  // Directional navigation state: [pageIndex, direction]
+  const [[page, direction], setPage] = useState<[number, number]>([0, 0]);
+  const [isHovered, setIsHovered] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -25,29 +29,28 @@ export default function Home() {
     // Always reset to gold/black theme on the homepage
     resetTheme();
     let cancelled = false;
-    let firstLoad = true;
+
     const load = () => {
       Promise.all([fetchMovies(), fetchShows()])
         .then(([fetchedMovies, fetchedShows]) => {
           if (cancelled) return;
           setMovies(fetchedMovies);
           setShows(fetchedShows);
-          setFeaturedIndex((prev) => {
-            if (firstLoad && fetchedMovies.length > 0) {
-              firstLoad = false;
-              return Math.floor(Math.random() * fetchedMovies.length);
-            }
-            return Math.min(prev, Math.max(fetchedMovies.length - 1, 0));
-          });
           setError(null);
         })
-        .catch((err) => { if (!cancelled) setError(err.message); })
-        .finally(() => { if (!cancelled) setLoading(false); });
+        .catch((err) => {
+          if (!cancelled) setError(err.message);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     };
     load();
 
-    const interval = window.setInterval(load, 15_000);
-    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    const interval = window.setInterval(load, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     return () => {
@@ -58,14 +61,132 @@ export default function Home() {
     };
   }, []);
 
-  const featuredMovie = movies.length > 0 ? movies[featuredIndex] : null;
+  // Build a curated list of featured items combining movies and shows
+  const featuredItems: FeaturedItem[] = useMemo(() => {
+    const items: FeaturedItem[] = [];
 
-  const cycleHero = (direction: 'prev' | 'next') => {
-    if (movies.length === 0) return;
-    setFeaturedIndex((prev) => {
-      if (direction === 'next') return (prev + 1) % movies.length;
-      return (prev - 1 + movies.length) % movies.length;
+    // Add high rated / popular shows first
+    shows.forEach((s) => {
+      items.push({ type: 'show', data: s });
     });
+
+    // Add movies
+    movies.forEach((m) => {
+      items.push({ type: 'movie', data: m });
+    });
+
+    return items;
+  }, [movies, shows]);
+
+  const totalFeatured = featuredItems.length;
+
+  // Safe wrap index
+  const activeIndex = useMemo(() => {
+    if (totalFeatured === 0) return 0;
+    return ((page % totalFeatured) + totalFeatured) % totalFeatured;
+  }, [page, totalFeatured]);
+
+  const currentItem = totalFeatured > 0 ? featuredItems[activeIndex] : null;
+
+  const paginate = useCallback(
+    (newDirection: number) => {
+      if (totalFeatured === 0) return;
+      setPage(([prevPage]) => [prevPage + newDirection, newDirection]);
+    },
+    [totalFeatured]
+  );
+
+  const jumpTo = useCallback(
+    (targetIndex: number) => {
+      if (totalFeatured === 0 || targetIndex === activeIndex) return;
+      const dir = targetIndex > activeIndex ? 1 : -1;
+      setPage([targetIndex, dir]);
+    },
+    [activeIndex, totalFeatured]
+  );
+
+  // Preload adjacent backdrop images in memory for 0ms transitions
+  useEffect(() => {
+    if (totalFeatured === 0) return;
+
+    const indicesToPreload = [
+      (activeIndex + 1) % totalFeatured,
+      (activeIndex + 2) % totalFeatured,
+      (activeIndex - 1 + totalFeatured) % totalFeatured,
+    ];
+
+    indicesToPreload.forEach((idx) => {
+      const item = featuredItems[idx];
+      if (!item) return;
+      const d = item.data;
+      const url = d.backdrop
+        ? getBackdropUrl(d.backdrop)
+        : d.tmdbBackdropUrl
+        ? getTmdbBackdropUrl(d.tmdbBackdropUrl)
+        : null;
+
+      if (url) {
+        const img = new Image();
+        img.src = url;
+      }
+    });
+  }, [activeIndex, featuredItems, totalFeatured]);
+
+  // Keyboard navigation (ArrowLeft / ArrowRight)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        paginate(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        paginate(1);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [paginate]);
+
+  // Auto-advance every 8 seconds when not hovering
+  useEffect(() => {
+    if (totalFeatured <= 1 || isHovered) return;
+    const timer = window.setInterval(() => {
+      paginate(1);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [isHovered, paginate, totalFeatured]);
+
+  // Touch Swipe Handlers
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches && e.touches.length > 0 && e.touches[0]) {
+      touchStartX.current = e.touches[0].clientX;
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    if (e.changedTouches && e.changedTouches.length > 0 && e.changedTouches[0]) {
+      const touchEndX = e.changedTouches[0].clientX;
+      const diff = touchStartX.current - touchEndX;
+      if (Math.abs(diff) > 40) {
+        if (diff > 0) {
+          paginate(1);
+        } else {
+          paginate(-1);
+        }
+      }
+    }
+    touchStartX.current = null;
   };
 
   if (loading) {
@@ -91,11 +212,21 @@ export default function Home() {
           <h2 className="text-2xl font-bold text-[color:var(--theme-text)] mb-2">
             Unable to load library
           </h2>
-          <p style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}>{error}</p>
+          <p
+            style={{
+              color:
+                'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)',
+            }}
+          >
+            {error}
+          </p>
           <button
             onClick={() => window.location.reload()}
             className="mt-6 px-6 py-3 rounded-2xl font-medium transition-all duration-300 hover:scale-105"
-            style={{ backgroundColor: 'rgba(200, 148, 92, 0.15)', color: '#c8945c' }}
+            style={{
+              backgroundColor: 'rgba(200, 148, 92, 0.15)',
+              color: '#c8945c',
+            }}
           >
             Try Again
           </button>
@@ -111,93 +242,119 @@ export default function Home() {
       animate="animate"
       exit="exit"
     >
-      {/* Featured Film Hero with navigation */}
-      {featuredMovie && (
-        <section className="relative overflow-hidden">
-          {/* Left arrow */}
+      {/* Featured Film / Series Hero with instant navigation */}
+      {currentItem && (
+        <section
+          className="relative overflow-hidden group/hero"
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          {/* Left arrow button */}
           <button
-            onClick={() => cycleHero('prev')}
-            className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 group shadow-2xl"
+            onClick={() => paginate(-1)}
+            className="absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none"
             style={{
-              backgroundColor: 'rgba(12, 10, 9, 0.4)',
+              backgroundColor: 'rgba(12, 10, 9, 0.55)',
               backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(200, 148, 92, 0.2)',
-              color: 'rgba(200, 148, 92, 0.7)',
+              border: '1px solid rgba(200, 148, 92, 0.25)',
+              color: 'rgba(200, 148, 92, 0.85)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.25)';
-              e.currentTarget.style.color = '#c8945c';
+              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.3)';
+              e.currentTarget.style.color = '#ffffff';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.4)';
-              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.7)';
+              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.55)';
+              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.85)';
             }}
-            aria-label="Previous movie"
+            aria-label="Previous featured title"
           >
-            <svg className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-
-          {/* Animate Hero Transitions smoothly */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={featuredMovie.id}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6, ease: CINEMATIC_EASE }}
+            <svg
+              className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-150 group-hover:-translate-x-0.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
             >
-              <HeroSection movie={featuredMovie} />
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Right arrow */}
-          <button
-            onClick={() => cycleHero('next')}
-            className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 group shadow-2xl"
-            style={{
-              backgroundColor: 'rgba(12, 10, 9, 0.4)',
-              backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(200, 148, 92, 0.2)',
-              color: 'rgba(200, 148, 92, 0.7)',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.25)';
-              e.currentTarget.style.color = '#c8945c';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.4)';
-              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.7)';
-            }}
-            aria-label="Next movie"
-          >
-            <svg className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.5}
+                d="M15 19l-7-7 7-7"
+              />
             </svg>
           </button>
 
-          {/* Progress dots */}
-          <div className="absolute bottom-6 left-1/2 -translate-y-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-            {movies.slice(0, Math.min(7, movies.length)).map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setFeaturedIndex(i)}
-                className="rounded-full transition-all duration-400"
-                style={{
-                  width: i === featuredIndex ? 28 : 7,
-                  height: 7,
-                  backgroundColor: i === featuredIndex
-                    ? 'var(--theme-accent, #c8945c)'
-                    : 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)',
-                  boxShadow: i === featuredIndex ? '0 0 10px rgba(200,148,92,0.8)' : 'none',
-                }}
-                aria-label={`Go to movie ${i + 1}`}
+          {/* Snappy Hero Component */}
+          <HeroSection item={currentItem} direction={direction} />
+
+          {/* Right arrow button */}
+          <button
+            onClick={() => paginate(1)}
+            className="absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none"
+            style={{
+              backgroundColor: 'rgba(12, 10, 9, 0.55)',
+              backdropFilter: 'blur(16px)',
+              border: '1px solid rgba(200, 148, 92, 0.25)',
+              color: 'rgba(200, 148, 92, 0.85)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.3)';
+              e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.55)';
+              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.85)';
+            }}
+            aria-label="Next featured title"
+          >
+            <svg
+              className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-150 group-hover:translate-x-0.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.5}
+                d="M9 5l7 7-7 7"
               />
-            ))}
-            {movies.length > 7 && (
-              <span className="text-[10px] font-mono" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
-                +{movies.length - 7}
+            </svg>
+          </button>
+
+          {/* Progress dots with instant click jump */}
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10">
+            {featuredItems.slice(0, Math.min(8, totalFeatured)).map((_, i) => {
+              const isCurrent = i === activeIndex;
+              return (
+                <button
+                  key={i}
+                  onClick={() => jumpTo(i)}
+                  className="rounded-full transition-all duration-200 focus:outline-none"
+                  style={{
+                    width: isCurrent ? 26 : 7,
+                    height: 7,
+                    backgroundColor: isCurrent
+                      ? 'var(--theme-accent, #c8945c)'
+                      : 'rgba(255, 255, 255, 0.25)',
+                    boxShadow: isCurrent
+                      ? '0 0 10px rgba(200, 148, 92, 0.9)'
+                      : 'none',
+                  }}
+                  aria-label={`Go to slide ${i + 1}`}
+                />
+              );
+            })}
+            {totalFeatured > 8 && (
+              <span
+                className="text-[10px] font-mono ml-1"
+                style={{
+                  color: 'rgba(255, 255, 255, 0.45)',
+                }}
+              >
+                +{totalFeatured - 8}
               </span>
             )}
           </div>
@@ -227,7 +384,7 @@ export default function Home() {
 
             {/* Category Filter Tabs with Sliding Active Pill */}
             <LayoutGroup id="library-tabs">
-              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-black/40 backdrop-blur-xl border border-white/10 self-start sm:self-auto relative">
+              <div className="flex items-center gap-1.5 p-1.5 rounded-2xl apple-glass self-start sm:self-auto relative">
                 {(['all', 'movies', 'shows'] as const).map((tab) => {
                   const isActive = activeTab === tab;
                   const label =
@@ -242,15 +399,19 @@ export default function Home() {
                       key={tab}
                       onClick={() => setActiveTab(tab)}
                       className={`relative px-4 py-2 rounded-xl text-xs font-semibold tracking-wider transition-colors duration-300 z-10 ${
-                        isActive ? 'text-black font-bold' : 'text-white/60 hover:text-white'
+                        isActive ? 'text-black font-bold' : 'text-white/70 hover:text-white'
                       }`}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="activeFilterPill"
-                          className="absolute inset-0 bg-[#c8945c] rounded-xl shadow-lg shadow-[#c8945c]/25"
-                          style={{ zIndex: -1 }}
-                          transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+                          className="absolute inset-0 rounded-xl"
+                          style={{
+                            background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
+                            boxShadow: '0 4px 16px rgba(207, 167, 110, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.7)',
+                            zIndex: -1,
+                          }}
+                          transition={{ type: 'spring', damping: 26, stiffness: 360 }}
                         />
                       )}
                       {label}

@@ -51,6 +51,14 @@ pub async fn run_trailer_fetch(
                             mv.id.eq_ignore_ascii_case(q) || mv.title.eq_ignore_ascii_case(q)
                         })
                         .map(|mv| crate::hf::slugify(&mv.title))
+                        .or_else(|| {
+                            m.shows
+                                .iter()
+                                .find(|s| {
+                                    s.id.eq_ignore_ascii_case(q) || s.title.eq_ignore_ascii_case(q)
+                                })
+                                .map(|s| crate::hf::slugify(&s.title))
+                        })
                 },
             );
             let matched = slug_from_title
@@ -93,9 +101,8 @@ pub async fn run_trailer_fetch(
         "-o",
         &tmp_pattern,
     ]);
-    // The web_embedded player client avoids the plain-webpage 403 in most
-    // cases; cookies handle the datacenter-IP bot check.
-    cmd.args(["--extractor-args", "youtube:player_client=web_embedded"]);
+    // Try android, web_embedded, and ios player clients for highest reliability
+    cmd.args(["--extractor-args", "youtube:player_client=android,web_embedded,ios"]);
     let cookies_path = cookies
         .map(|c| c.to_string())
         .filter(|c| !c.trim().is_empty())
@@ -146,8 +153,14 @@ pub async fn run_trailer_fetch(
     let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
     let dest = format!("hf://buckets/{}/trailers/{}.mp4", bucket, slug);
     println!("  {} Uploading to {}{}", "↑".bright_cyan(), dest.bright_white(), " …".bright_black());
-    let up_status = tokio::process::Command::new("hf")
-        .args(["buckets", "cp", &tmp_path_str, &dest])
+    let mut hf_cmd = tokio::process::Command::new("hf");
+    hf_cmd.args(["buckets", "cp", &tmp_path_str, &dest]);
+    if let Ok(token) = std::env::var("HF_TOKEN") {
+        if !token.trim().is_empty() {
+            hf_cmd.args(["--token", token.trim()]);
+        }
+    }
+    let up_status = hf_cmd
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()

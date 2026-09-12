@@ -44,6 +44,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
               alt={show.title}
               className={isLandscape ? 'w-full h-full object-cover transition-all duration-800 group-hover:scale-105' : 'poster-img'}
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: 'rgba(240,237,232,0.03)' }}>

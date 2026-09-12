@@ -12,6 +12,7 @@ mod analyze;
 mod trailer;
 mod d1;
 mod state_backup;
+mod remover;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};

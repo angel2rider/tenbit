@@ -26,6 +26,7 @@ import type {
   VidmolyOverview,
   VidmolySummary,
   VidmolyActionResponse,
+  VidmolyBulkUploadResponse,
   VidmolyQuota,
   VidmolyMovie,
   AnalyzeResult,
@@ -158,7 +159,19 @@ export const api = {
     }),
 
   deleteShowOverride: (id: string) =>
-    request<{ ok: boolean }>(`/api/shows/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    request<{ ok: boolean }>(`/api/shows/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ deleteStorage: false }),
+    }),
+
+  deleteShow: (id: string, deleteStorage = true) =>
+    request<{ ok: boolean; title: string; storage_files_deleted: string[] }>(
+      `/api/shows/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ deleteStorage }),
+      }
+    ),
 
   movie: (id: string) => request<MovieView>(`/api/movies/${encodeMovieId(id)}`),
 
@@ -169,7 +182,19 @@ export const api = {
     }),
 
   deleteMovieOverride: (id: string) =>
-    request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}`, { method: 'DELETE' }),
+    request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ deleteStorage: false }),
+    }),
+
+  deleteMovie: (id: string, deleteStorage = true) =>
+    request<{ ok: boolean; title: string; storage_files_deleted: string[] }>(
+      `/api/movies/${encodeMovieId(id)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ deleteStorage }),
+      }
+    ),
 
   splitMovie: (id: string) =>
     request<{ ok: boolean }>(`/api/movies/${encodeMovieId(id)}/split`, { method: 'POST' }),
@@ -216,6 +241,9 @@ export const api = {
       body: JSON.stringify({ movie_id: movieId, trailer }),
     }),
 
+  assignShowTrailer: (showId: string, trailer: string) =>
+    api.patchShow(showId, { trailer }),
+
   vidmoly: () => request<VidmolyOverview>('/api/vidmoly'),
   /** Lightweight counts for the Dashboard strip — never spends API budget. */
   vidmolySummary: () => request<VidmolySummary>('/api/vidmoly/summary'),
@@ -224,6 +252,16 @@ export const api = {
     request<VidmolyActionResponse>('/api/vidmoly/upload', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+
+  vidmolyBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
+    request<VidmolyBulkUploadResponse>('/api/vidmoly/bulk-upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        show_id: body.showId,
+        season_number: body.seasonNumber,
+        items: body.items,
+      }),
     }),
 
   vidmolyRefresh: (force = false) =>

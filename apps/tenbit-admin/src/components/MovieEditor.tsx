@@ -50,6 +50,11 @@ export default function MovieEditor({
   const [trailerFetching, setTrailerFetching] = useState(false);
   const [trailerFetchMsg, setTrailerFetchMsg] = useState('');
 
+  // Delete State
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteStorage, setDeleteStorage] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -623,8 +628,101 @@ export default function MovieEditor({
               </div>
             </div>
           </div>
+
+          {/* Danger Zone */}
+          <div className="rounded-2xl border border-red-500/30 bg-red-950/20 p-6 backdrop-blur">
+            <h3 className="font-display text-lg font-bold text-red-400">Danger Zone</h3>
+            <p className="mt-1 text-xs text-warm-subtle">
+              Permanently delete this movie from your catalog, Cloudflare databases, and live website.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-warm">Delete Movie</p>
+                <p className="text-xs text-warm-subtle">Optionally deletes media file from Hugging Face storage</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(true)}
+                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-red-600/30 transition-all hover:bg-red-500"
+              >
+                Delete Movie…
+              </button>
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteModalOpen && movie && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md rounded-2xl border border-red-500/30 bg-surface-200 p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-3 text-red-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/20">
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="font-display text-lg font-bold text-warm">Delete Movie</h3>
+                <p className="text-xs text-warm-subtle">{movie.title}</p>
+              </div>
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-warm/80">
+              Are you sure you want to delete <span className="font-semibold text-warm">"{movie.title}"</span>? This will permanently remove it from Cloudflare D1 SQL, Cloudflare KV, and your live website in real-time.
+            </p>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-warm-faint bg-black/40 p-3">
+              <input
+                type="checkbox"
+                checked={deleteStorage}
+                onChange={(e) => setDeleteStorage(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded accent-red-500"
+              />
+              <span className="text-xs leading-tight text-warm-subtle">
+                <strong className="text-warm">Also delete media files from Hugging Face storage</strong>
+                <br />
+                Permanently removes video file from bucket <code className="text-accent-light">Angelrider/test</code>.
+              </span>
+            </label>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteModalOpen(false)}
+                className="btn-secondary text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await api.deleteMovie(movie.id, deleteStorage);
+                    await onSaved();
+                    onBack();
+                  } catch (e: any) {
+                    setError(`Failed to delete: ${e.message}`);
+                    setDeleteModalOpen(false);
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-red-600/30 transition-all hover:bg-red-500 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Permanently Delete'}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }

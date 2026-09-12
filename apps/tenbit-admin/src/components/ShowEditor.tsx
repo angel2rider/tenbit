@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api, ApiError } from '../api';
-import type { TvShowView, TmdbSearchHit, ShowOverride } from '../api';
+import type { TvShowView, TmdbSearchHit, ShowOverride, TrailersResponse } from '../api';
 import { bustArtwork, formatBytes, formatDuration, formatResolution } from '../lib/format';
+
+function slug(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 
 interface LocalDraft {
   title: string;
@@ -14,6 +21,7 @@ interface LocalDraft {
   badges: string;
   poster: string;
   backdrop: string;
+  trailer: string;
 }
 
 export default function ShowEditor({
@@ -35,8 +43,19 @@ export default function ShowEditor({
   const [flash, setFlash] = useState('');
   const [artVersion, setArtVersion] = useState(Date.now().toString());
 
+  // Trailer state
+  const [trailers, setTrailers] = useState<TrailersResponse | null>(null);
+  const [trailerUrl, setTrailerUrl] = useState('');
+  const [trailerFetching, setTrailerFetching] = useState(false);
+  const [trailerFetchMsg, setTrailerFetchMsg] = useState('');
+
   // Edit Metadata Modal
   const [editModalOpen, setEditModalOpen] = useState(false);
+
+  // Delete State
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteStorage, setDeleteStorage] = useState(true);
+  const [deleting, setDeleting] = useState(false);
 
   // TMDb rematch state
   const [rematchModalOpen, setRematchModalOpen] = useState(false);
@@ -63,6 +82,7 @@ export default function ShowEditor({
         badges: (s.badges ?? []).join(', '),
         poster: s.poster ?? '',
         backdrop: s.backdrop ?? '',
+        trailer: s.trailer ?? '',
       });
       if (s.seasons && s.seasons.length > 0) {
         setSelectedSeasonNum(s.seasons[0].seasonNumber);
@@ -75,6 +95,10 @@ export default function ShowEditor({
       setLoading(false);
     }
   }, [showId]);
+
+  useEffect(() => {
+    api.trailers().then(setTrailers).catch(() => {});
+  }, []);
 
   useEffect(() => {
     load();
@@ -139,8 +163,29 @@ export default function ShowEditor({
       poster: draft.poster.trim() || undefined,
       backdrop: draft.backdrop.trim() || undefined,
       badges: badges.length > 0 ? badges : undefined,
+      trailer: draft.trailer.trim() || undefined,
     });
     setEditModalOpen(false);
+  };
+
+  const doFetchTrailer = async () => {
+    const url = trailerUrl.trim();
+    if (!url || !show || trailerFetching) return;
+    setTrailerFetching(true);
+    setTrailerFetchMsg('Fetching trailer via yt-dlp on the server…');
+    try {
+      await api.run('trailer fetch', { url, target: show.id });
+      setTrailerFetchMsg('✓ Downloaded & uploaded! Publishing to live site…');
+      setTrailerUrl('');
+      await onSaved();
+      await api.publish();
+      await load();
+      api.trailers().then(setTrailers).catch(() => {});
+    } catch (e) {
+      setTrailerFetchMsg(e instanceof ApiError ? `Error: ${e.message}` : 'Failed to fetch trailer');
+    } finally {
+      setTrailerFetching(false);
+    }
   };
 
   const doSearch = async () => {
@@ -341,6 +386,79 @@ export default function ShowEditor({
         </div>
       </div>
 
+      {/* Trailer */}
+      <div className="card p-6">
+        <h3 className="mb-1 font-display text-lg text-warm">Trailer</h3>
+        <p className="mb-4 text-xs text-warm-subtle">
+          Current: <span className="font-mono text-accent-light">{show.trailer ?? 'none'}</span>
+          {' · '}Expected name: <span className="font-mono">{show ? `trailers/${slug(show.title)}.mp4` : ''}</span>
+        </p>
+
+        {/* Fetch from YouTube — downloads, uploads as trailers/<slug>.mp4, no manual steps */}
+        <div className="mb-4 rounded-xl border border-warm-faint bg-white/[0.03] p-4">
+          <p className="mb-2 text-xs text-warm/85">
+            <span className="font-semibold text-accent-light">⬇️ Fetch from YouTube</span> — paste a trailer
+            URL and it's downloaded (max 1080p, mp4), uploaded as{' '}
+            <span className="font-mono text-accent-light">
+              trailers/{show ? slug(show.title) : ''}.mp4
+            </span>{' '}
+            and the temp file is deleted. No renaming needed.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="input min-w-[220px] flex-1"
+              placeholder="https://www.youtube.com/watch?v=…"
+              value={trailerUrl}
+              onChange={(e) => setTrailerUrl(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && doFetchTrailer()}
+              disabled={trailerFetching}
+            />
+            <button
+              className="btn-primary"
+              onClick={doFetchTrailer}
+              disabled={trailerFetching || !trailerUrl.trim()}
+            >
+              {trailerFetching ? 'Fetching…' : '⬇️ Fetch'}
+            </button>
+          </div>
+          {trailerFetchMsg && (
+            <p className="mt-2 text-xs text-accent-light">{trailerFetchMsg}</p>
+          )}
+        </div>
+
+        {trailers && trailers.available.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {trailers.available.map((t) => (
+              <button
+                key={t}
+                className={`rounded-xl border px-3 py-1.5 text-xs transition-all duration-300 ${
+                  t === show.trailer
+                    ? 'border-accent/60 bg-accent/15 text-accent-light'
+                    : 'border-warm-faint bg-white/[0.03] text-warm hover:bg-white/[0.07]'
+                }`}
+                onClick={() =>
+                  api.assignShowTrailer(showId, t).then(() => {
+                    setFlash('Trailer assigned ✓');
+                    setTimeout(() => setFlash(''), 1800);
+                    load();
+                  })
+                }
+              >
+                {t.replace('trailers/', '')}
+              </button>
+            ))}
+          </div>
+        )}
+        {(!trailers || trailers.available.length === 0) && (
+          <p className="text-sm text-warm-subtle">
+            No trailer files found in the bucket (needs HF_TOKEN on the server). Upload as{' '}
+            <span className="font-mono text-accent-light">
+              trailers/{show ? slug(show.title) : ''}.mp4
+            </span>
+          </p>
+        )}
+      </div>
+
       {/* Season Tabs */}
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-warm-faint pb-3">
@@ -470,6 +588,99 @@ export default function ShowEditor({
         )}
       </div>
 
+      {/* Danger Zone */}
+      <div className="mt-8 rounded-2xl border border-red-500/30 bg-red-950/20 p-6 backdrop-blur">
+        <h3 className="font-display text-lg font-bold text-red-400">Danger Zone</h3>
+        <p className="mt-1 text-xs text-warm-subtle">
+          Permanently delete this TV series from your catalog, Cloudflare databases, and live website.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-warm">Delete TV Series</p>
+            <p className="text-xs text-warm-subtle">Optionally deletes all episode files and folders from Hugging Face storage</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteModalOpen(true)}
+            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-red-600/30 transition-all hover:bg-red-500"
+          >
+            Delete Series…
+          </button>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteModalOpen && show && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md rounded-2xl border border-red-500/30 bg-surface-200 p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-3 text-red-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/20">
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="font-display text-lg font-bold text-warm">Delete TV Series</h3>
+                <p className="text-xs text-warm-subtle">{show.title}</p>
+              </div>
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-warm/80">
+              Are you sure you want to delete <span className="font-semibold text-warm">"{show.title}"</span> ({show.seasons.length} seasons)? This will permanently remove all seasons and episodes from Cloudflare D1 SQL, Cloudflare KV, and your live website in real-time.
+            </p>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-warm-faint bg-black/40 p-3">
+              <input
+                type="checkbox"
+                checked={deleteStorage}
+                onChange={(e) => setDeleteStorage(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded accent-red-500"
+              />
+              <span className="text-xs leading-tight text-warm-subtle">
+                <strong className="text-warm">Also delete media files from Hugging Face storage</strong>
+                <br />
+                Permanently removes episode files and season folders from bucket <code className="text-accent-light">Angelrider/test</code>.
+              </span>
+            </label>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteModalOpen(false)}
+                className="btn-secondary text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await api.deleteShow(show.id, deleteStorage);
+                    await onSaved();
+                    onBack();
+                  } catch (e: any) {
+                    setError(`Failed to delete: ${e.message}`);
+                    setDeleteModalOpen(false);
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-red-600/30 transition-all hover:bg-red-500 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Permanently Delete'}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
       {/* Edit Metadata Modal */}
       <AnimatePresence>
         {editModalOpen && draft && (
@@ -592,6 +803,18 @@ export default function ShowEditor({
                     className="input w-full"
                     value={draft.backdrop}
                     onChange={(e) => setDraft({ ...draft, backdrop: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-warm-subtle">
+                    Trailer Path / Filename
+                  </label>
+                  <input
+                    className="input w-full font-mono text-xs"
+                    placeholder="trailers/reacher.mp4"
+                    value={draft.trailer}
+                    onChange={(e) => setDraft({ ...draft, trailer: e.target.value })}
                   />
                 </div>
 

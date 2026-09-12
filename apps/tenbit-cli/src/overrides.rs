@@ -109,6 +109,8 @@ pub struct ShowOverride {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub badges: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub trailer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
 }
 
@@ -328,6 +330,9 @@ pub fn apply_show_override(show: &mut crate::manifest::TvShow, ov: &ShowOverride
     }
     if let Some(b) = &ov.badges {
         show.badges = b.clone();
+    }
+    if let Some(t) = &ov.trailer {
+        show.trailer = Some(t.clone());
     }
 }
 

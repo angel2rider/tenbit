@@ -4,7 +4,7 @@ use colored::*;
 use crate::utils::format_bytes;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Manifest {
     pub version: u32,
     pub generated_at: String,
@@ -67,6 +67,8 @@ pub struct TvShow {
     pub rating: Option<f64>,
     pub tmdbPosterUrl: Option<String>,
     pub tmdbBackdropUrl: Option<String>,
+    #[serde(default)]
+    pub trailer: Option<String>,
     #[serde(default)]
     pub badges: Vec<String>,
     #[serde(default)]

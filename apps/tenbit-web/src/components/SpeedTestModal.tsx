@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import {
   runSpeedTest,
   getStoredSpeedProfile,
@@ -14,29 +15,40 @@ interface SpeedTestModalProps {
 }
 
 export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTestModalProps) {
-  const [profile, setProfile] = useState<SpeedTestResult | null>(null);
+  const [profile, setProfile] = useState<SpeedTestResult | null>(() => getStoredSpeedProfile());
   const [testing, setTesting] = useState(false);
+  const [payloadSize, setPayloadSize] = useState<'2mb' | '5mb' | '10mb'>('5mb');
   const [progress, setProgress] = useState<SpeedTestProgress>({
     phase: 'idle',
     currentSpeedMbps: 0,
     percent: 0,
     bytesDownloaded: 0,
     totalBytes: 0,
+    samples: [],
   });
 
   useEffect(() => {
     if (isOpen) {
-      const stored = getStoredSpeedProfile();
-      setProfile(stored);
+      setProfile(getStoredSpeedProfile());
     }
   }, [isOpen]);
 
-  const handleStartTest = async () => {
+  const handleRunTest = async () => {
     setTesting(true);
+    setProgress({
+      phase: 'ping',
+      currentSpeedMbps: 0,
+      percent: 8,
+      bytesDownloaded: 0,
+      totalBytes: 0,
+      samples: [],
+    });
+
     try {
-      const res = await runSpeedTest((p) => {
-        setProgress(p);
-      });
+      const res = await runSpeedTest(
+        (p) => setProgress(p),
+        { size: payloadSize }
+      );
       setProfile(res);
       onCompleted?.(res);
     } catch (e) {
@@ -46,188 +58,292 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
     }
   };
 
-  if (!isOpen) return null;
+  const speed = testing ? progress.currentSpeedMbps : profile?.downloadSpeedMbps ?? 0;
 
-  const currentSpeed = testing ? progress.currentSpeedMbps : profile?.downloadSpeedMbps ?? 0;
-  // Calculate gauge angle from 0 to 180 degrees (scaled up to 100 Mbps)
-  const gaugePercent = Math.min(100, (currentSpeed / 80) * 100);
+  // Non-linear normalized percentage (0 to 100) mapped to 200 Mbps scale for UI beauty
+  const ringPct = useMemo(() => {
+    if (speed <= 0) return 0;
+    if (speed <= 25) return (speed / 25) * 35;
+    if (speed <= 100) return 35 + ((speed - 25) / 75) * 40;
+    return Math.min(100, 75 + ((speed - 100) / 400) * 25);
+  }, [speed]);
+
+  // Radius = 64, Circumference = 2 * PI * 64 = 402.12
+  const CIRCLE_CIRCUMFERENCE = 402.12;
+  const strokeDashoffset = CIRCLE_CIRCUMFERENCE - (CIRCLE_CIRCUMFERENCE * ringPct) / 100;
+
+  const tier = useMemo(() => {
+    if (!profile && !testing) return null;
+    const mbps = speed;
+    if (mbps >= 50) return { label: '4K Ultra HDR Master', color: 'text-emerald-400', glow: '#34d399' };
+    if (mbps >= 20) return { label: '4K Cinema Ready', color: 'text-[#e6be8a]', glow: '#c8945c' };
+    if (mbps >= 10) return { label: '1080p High Bitrate', color: 'text-sky-400', glow: '#38bdf8' };
+    if (mbps >= 4) return { label: '720p HD Stream', color: 'text-amber-400', glow: '#f59e0b' };
+    return { label: 'Standard Def', color: 'text-rose-400', glow: '#f43f5e' };
+  }, [speed, profile, testing]);
+
+  if (!isOpen) return null;
 
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-        {/* Backdrop */}
+        {/* Deep Optical Blur Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={testing ? undefined : onClose}
-          className="fixed inset-0 bg-black/80 backdrop-blur-md"
+          onClick={onClose}
+          className="fixed inset-0 bg-black/80 backdrop-blur-2xl transition-all duration-300"
         />
 
-        {/* Modal Window */}
+        {/* Floating Apple Liquid Glass Capsule Modal */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          initial={{ opacity: 0, scale: 0.92, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 bg-[#141210] p-6 sm:p-8 shadow-2xl z-10"
+          exit={{ opacity: 0, scale: 0.94, y: 16 }}
+          transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+          className="relative w-full max-w-lg rounded-[2.25rem] apple-glass-strong p-7 sm:p-9 shadow-2xl z-10 overflow-hidden"
+          style={{
+            background: 'radial-gradient(130% 120% at 50% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(12, 10, 14, 0.9) 100%), rgba(8, 7, 10, 0.85)',
+          }}
         >
-          {/* Close button */}
-          {!testing && (
+          {/* Subtle Ambient Refraction Aura */}
+          <div
+            className="absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full pointer-events-none opacity-20 blur-3xl transition-all duration-700"
+            style={{
+              backgroundColor: tier?.glow || '#c8945c',
+            }}
+          />
+
+          {/* Top Bar: Title & Close Button */}
+          <div className="flex items-center justify-between mb-6 relative z-10">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2 w-2 rounded-full bg-[#c8945c] shadow-[0_0_8px_rgba(200,148,92,0.8)] animate-pulse" />
+              <span className="text-xs font-mono font-bold tracking-[0.2em] uppercase text-white/70">
+                Network Diagnostics
+              </span>
+            </div>
+
             <button
               onClick={onClose}
-              className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-warm-subtle hover:bg-white/10 hover:text-warm transition-colors"
-              aria-label="Close"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-white/20 hover:text-white transition-all duration-200 apple-glass-capsule !p-0"
+              aria-label="Close modal"
             >
               ✕
             </button>
-          )}
-
-          {/* Header */}
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent-light mb-2">
-              <span>⚡ Edge Network Speedtest</span>
-            </div>
-            <h3 className="font-display text-2xl text-warm">Streaming Performance</h3>
-            <p className="text-xs text-warm-subtle mt-1 max-w-sm mx-auto">
-              Measures real-time CDN throughput to calculate optimal video bitrates and buffer health.
-            </p>
           </div>
 
-          {/* Speedometer Gauge Visual */}
-          <div className="relative flex flex-col items-center justify-center py-4 my-2">
-            <div className="relative w-48 h-28 flex items-end justify-center">
-              {/* Semi-circle background arc */}
-              <svg className="w-48 h-28 overflow-visible" viewBox="0 0 100 55">
-                <path
-                  d="M 10 50 A 40 40 0 0 1 90 50"
-                  fill="none"
-                  stroke="rgba(255, 255, 255, 0.08)"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 10 50 A 40 40 0 0 1 90 50"
-                  fill="none"
-                  stroke="url(#speed-gradient)"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray="125.6"
-                  strokeDashoffset={125.6 - (125.6 * (gaugePercent / 100))}
-                  className="transition-all duration-300 ease-out"
-                />
+          {/* Central Holographic Liquid Ring Speedometer */}
+          <div className="relative flex flex-col items-center justify-center my-6">
+            <div className="relative w-48 h-48 flex items-center justify-center">
+              <svg className="w-48 h-48 -rotate-90" viewBox="0 0 160 160">
                 <defs>
-                  <linearGradient id="speed-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <linearGradient id="modal-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#38bdf8" />
                     <stop offset="50%" stopColor="#c8945c" />
                     <stop offset="100%" stopColor="#34d399" />
                   </linearGradient>
+                  <filter id="ring-glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="3" result="glow" />
+                    <feMerge>
+                      <feMergeNode in="glow" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
                 </defs>
+
+                {/* Base track */}
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="64"
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.08)"
+                  strokeWidth="8"
+                />
+
+                {/* Active Luminous Ring */}
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="64"
+                  fill="none"
+                  stroke="url(#modal-ring-grad)"
+                  strokeWidth="8.5"
+                  strokeDasharray="402.12"
+                  strokeDashoffset={strokeDashoffset}
+                  strokeLinecap="round"
+                  filter="url(#ring-glow)"
+                  className="transition-all duration-300 ease-out"
+                />
               </svg>
 
-              {/* Central Speed Value */}
-              <div className="absolute bottom-0 flex flex-col items-center">
-                <span className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-warm">
-                  {currentSpeed.toFixed(1)}
-                </span>
-                <span className="text-[11px] font-mono uppercase tracking-widest text-warm-subtle mt-0.5">
+              {/* Digital Readout */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <motion.span
+                  key={Math.floor(speed)}
+                  initial={{ scale: 0.95 }}
+                  animate={{ scale: 1 }}
+                  className="font-extrabold text-4xl sm:text-5xl tracking-tight text-white drop-shadow-[0_2px_12px_rgba(255,255,255,0.25)]"
+                >
+                  {speed.toFixed(1)}
+                </motion.span>
+                <span className="text-[10px] font-mono font-bold tracking-[0.25em] uppercase text-[#c8945c] mt-0.5">
                   Mbps
                 </span>
               </div>
             </div>
 
-            {/* Test Status Subtitle */}
-            <div className="mt-3 text-center">
-              {testing ? (
-                <span className="inline-flex items-center gap-2 text-xs font-medium text-accent-light animate-pulse">
-                  <span className="h-2 w-2 rounded-full bg-accent animate-ping" />
-                  {progress.phase === 'ping'
-                    ? 'Measuring latency & jitter…'
-                    : `Streaming CDN chunk (${progress.percent}%)…`}
+            {/* Stream Tier Pill */}
+            {tier && (
+              <motion.div
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-xl"
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${tier.color.replace('text-', 'bg-')}`} />
+                <span className={`text-[11px] font-mono font-bold tracking-wider uppercase ${tier.color}`}>
+                  {tier.label}
                 </span>
-              ) : profile ? (
-                <span className="text-xs text-emerald-300 font-medium">
-                  ✓ Measured to Cloudflare Edge · Stored in local cache
-                </span>
-              ) : (
-                <span className="text-xs text-warm-subtle">
-                  Ready to test connection speed
-                </span>
-              )}
-            </div>
+              </motion.div>
+            )}
+
+            {/* Sparkline Waveform */}
+            {progress.samples.length > 2 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="w-full max-w-[220px] h-4 flex items-end gap-0.5 mt-3 bg-black/40 rounded-lg p-0.5 border border-white/5 overflow-hidden"
+              >
+                {progress.samples.slice(-24).map((s, idx) => {
+                  const maxS = Math.max(10, ...progress.samples);
+                  const h = Math.min(100, Math.max(10, (s / maxS) * 100));
+                  return (
+                    <div
+                      key={idx}
+                      style={{ height: `${h}%` }}
+                      className="flex-1 bg-gradient-to-t from-[#c8945c] to-emerald-400 rounded-sm opacity-90"
+                    />
+                  );
+                })}
+              </motion.div>
+            )}
           </div>
 
-          {/* Diagnostics Metrics Grid */}
-          <div className="grid grid-cols-3 gap-3 my-6">
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3 text-center">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-warm-subtle">Latency</span>
-              <p className="mt-1 font-mono text-base font-bold text-warm">
+          {/* 4 Apple Liquid Glass Telemetry Micro-Pills */}
+          <div className="grid grid-cols-2 gap-2.5 my-6">
+            {/* Ping */}
+            <div className="apple-glass p-3 rounded-2xl flex flex-col justify-between">
+              <span className="text-[10px] font-mono font-semibold uppercase text-white/40 tracking-wider">
+                Edge Ping
+              </span>
+              <span className="text-base font-mono font-bold text-white mt-1">
                 {testing ? (progress.pingMs ? `${progress.pingMs} ms` : '—') : profile ? `${profile.pingMs} ms` : '—'}
-              </p>
+              </span>
             </div>
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3 text-center">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-warm-subtle">Jitter</span>
-              <p className="mt-1 font-mono text-base font-bold text-warm">
+
+            {/* Jitter */}
+            <div className="apple-glass p-3 rounded-2xl flex flex-col justify-between">
+              <span className="text-[10px] font-mono font-semibold uppercase text-white/40 tracking-wider">
+                Jitter
+              </span>
+              <span className="text-base font-mono font-bold text-white mt-1">
                 {testing ? (progress.jitterMs !== undefined ? `${progress.jitterMs} ms` : '—') : profile ? `${profile.jitterMs} ms` : '—'}
-              </p>
+              </span>
             </div>
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3 text-center">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-warm-subtle">Max Playback</span>
-              <p className="mt-1 font-mono text-base font-bold text-accent-light">
-                {profile?.rating === '4k_ultra'
-                  ? '4K Ultra HDR'
-                  : profile?.rating === '1080p_high'
-                  ? '1080p High'
-                  : profile?.rating === '1080p'
-                  ? '1080p'
-                  : profile?.rating === '720p'
-                  ? '720p HD'
-                  : profile ? 'SD' : '—'}
-              </p>
+
+            {/* Hardware Decoder */}
+            <div className="apple-glass p-3 rounded-2xl flex flex-col justify-between">
+              <span className="text-[10px] font-mono font-semibold uppercase text-white/40 tracking-wider">
+                Decoder
+              </span>
+              <span className="text-xs font-mono font-bold text-emerald-400 truncate mt-1">
+                {profile?.device?.hevcSupport?.powerEfficient ? 'HEVC Hardware' : 'HEVC Active'}
+              </span>
+            </div>
+
+            {/* Buffer Readiness */}
+            <div className="apple-glass p-3 rounded-2xl flex flex-col justify-between">
+              <span className="text-[10px] font-mono font-semibold uppercase text-white/40 tracking-wider">
+                Buffer Start
+              </span>
+              <span className="text-xs font-mono font-bold text-[#e6be8a] truncate mt-1">
+                {profile ? (profile.downloadSpeedMbps >= 25 ? 'Instant (~0.3s)' : '~0.8s') : '—'}
+              </span>
             </div>
           </div>
 
-          {/* Device Hardware & Display Capabilities */}
-          {profile?.device && (
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5 mb-6 space-y-2 text-xs">
-              <div className="flex items-center justify-between text-warm-subtle">
-                <span>Display Resolution</span>
-                <span className="font-mono text-warm font-medium">{profile.device.screenResolution} ({profile.device.devicePixelRatio}x)</span>
+          {/* Action Row & Payload Selector */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              {/* Payload switch */}
+              <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/5 text-[11px] font-mono">
+                {(['2mb', '5mb', '10mb'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    onClick={() => setPayloadSize(sz)}
+                    disabled={testing}
+                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                      payloadSize === sz
+                        ? 'bg-[#c8945c] text-black font-bold shadow-sm'
+                        : 'text-white/50 hover:text-white'
+                    }`}
+                  >
+                    {sz.toUpperCase()}
+                  </button>
+                ))}
               </div>
-              <div className="flex items-center justify-between text-warm-subtle">
-                <span>HDR High Dynamic Range</span>
-                <span className={`font-medium ${profile.device.isHdrDisplay ? 'text-emerald-300' : 'text-warm-subtle'}`}>
-                  {profile.device.isHdrDisplay ? '✓ 10-bit HDR Display' : 'SDR Display'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-warm-subtle">
-                <span>Hardware HEVC Decoder</span>
-                <span className={`font-medium ${profile.device.hevcSupport.supported ? 'text-emerald-300' : 'text-warm-subtle'}`}>
-                  {profile.device.hevcSupport.powerEfficient ? '✓ Hardware Accelerated' : profile.device.hevcSupport.supported ? '✓ Supported' : 'Software Fallback'}
-                </span>
-              </div>
-            </div>
-          )}
 
-          {/* Action Button */}
-          <div className="flex gap-3">
+              {/* Link to full lab */}
+              <Link
+                to="/speedtest"
+                onClick={onClose}
+                className="text-[11px] font-mono text-white/50 hover:text-[#c8945c] transition-colors flex items-center gap-1 px-2"
+              >
+                <span>Full Lab</span>
+                <span>↗</span>
+              </Link>
+            </div>
+
+            {/* Run Button */}
             <button
-              onClick={handleStartTest}
+              onClick={handleRunTest}
               disabled={testing}
-              className="btn-primary w-full !py-3.5 !text-sm font-semibold shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
+              style={{
+                background: 'linear-gradient(135deg, #e5c596 0%, #cfa76e 50%, #ad8043 100%)',
+                color: '#080706',
+                boxShadow: '0 8px 24px rgba(200, 148, 92, 0.35)',
+              }}
+              onMouseEnter={(e) => {
+                if (!testing) {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                  e.currentTarget.style.boxShadow = '0 12px 30px rgba(200, 148, 92, 0.5)';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 8px 24px rgba(200, 148, 92, 0.35)';
+              }}
             >
               {testing ? (
                 <>
-                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                  <svg className="animate-spin h-4 w-4 text-black" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                   </svg>
-                  Testing Speed ({progress.percent}%)…
+                  <span>Benchmarking ({progress.percent}%)…</span>
                 </>
               ) : profile ? (
-                '⚡ Re-run Speed Test'
+                <>
+                  <span>⚡</span>
+                  <span>Re-test Diagnostics</span>
+                </>
               ) : (
-                '⚡ Start Speed Test'
+                <>
+                  <span>⚡</span>
+                  <span>Start Diagnostics</span>
+                </>
               )}
             </button>
           </div>

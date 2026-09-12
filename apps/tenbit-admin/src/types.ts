@@ -94,6 +94,7 @@ export interface ShowOverride {
   poster?: string;
   backdrop?: string;
   badges?: string[];
+  trailer?: string;
   hidden?: boolean;
 }
 
@@ -331,6 +332,22 @@ export interface VidmolyActionResponse {
   error?: string;
 }
 
+export interface VidmolyBulkUploadResponse {
+  ok: boolean;
+  queued: number;
+  failed: number;
+  total: number;
+  message?: string;
+  error?: string;
+  results?: Array<{
+    title: string;
+    stream: string;
+    file_code?: string;
+    error?: string;
+    status: string;
+  }>;
+}
+
 export interface AnalyzeResult {
   filename: string;
   title: string;
@@ -423,6 +440,7 @@ export interface TvShow {
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
   badges: string[];
+  trailer?: string;
   seasons: TvSeason[];
 }
 
@@ -439,6 +457,7 @@ export interface TvShowView {
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
   badges: string[];
+  trailer?: string;
   seasons: TvSeason[];
   overridden: boolean;
   hidden: boolean;

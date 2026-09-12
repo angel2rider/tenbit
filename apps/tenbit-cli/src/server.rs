@@ -723,6 +723,7 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/vidmoly", get(vidmoly_overview_handler))
         .route("/vidmoly/summary", get(vidmoly_summary_handler))
         .route("/vidmoly/upload", post(vidmoly_upload_handler))
+        .route("/vidmoly/bulk-upload", post(vidmoly_bulk_upload_handler))
         .route("/vidmoly/refresh", post(vidmoly_refresh_handler))
         .route("/vidmoly/mark-ready", post(vidmoly_mark_ready_handler))
         .route("/vidmoly/link", post(vidmoly_link_handler))
@@ -779,12 +780,30 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
     Ok(())
 }
 
-/// Serve a file from the embedded admin UI. Falls back to `index.html` for
-/// any path without a matching asset (SPA routing).
+/// Serve a file from the admin UI (checks on-disk dist first, then embedded fallback).
+/// Falls back to `index.html` for any path without a matching asset (SPA routing).
 async fn serve_embedded_ui(req: axum::extract::Request) -> Response {
     let path = req.uri().path().trim_start_matches('/');
     let path = if path.is_empty() { "index.html" } else { path };
 
+    // 1. Check on-disk dist folder (/opt/tenbit/dist or ../tenbit-admin/dist or ./dist)
+    for base in &["/opt/tenbit/dist", "../tenbit-admin/dist", "./dist", "dist"] {
+        let p = std::path::Path::new(base).join(path);
+        let target = if p.is_file() {
+            Some(p)
+        } else {
+            let index_p = std::path::Path::new(base).join("index.html");
+            if index_p.is_file() { Some(index_p) } else { None }
+        };
+        if let Some(file_path) = target {
+            if let Ok(bytes) = std::fs::read(&file_path) {
+                let mime = mime_for_path(path);
+                return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+            }
+        }
+    }
+
+    // 2. Embedded asset fallback
     let asset = AdminAssets::get(path).or_else(|| AdminAssets::get("index.html"));
 
     match asset {
@@ -1172,34 +1191,57 @@ async fn publish_handler() -> Response {
 async fn rebuild_and_push_kv() -> Result<(), anyhow::Error> {
     let mut manifest = load_manifest()?;
     let overrides = Overrides::load().unwrap_or_default();
+
+    // 1. Apply movie overrides and merges
     let movies = std::mem::take(&mut manifest.movies);
     manifest.movies = crate::scanner::apply_merges_and_overrides(movies, &overrides);
     manifest.total_movies = manifest.movies.len();
-    manifest.total_size = manifest
+
+    // 2. Apply TV show overrides
+    for show in &mut manifest.shows {
+        if let Some(ov) = overrides.shows.get(&show.id) {
+            crate::overrides::apply_show_override(show, ov);
+        }
+    }
+    manifest.total_shows = manifest.shows.len();
+    manifest.total_episodes = manifest
+        .shows
+        .iter()
+        .map(|s| s.seasons.iter().map(|sn| sn.episodes.len()).sum::<usize>())
+        .sum();
+
+    let total_movie_size: u64 = manifest
         .movies
         .iter()
         .flat_map(|m| m.versions.iter().map(|v| v.fileSize))
         .sum();
+    let total_show_size: u64 = manifest
+        .shows
+        .iter()
+        .flat_map(|s| s.seasons.iter().flat_map(|sn| sn.episodes.iter().flat_map(|e| e.versions.iter().map(|v| v.fileSize))))
+        .sum();
+    manifest.total_size = total_movie_size + total_show_size;
     manifest.generated_at = Utc::now().to_rfc3339();
+
+    // Save manifest to disk so server, admin, and sync stay in sync
+    let _ = manifest::write_manifest(&manifest, "manifest.json");
+
+    // Push to Cloudflare KV (live site updated instantly)
     crate::scanner::push_to_kv(&manifest).await?;
 
-    // Mirror into D1 (source of truth) so the Worker reads are strongly
-    // consistent — an admin edit appears on the live site instantly, no KV
-    // propagation lag. Incremental: unchanged movies are skipped. Best-effort:
-    // KV still covers reads on failure.
+    // Mirror into D1 (source of truth)
     match crate::d1::push_manifest_to_d1(&manifest).await {
         Ok(stats) => {
             log::emit_line(format!(
                 "✓ Manifest written to D1 ({} changed, {} skipped)",
-                stats.changed, stats.skipped
+                stats.changed + stats.shows_changed,
+                stats.skipped + stats.shows_skipped
             ));
         }
         Err(e) => log::emit_line(format!("~ D1 write skipped: {}", e)),
     }
 
-    // Mirror the shared state files (overrides.json, vidmoly.json,
-    // manifest.json) to the bucket + git so admin edits survive anywhere.
-    // Best-effort — a failure is logged, never fails the mutation.
+    // Mirror the shared state files to bucket and git
     if let Err(e) = crate::state_backup::push_state_to_bucket().await {
         log::emit_line(format!("~ State upload skipped: {}", e));
     }
@@ -1388,7 +1430,13 @@ async fn shows_router(
             )
                 .into_response(),
         },
-        axum::http::Method::DELETE => show_delete(&show_id).await,
+        axum::http::Method::DELETE => {
+            let delete_storage = match serde_json::from_slice::<serde_json::Value>(&body) {
+                Ok(v) => v.get("deleteStorage").and_then(|b| b.as_bool()).unwrap_or(true),
+                Err(_) => true,
+            };
+            show_delete(&show_id, delete_storage).await
+        }
         _ => (
             StatusCode::METHOD_NOT_ALLOWED,
             Json(serde_json::json!({ "error": "Method not allowed on /api/shows/*" })),
@@ -1455,6 +1503,7 @@ async fn show_patch(show_id: &str, patch: crate::overrides::ShowOverride) -> Res
     if let Some(p) = patch.poster { entry.poster = Some(p); }
     if let Some(b) = patch.backdrop { entry.backdrop = Some(b); }
     if let Some(b) = patch.badges { entry.badges = Some(b); }
+    if let Some(tr) = patch.trailer { entry.trailer = Some(tr); }
     if let Some(h) = patch.hidden { entry.hidden = Some(h); }
 
     if let Err(e) = overrides.save() {
@@ -1468,27 +1517,15 @@ async fn show_patch(show_id: &str, patch: crate::overrides::ShowOverride) -> Res
     Json(serde_json::json!({ "ok": true, "showId": show_id })).into_response()
 }
 
-async fn show_delete(show_id: &str) -> Response {
-    let mut overrides = match Overrides::load() {
-        Ok(o) => o,
-        Err(e) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": e.to_string() })),
-            )
-                .into_response()
-        }
-    };
-    let existed = overrides.shows.remove(show_id).is_some();
-    if let Err(e) = overrides.save() {
-        return (
+async fn show_delete(show_id: &str, delete_storage: bool) -> Response {
+    match crate::remover::remove_show(show_id, delete_storage).await {
+        Ok(res) => Json(serde_json::to_value(res).unwrap_or_default()).into_response(),
+        Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": e.to_string() })),
         )
-            .into_response();
+            .into_response(),
     }
-    spawn_kv_publish();
-    Json(serde_json::json!({ "ok": true, "removed": existed })).into_response()
 }
 
 /// Unified handler for `/api/movies/{*rest}`.
@@ -1529,7 +1566,13 @@ async fn movies_router(
             };
             movie_patch(&movie_id, patch).await
         }
-        ("DELETE", "") => movie_delete(&movie_id).await,
+        ("DELETE", "") => {
+            let delete_storage = match serde_json::from_slice::<serde_json::Value>(&body) {
+                Ok(v) => v.get("deleteStorage").and_then(|b| b.as_bool()).unwrap_or(true),
+                Err(_) => true,
+            };
+            movie_delete(&movie_id, delete_storage).await
+        }
         ("POST", "split") => movie_split(&movie_id).await,
         ("POST", "versions") => {
             let req: VersionEditRequest = match serde_json::from_slice(&body) {
@@ -1606,27 +1649,15 @@ async fn movie_patch(movie_id: &str, patch: MoviePatch) -> Response {
     }
 }
 
-async fn movie_delete(movie_id: &str) -> Response {
-    let mut overrides = match Overrides::load() {
-        Ok(o) => o,
-        Err(e) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": e.to_string() })),
-            )
-                .into_response()
-        }
-    };
-    let existed = overrides.movies.remove(movie_id).is_some();
-    if let Err(e) = overrides.save() {
-        return (
+async fn movie_delete(movie_id: &str, delete_storage: bool) -> Response {
+    match crate::remover::remove_movie(movie_id, delete_storage).await {
+        Ok(res) => Json(serde_json::to_value(res).unwrap_or_default()).into_response(),
+        Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": e.to_string() })),
         )
-            .into_response();
+            .into_response(),
     }
-    spawn_kv_publish();
-    Json(serde_json::json!({ "ok": true, "removed": existed })).into_response()
 }
 
 async fn movie_split(movie_id: &str) -> Response {
@@ -2072,7 +2103,7 @@ async fn trailers_handler() -> Response {
     // List trailer files from the bucket (if token present)
     let available = list_bucket_trailers().await.unwrap_or_default();
 
-    let override_trailers: std::collections::HashMap<String, Option<String>> = manifest
+    let mut override_trailers: std::collections::HashMap<String, Option<String>> = manifest
         .movies
         .iter()
         .map(|m| {
@@ -2082,7 +2113,12 @@ async fn trailers_handler() -> Response {
         })
         .collect();
 
-    let movies: Vec<TrailerStatus> = manifest
+    for s in &manifest.shows {
+        let t = overrides.shows.get(&s.id).and_then(|o| o.trailer.clone());
+        override_trailers.insert(s.id.clone(), t);
+    }
+
+    let mut movies: Vec<TrailerStatus> = manifest
         .movies
         .iter()
         .map(|m| TrailerStatus {
@@ -2092,6 +2128,15 @@ async fn trailers_handler() -> Response {
             expected: format!("trailers/{}.mp4", crate::hf::slugify(&m.title)),
         })
         .collect();
+
+    for s in &manifest.shows {
+        movies.push(TrailerStatus {
+            id: s.id.clone(),
+            title: s.title.clone(),
+            current: s.trailer.clone(),
+            expected: format!("trailers/{}.mp4", crate::hf::slugify(&s.title)),
+        });
+    }
 
     Json(TrailersResponse {
         movies,
@@ -2112,8 +2157,15 @@ async fn trailers_assign_handler(Json(req): Json<AssignTrailerRequest>) -> Respo
                 .into_response()
         }
     };
-    let entry = overrides.movies.entry(req.movie_id.clone()).or_default();
-    entry.trailer = Some(req.trailer.clone());
+    let manifest = load_manifest().unwrap_or_default();
+    let is_show = manifest.shows.iter().any(|s| s.id == req.movie_id);
+    if is_show {
+        let entry = overrides.shows.entry(req.movie_id.clone()).or_default();
+        entry.trailer = Some(req.trailer.clone());
+    } else {
+        let entry = overrides.movies.entry(req.movie_id.clone()).or_default();
+        entry.trailer = Some(req.trailer.clone());
+    }
     if let Err(e) = overrides.save() {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -2481,6 +2533,205 @@ async fn vidmoly_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Respon
 }
 
 #[derive(Debug, Deserialize)]
+pub struct VidmolyBulkUploadRequest {
+    #[serde(default)]
+    pub show_id: Option<String>,
+    #[serde(default)]
+    pub season_number: Option<u32>,
+    #[serde(default)]
+    pub items: Option<Vec<VidmolyUploadRequest>>,
+}
+
+/// Helper: is this stream already uploaded (ready, processing, or uploading)?
+fn is_vidmoly_uploaded(entry: Option<&vidmoly::VidmolyEntry>) -> bool {
+    match entry {
+        Some(e) => {
+            if e.file_code.trim().is_empty() {
+                return false;
+            }
+            match e.status.as_str() {
+                vidmoly::status::FAILED => false, // failed previously, eligible for retry
+                _ => true, // ready, processing, uploading, or linked
+            }
+        }
+        None => false,
+    }
+}
+
+/// POST /api/vidmoly/bulk-upload — queue remote uploads in bulk for entire shows, seasons, or lists.
+/// Strictly filters to items that have NOT been uploaded yet (skips ready, processing, and uploading items).
+async fn vidmoly_bulk_upload_handler(Json(req): Json<VidmolyBulkUploadRequest>) -> Response {
+    let client = match vidmoly::VidmolyClient::new() {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("VIDMOLY_API_KEY not set: {}", e) })),
+            )
+                .into_response()
+        }
+    };
+
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
+
+    // Collect target streams to upload: Vec<(title, stream, source_url)>
+    let mut targets: Vec<(String, String, String)> = Vec::new();
+
+    if let Some(show_id) = &req.show_id {
+        if let Some(show) = manifest.shows.iter().find(|s| &s.id == show_id) {
+            for sn in &show.seasons {
+                if let Some(req_sn) = req.season_number {
+                    if sn.seasonNumber != req_sn {
+                        continue;
+                    }
+                }
+                for ep in &sn.episodes {
+                    let entry = state.entry_for(&ep.stream);
+                    if !is_vidmoly_uploaded(entry) {
+                        let title = format!("{} S{:02}E{:02}", show.title, sn.seasonNumber, ep.episodeNumber);
+                        let source_url = vidmoly::upload_source_url_for_stream(&ep.stream);
+                        targets.push((title, ep.stream.clone(), source_url));
+                    }
+                }
+            }
+        } else {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": format!("show '{}' not found", show_id) })),
+            )
+                .into_response();
+        }
+    } else if let Some(items) = &req.items {
+        for it in items {
+            if let Some(movie) = manifest.movies.iter().find(|m| m.id == it.movie_id) {
+                let (stream, _size, version_id) = match &it.version_stream {
+                    Some(ws) if !ws.is_empty() => {
+                        let vid = movie
+                            .versions
+                            .iter()
+                            .find(|v| &v.stream == ws)
+                            .map(|v| v.id.clone());
+                        (ws.clone(), 0, vid)
+                    }
+                    _ => vidmoly::pick_upload_stream(movie),
+                };
+                let entry = state.entry_for(&stream);
+                if !is_vidmoly_uploaded(entry) {
+                    let source_url = vidmoly::upload_source_url(movie, version_id.as_deref());
+                    targets.push((movie.title.clone(), stream, source_url));
+                }
+            } else {
+                for s in &manifest.shows {
+                    for sn in &s.seasons {
+                        for ep in &sn.episodes {
+                            if ep.id == it.movie_id || ep.stream == it.movie_id || it.version_stream.as_deref() == Some(&ep.stream) {
+                                let stream = it.version_stream.clone().unwrap_or_else(|| ep.stream.clone());
+                                let entry = state.entry_for(&stream);
+                                if !is_vidmoly_uploaded(entry) {
+                                    let source_url = vidmoly::upload_source_url_for_stream(&stream);
+                                    let title = format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber);
+                                    targets.push((title, stream, source_url));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if targets.is_empty() {
+        return Json(serde_json::json!({
+            "ok": true,
+            "queued": 0,
+            "message": "All requested episodes/movies are already uploaded or currently processing."
+        }))
+        .into_response();
+    }
+
+    // Check daily quota before proceeding
+    if let Err(e) = vidmoly::ensure_quota(targets.len() as i64) {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response();
+    }
+
+    let mut queued_count = 0usize;
+    let mut failed_count = 0usize;
+    let mut results = Vec::new();
+    let total = targets.len();
+
+    for (i, (title, stream, source_url)) in targets.into_iter().enumerate() {
+        match client.upload_url(&source_url).await {
+            Ok(file_code) => {
+                state.set(
+                    stream.clone(),
+                    vidmoly::VidmolyEntry {
+                        file_code: file_code.clone(),
+                        embed_url: vidmoly::embed_url_for(&file_code),
+                        status: vidmoly::status::UPLOADING.to_string(),
+                        canplay: false,
+                        requested_at: Some(chrono::Utc::now().to_rfc3339()),
+                        updated_at: Some(chrono::Utc::now().to_rfc3339()),
+                        checked_at: None,
+                    },
+                );
+                log::emit_line(format!(
+                    "↑ Queued vidmoly bulk upload ({}/{}) for {} ({}) — file code {}",
+                    i + 1, total, title, stream, file_code
+                ));
+                results.push(serde_json::json!({
+                    "title": title,
+                    "stream": stream,
+                    "file_code": file_code,
+                    "status": "queued"
+                }));
+                queued_count += 1;
+            }
+            Err(e) => {
+                log::emit_line(format!(
+                    "✗ Vidmoly bulk upload failed for {} ({}): {}",
+                    title, stream, e
+                ));
+                results.push(serde_json::json!({
+                    "title": title,
+                    "stream": stream,
+                    "error": e.to_string(),
+                    "status": "failed"
+                }));
+                failed_count += 1;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    }
+
+    let _ = state.save();
+    spawn_vidmoly_publish();
+
+    Json(serde_json::json!({
+        "ok": true,
+        "queued": queued_count,
+        "failed": failed_count,
+        "total": total,
+        "results": results
+    }))
+    .into_response()
+}
+
+#[derive(Debug, Deserialize)]
 pub struct VidmolyMarkReadyRequest {
     /// Optional movie id — when omitted, marks ALL entries ready.
     #[serde(default)]
@@ -2616,8 +2867,8 @@ async fn vidmoly_refresh_handler(
         log::emit_line(format!("~ vidmoly account cache skipped: {}", e));
     }
 
-    // Cached file list — no API call when the cache is fresh.
-    let files = match client.list_files_cached().await {
+    // File list — respects cache unless force is requested.
+    let files = match client.list_files_cached(force).await {
         Ok(f) => f,
         Err(e) => {
             if vidmoly::quota_exhausted() {

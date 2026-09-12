@@ -531,9 +531,14 @@ pub fn parse_episode_info(file_path: &str) -> Option<ParsedEpisode> {
 /// Discover TV show series, seasons, and episodes from the bucket file listing
 pub fn discover_tv_shows(files: &[HfFileEntry]) -> Vec<TvShowFolder> {
     let video_extensions = ["mkv", "mp4", "avi", "mov", "webm", "m4v"];
-    // map: show_name -> season_number -> episode_number -> Vec<VideoFile>
-    let mut show_map: std::collections::BTreeMap<String, std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<VideoFile>>>> =
-        std::collections::BTreeMap::new();
+    // map: canonical show slug -> (display show name, season_number -> episode_number -> Vec<VideoFile>)
+    let mut show_map: std::collections::BTreeMap<
+        String,
+        (
+            String,
+            std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<VideoFile>>>,
+        ),
+    > = std::collections::BTreeMap::new();
 
     for file in files {
         let filename = &file.rfilename;
@@ -557,9 +562,20 @@ pub fn discover_tv_shows(files: &[HfFileEntry]) -> Vec<TvShowFolder> {
                 size: file.size,
             };
 
-            show_map
-                .entry(ep.show_name)
-                .or_default()
+            let show_key = slugify(&ep.show_name);
+            let entry = show_map
+                .entry(show_key)
+                .or_insert_with(|| (ep.show_name.clone(), std::collections::BTreeMap::new()));
+
+            // Prefer display title with more uppercase letters / proper title case
+            if ep.show_name.chars().filter(|c| c.is_uppercase()).count()
+                > entry.0.chars().filter(|c| c.is_uppercase()).count()
+            {
+                entry.0 = ep.show_name.clone();
+            }
+
+            entry
+                .1
                 .entry(ep.season_number)
                 .or_default()
                 .entry(ep.episode_number)
@@ -569,7 +585,7 @@ pub fn discover_tv_shows(files: &[HfFileEntry]) -> Vec<TvShowFolder> {
     }
 
     let mut shows = Vec::new();
-    for (show_name, seasons_map) in show_map {
+    for (_show_key, (show_name, seasons_map)) in show_map {
         let mut seasons = Vec::new();
         for (season_number, episodes_map) in seasons_map {
             let mut episodes = Vec::new();
@@ -580,11 +596,13 @@ pub fn discover_tv_shows(files: &[HfFileEntry]) -> Vec<TvShowFolder> {
                     video_files,
                 });
             }
+            episodes.sort_by_key(|e| e.episode_number);
             seasons.push(TvSeasonFolder {
                 season_number,
                 episodes,
             });
         }
+        seasons.sort_by_key(|s| s.season_number);
         shows.push(TvShowFolder {
             show_name,
             first_air_year: None,

@@ -15,12 +15,12 @@ use crate::tmdb::TmdbClient;
 use crate::utils::format_bytes;
 
 /// Maximum concurrent probe operations (ffprobe over HTTP)
-const MAX_CONCURRENT_PROBES: usize = 6;
+const MAX_CONCURRENT_PROBES: usize = 24;
 /// Maximum concurrent TMDb API requests
-const MAX_CONCURRENT_TMDB: usize = 6;
+const MAX_CONCURRENT_TMDB: usize = 16;
 
 /// Load existing manifest in read-only mode for incremental sync decisions
-fn load_existing_manifest() -> (Vec<Movie>, HashSet<String>) {
+fn load_existing_manifest() -> (Vec<Movie>, Vec<crate::manifest::TvShow>, HashSet<String>) {
     match manifest::read_manifest("manifest.json") {
         Ok(m) => {
             let mut complete_streams = HashSet::new();
@@ -30,9 +30,19 @@ fn load_existing_manifest() -> (Vec<Movie>, HashSet<String>) {
                     complete_streams.insert(v.stream.clone());
                 }
             }
-            (m.movies, complete_streams)
+            for show in &m.shows {
+                for sn in &show.seasons {
+                    for ep in &sn.episodes {
+                        complete_streams.insert(ep.stream.clone());
+                        for v in &ep.versions {
+                            complete_streams.insert(v.stream.clone());
+                        }
+                    }
+                }
+            }
+            (m.movies, m.shows, complete_streams)
         }
-        Err(_) => (vec![], HashSet::new()),
+        Err(_) => (vec![], vec![], HashSet::new()),
     }
 }
 
@@ -114,11 +124,25 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     let tmdb = Arc::new(tmdb);
 
     // Load existing manifest for incremental sync
-    let (existing_movies, complete_streams) = if !force {
+    let (existing_movies, existing_shows, complete_streams) = if !force {
         load_existing_manifest()
     } else {
-        (vec![], HashSet::new())
+        (vec![], vec![], HashSet::new())
     };
+
+    let mut cached_episodes: HashMap<String, crate::manifest::TvEpisode> = HashMap::new();
+    let mut cached_shows: HashMap<String, crate::manifest::TvShow> = HashMap::new();
+    for show in &existing_shows {
+        cached_shows.insert(show.id.clone(), show.clone());
+        for sn in &show.seasons {
+            for ep in &sn.episodes {
+                cached_episodes.insert(ep.stream.clone(), ep.clone());
+                for v in &ep.versions {
+                    cached_episodes.insert(v.stream.clone(), ep.clone());
+                }
+            }
+        }
+    }
 
     // Step 1: List files (fast — just metadata from HF API)
     println!("  {}", "1/4 Scanning bucket...".bright_white());
@@ -516,32 +540,146 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     }
     overrides.save()?;
 
-    // Match trailers from the bucket's trailers/ folder.
-    // The CLI owns the naming: users rename their chosen trailer file to
-    // trailers/{slug}.mp4 (slug derived from the movie title) and upload it.
-    // If no bucket match is found, keep any trailer already recorded in the
-    // manifest — this protects against title changes between syncs.
+    // Probe TV show episode files in parallel via CDN (with smart incremental caching)
+    let mut tv_probe_map: HashMap<String, ProbeResult> = HashMap::new();
+    if !tv_show_folders.is_empty() {
+        let mut tv_videos_to_probe = Vec::new();
+        let mut cached_count = 0usize;
+
+        for show in &tv_show_folders {
+            for season in &show.seasons {
+                for ep in &season.episodes {
+                    for video in &ep.video_files {
+                        let is_cached = !force
+                            && cached_episodes
+                                .get(&video.path)
+                                .map(|cached| cached.fileSize == video.size.unwrap_or(0))
+                                .unwrap_or(false);
+                        if is_cached {
+                            cached_count += 1;
+                        } else {
+                            tv_videos_to_probe.push(video.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        if tv_videos_to_probe.is_empty() {
+            println!(
+                "  {} {} (all {} episodes cached)",
+                "3.5/4 TV episodes:".bright_white(),
+                "✓ verified".bright_green(),
+                cached_count
+            );
+            log::emit_line(format!(
+                "3.5/4 TV episodes verified from cache ({} cached, 0 to probe)",
+                cached_count
+            ));
+        } else {
+            println!(
+                "  {}",
+                format!(
+                    "3.5/4 Probing {} TV episode files via CDN ({} cached)...",
+                    tv_videos_to_probe.len(),
+                    cached_count
+                )
+                .bright_white()
+            );
+            log::emit_line(format!(
+                "3.5/4 Probing {} TV episode files via CDN...",
+                tv_videos_to_probe.len()
+            ));
+
+            let tv_pb = ProgressBar::new(tv_videos_to_probe.len() as u64);
+            tv_pb.set_style(
+                ProgressStyle::default_bar()
+                    .template("    {spinner:.green} [{bar:40.cyan/blue}] {pos}/{len} {msg}")
+                    .unwrap(),
+            );
+            let tv_pb = Arc::new(tv_pb);
+            let mut tv_set = JoinSet::new();
+
+            for video in tv_videos_to_probe {
+                let sem = probe_semaphore.clone();
+                let pb = tv_pb.clone();
+                let hf = hf.clone();
+
+                tv_set.spawn(async move {
+                    let _permit = sem.acquire_owned().await.unwrap();
+                    let probe = match hf.get_cdn_url(&video.path).await {
+                        Ok(cdn_url) => match probe::probe_url(&cdn_url).await {
+                            Ok(res) => Some(res),
+                            Err(e) => {
+                                log::emit_line(format!("~ TV probe fallback for {}: {}", video.path, e));
+                                None
+                            }
+                        },
+                        Err(e) => {
+                            log::emit_line(format!("~ TV CDN URL failed for {}: {}", video.path, e));
+                            None
+                        }
+                    };
+                    pb.inc(1);
+                    (video.path, probe)
+                });
+            }
+
+            while let Some(res) = tv_set.join_next().await {
+                if let Ok((path, Some(probe))) = res {
+                    tv_probe_map.insert(path, probe);
+                }
+            }
+            tv_pb.finish_with_message("done");
+        }
+    }
+
+    let mut all_shows = build_tv_shows(
+        &tv_show_folders,
+        &tv_probe_map,
+        &cached_shows,
+        &cached_episodes,
+        tmdb.as_ref().as_ref(),
+    )
+    .await;
+
+    // Apply manual show overrides (e.g. trailer, title, poster)
+    for show in &mut all_shows {
+        if let Some(ov) = overrides.shows.get(&show.id) {
+            crate::overrides::apply_show_override(show, ov);
+        }
+    }
+
+    // Match trailers from the bucket's trailers/ folder for BOTH movies and TV shows
     let trailer_files = hf::list_trailer_files(&files);
     let mut matched_trailers: HashSet<String> = HashSet::new();
+
     for movie in &mut all_movies {
         if let Some(path) = resolve_trailer(&trailer_files, &movie.title, &movie.trailer) {
             movie.trailer = Some(path.clone());
             matched_trailers.insert(path);
         } else {
-            // Recorded path no longer exists in the bucket — clear it so the
-            // manifest never points at a deleted file.
             movie.trailer = None;
         }
     }
 
-    // Report trailer status so users always know exactly which file to upload
+    for show in &mut all_shows {
+        if let Some(path) = resolve_trailer(&trailer_files, &show.title, &show.trailer) {
+            show.trailer = Some(path.clone());
+            matched_trailers.insert(path);
+        } else {
+            show.trailer = None;
+        }
+    }
+
+    // Report trailer status for movies and TV shows
     println!();
-    println!("  {}", "Trailers:".bright_white());
+    println!("  {}", "Trailers:".bright_white().bold());
     for movie in &all_movies {
         match &movie.trailer {
             Some(path) => {
                 println!(
-                    "    {} {} → {}",
+                    "    {} [Movie] {} → {}",
                     "✓".bright_green(),
                     movie.title.bright_white(),
                     path.bright_cyan()
@@ -549,7 +687,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
             }
             None => {
                 println!(
-                    "    {} {} — upload as {}",
+                    "    {} [Movie] {} — upload as {}",
                     "✗".bright_red(),
                     movie.title.bright_white(),
                     format!("trailers/{}.mp4", hf::slugify(&movie.title)).bright_yellow()
@@ -557,6 +695,27 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
             }
         }
     }
+    for show in &all_shows {
+        match &show.trailer {
+            Some(path) => {
+                println!(
+                    "    {} [Series] {} → {}",
+                    "✓".bright_green(),
+                    show.title.bright_white(),
+                    path.bright_cyan()
+                );
+            }
+            None => {
+                println!(
+                    "    {} [Series] {} — upload as {}",
+                    "✗".bright_red(),
+                    show.title.bright_white(),
+                    format!("trailers/{}.mp4", hf::slugify(&show.title)).bright_yellow()
+                );
+            }
+        }
+    }
+
     let orphaned: Vec<&String> = trailer_files
         .iter()
         .filter(|p| !matched_trailers.contains(*p))
@@ -573,67 +732,6 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
                 .bright_black()
         );
     }
-
-    // Probe TV show episode files in parallel via CDN
-    let mut tv_probe_map: HashMap<String, ProbeResult> = HashMap::new();
-    if !tv_show_folders.is_empty() {
-        println!("  {}", "3.5/4 Probing TV episode files via CDN...".bright_white());
-        log::emit_line("3.5/4 Probing TV episode files via CDN...".to_string());
-
-        let mut tv_videos = Vec::new();
-        for show in &tv_show_folders {
-            for season in &show.seasons {
-                for ep in &season.episodes {
-                    for video in &ep.video_files {
-                        tv_videos.push(video.clone());
-                    }
-                }
-            }
-        }
-
-        let tv_pb = ProgressBar::new(tv_videos.len() as u64);
-        tv_pb.set_style(
-            ProgressStyle::default_bar()
-                .template("    {spinner:.green} [{bar:40.cyan/blue}] {pos}/{len} {msg}")
-                .unwrap(),
-        );
-        let tv_pb = Arc::new(tv_pb);
-        let mut tv_set = JoinSet::new();
-
-        for video in tv_videos {
-            let sem = probe_semaphore.clone();
-            let pb = tv_pb.clone();
-            let hf = hf.clone();
-
-            tv_set.spawn(async move {
-                let _permit = sem.acquire_owned().await.unwrap();
-                let probe = match hf.get_cdn_url(&video.path).await {
-                    Ok(cdn_url) => match probe::probe_url(&cdn_url).await {
-                        Ok(res) => Some(res),
-                        Err(e) => {
-                            log::emit_line(format!("~ TV probe fallback for {}: {}", video.path, e));
-                            None
-                        }
-                    },
-                    Err(e) => {
-                        log::emit_line(format!("~ TV CDN URL failed for {}: {}", video.path, e));
-                        None
-                    }
-                };
-                pb.inc(1);
-                (video.path, probe)
-            });
-        }
-
-        while let Some(res) = tv_set.join_next().await {
-            if let Ok((path, Some(probe))) = res {
-                tv_probe_map.insert(path, probe);
-            }
-        }
-        tv_pb.finish_with_message("done");
-    }
-
-    let all_shows = build_tv_shows(&tv_show_folders, &tv_probe_map, tmdb.as_ref().as_ref()).await;
 
     let total_movie_size: u64 = all_movies
         .iter()
@@ -799,6 +897,7 @@ pub async fn run_trailer_list() -> Result<(), anyhow::Error> {
     println!();
 
     let manifest = manifest::read_manifest("manifest.json")?;
+    let overrides = Overrides::load().unwrap_or_default();
 
     let hf_token = std::env::var("HF_TOKEN")
         .context("HF_TOKEN environment variable not set")?;
@@ -810,33 +909,87 @@ pub async fn run_trailer_list() -> Result<(), anyhow::Error> {
     let trailer_files = hf::list_trailer_files(&files);
 
     let mut matched = 0usize;
-    for movie in &manifest.movies {
-        match resolve_trailer(&trailer_files, &movie.title, &movie.trailer) {
-            Some(path) => {
-                matched += 1;
-                println!(
-                    "  {} {} → {}",
-                    "✓".bright_green(),
-                    movie.title.bright_white(),
-                    path.bright_cyan()
-                );
-            }
-            None => {
-                println!(
-                    "  {} {} — upload as {}",
-                    "✗".bright_red(),
-                    movie.title.bright_white(),
-                    format!("trailers/{}.mp4", hf::slugify(&movie.title)).bright_yellow()
-                );
+    let total_count = manifest.movies.len() + manifest.shows.len();
+    let mut matched_files: HashSet<String> = HashSet::new();
+
+    if !manifest.movies.is_empty() {
+        println!("  {}", "Movies:".bright_white().bold());
+        for movie in &manifest.movies {
+            let ov_trailer = overrides.movies.get(&movie.id).and_then(|o| o.trailer.as_ref()).cloned();
+            match resolve_trailer(&trailer_files, &movie.title, &ov_trailer.or(movie.trailer.clone())) {
+                Some(path) => {
+                    matched += 1;
+                    matched_files.insert(path.clone());
+                    println!(
+                        "    {} {} → {}",
+                        "✓".bright_green(),
+                        movie.title.bright_white(),
+                        path.bright_cyan()
+                    );
+                }
+                None => {
+                    println!(
+                        "    {} {} — upload as {}",
+                        "✗".bright_red(),
+                        movie.title.bright_white(),
+                        format!("trailers/{}.mp4", hf::slugify(&movie.title)).bright_yellow()
+                    );
+                }
             }
         }
+    }
+
+    if !manifest.shows.is_empty() {
+        println!();
+        println!("  {}", "TV Shows:".bright_white().bold());
+        for show in &manifest.shows {
+            let ov_trailer = overrides.shows.get(&show.id).and_then(|o| o.trailer.as_ref()).cloned();
+            match resolve_trailer(&trailer_files, &show.title, &ov_trailer.or(show.trailer.clone())) {
+                Some(path) => {
+                    matched += 1;
+                    matched_files.insert(path.clone());
+                    println!(
+                        "    {} {} → {}",
+                        "✓".bright_green(),
+                        show.title.bright_white(),
+                        path.bright_cyan()
+                    );
+                }
+                None => {
+                    println!(
+                        "    {} {} — upload as {}",
+                        "✗".bright_red(),
+                        show.title.bright_white(),
+                        format!("trailers/{}.mp4", hf::slugify(&show.title)).bright_yellow()
+                    );
+                }
+            }
+        }
+    }
+
+    let unused: Vec<&String> = trailer_files
+        .iter()
+        .filter(|p| !matched_files.contains(*p))
+        .collect();
+    if !unused.is_empty() {
+        println!();
+        println!(
+            "  {} unused trailer file(s): {}",
+            "⚠".bright_yellow(),
+            unused
+                .iter()
+                .map(|s| s.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+                .bright_black()
+        );
     }
 
     println!();
     println!(
         "  {} trailer(s) matched, {} missing",
         matched.to_string().bright_green().bold(),
-        (manifest.movies.len() - matched).to_string().bright_yellow().bold()
+        (total_count.saturating_sub(matched)).to_string().bright_yellow().bold()
     );
     println!();
     println!(
@@ -1508,48 +1661,97 @@ fn build_episode_version(video: &VideoFile, probe: Option<&ProbeResult>, idx: us
 pub async fn build_tv_shows(
     shows_to_process: &[hf::TvShowFolder],
     probe_map: &HashMap<String, ProbeResult>,
+    cached_shows: &HashMap<String, crate::manifest::TvShow>,
+    cached_episodes: &HashMap<String, crate::manifest::TvEpisode>,
     tmdb: Option<&TmdbClient>,
 ) -> Vec<crate::manifest::TvShow> {
     let mut out_shows = Vec::new();
 
     for show_folder in shows_to_process {
         let show_id = hf::slugify(&show_folder.show_name);
+        let cached_show = cached_shows.get(&show_id);
+
         let mut tmdb_show: Option<crate::tmdb::TmdbTvShowDetails> = None;
 
-        if let Some(client) = tmdb {
-            if let Ok(Some(details)) = client.find_tv_show(&show_folder.show_name, show_folder.first_air_year).await {
-                tmdb_show = Some(details);
+        // If cached show already has full TMDb metadata, reuse it
+        let (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating) =
+            if let Some(cs) = cached_show.filter(|s| s.tmdbId.is_some() && s.overview.is_some()) {
+                (
+                    cs.tmdbId,
+                    cs.title.clone(),
+                    cs.firstAirYear,
+                    cs.overview.clone(),
+                    cs.poster.clone(),
+                    cs.backdrop.clone(),
+                    cs.tmdbPosterUrl.clone(),
+                    cs.tmdbBackdropUrl.clone(),
+                    cs.genres.clone(),
+                    cs.rating,
+                )
+            } else {
+                if let Some(client) = tmdb {
+                    if let Ok(Some(details)) = client.find_tv_show(&show_folder.show_name, show_folder.first_air_year).await {
+                        tmdb_show = Some(details);
+                    }
+                }
+
+                let first_air_year = tmdb_show.as_ref()
+                    .and_then(|d| crate::tmdb::TmdbClient::extract_year(&d.first_air_date))
+                    .or(show_folder.first_air_year)
+                    .unwrap_or(0);
+
+                let title = tmdb_show.as_ref()
+                    .map(|d| d.name.clone())
+                    .unwrap_or_else(|| show_folder.show_name.clone());
+
+                let overview = tmdb_show.as_ref().map(|d| d.overview.clone()).filter(|s| !s.is_empty());
+                let poster = tmdb_show.as_ref().and_then(|d| d.poster_path.as_ref()).map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500"));
+                let backdrop = tmdb_show.as_ref().and_then(|d| d.backdrop_path.as_ref()).map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "original"));
+                let tmdb_poster_url = poster.clone();
+                let tmdb_backdrop_url = backdrop.clone();
+                let genres = tmdb_show.as_ref().map(|d| d.genres.iter().map(|g| g.name.clone()).collect());
+                let rating = tmdb_show.as_ref().and_then(|d| d.vote_average);
+                let tmdb_id = tmdb_show.as_ref().map(|d| d.id);
+
+                (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating)
+            };
+
+        // Pre-fetch all needed TV season details from TMDb concurrently in parallel
+        let mut tmdb_seasons_map: HashMap<u32, crate::tmdb::TmdbSeasonDetails> = HashMap::new();
+        if let (Some(client), Some(t_id)) = (tmdb, tmdb_id) {
+            let seasons_to_fetch: Vec<u32> = show_folder
+                .seasons
+                .iter()
+                .filter(|sf| {
+                    let cached_season = cached_show.and_then(|cs| cs.seasons.iter().find(|s| s.seasonNumber == sf.season_number));
+                    cached_season.is_none() || cached_season.and_then(|cs| cs.overview.as_ref()).is_none()
+                })
+                .map(|sf| sf.season_number)
+                .collect();
+
+            if !seasons_to_fetch.is_empty() {
+                let mut set = tokio::task::JoinSet::new();
+                for s_num in seasons_to_fetch {
+                    let c = (*client).clone();
+                    set.spawn(async move {
+                        let res = c.get_tv_season_details(t_id, s_num).await.ok();
+                        (s_num, res)
+                    });
+                }
+                while let Some(res) = set.join_next().await {
+                    if let Ok((s_num, Some(details))) = res {
+                        tmdb_seasons_map.insert(s_num, details);
+                    }
+                }
             }
         }
-
-        let first_air_year = tmdb_show.as_ref()
-            .and_then(|d| crate::tmdb::TmdbClient::extract_year(&d.first_air_date))
-            .or(show_folder.first_air_year)
-            .unwrap_or(0);
-
-        let title = tmdb_show.as_ref()
-            .map(|d| d.name.clone())
-            .unwrap_or_else(|| show_folder.show_name.clone());
-
-        let overview = tmdb_show.as_ref().map(|d| d.overview.clone()).filter(|s| !s.is_empty());
-        let poster = tmdb_show.as_ref().and_then(|d| d.poster_path.as_ref()).map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500"));
-        let backdrop = tmdb_show.as_ref().and_then(|d| d.backdrop_path.as_ref()).map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "original"));
-        let tmdb_poster_url = poster.clone();
-        let tmdb_backdrop_url = backdrop.clone();
-        let genres = tmdb_show.as_ref().map(|d| d.genres.iter().map(|g| g.name.clone()).collect());
-        let rating = tmdb_show.as_ref().and_then(|d| d.vote_average);
-        let tmdb_id = tmdb_show.as_ref().map(|d| d.id);
 
         let mut seasons = Vec::new();
         let mut show_badges_set: HashSet<String> = HashSet::new();
 
         for season_folder in &show_folder.seasons {
-            let mut tmdb_season: Option<crate::tmdb::TmdbSeasonDetails> = None;
-            if let (Some(client), Some(t_id)) = (tmdb, tmdb_id) {
-                if let Ok(s_details) = client.get_tv_season_details(t_id, season_folder.season_number).await {
-                    tmdb_season = Some(s_details);
-                }
-            }
+            let cached_season = cached_show.and_then(|cs| cs.seasons.iter().find(|s| s.seasonNumber == season_folder.season_number));
+            let tmdb_season = tmdb_seasons_map.get(&season_folder.season_number);
 
             let mut episodes = Vec::new();
 
@@ -1560,31 +1762,64 @@ pub async fn build_tv_shows(
                     s.episodes.iter().find(|e| e.episode_number == ep_file.episode_number)
                 });
 
+                let cached_ep = cached_season.and_then(|cs| cs.episodes.iter().find(|e| e.episodeNumber == ep_file.episode_number))
+                    .or_else(|| ep_file.video_files.first().and_then(|v| cached_episodes.get(&v.path)));
+
                 let ep_title = tmdb_ep.map(|e| e.name.clone())
+                    .or_else(|| cached_ep.map(|e| e.title.clone()))
                     .or(ep_file.episode_title.clone())
                     .unwrap_or_else(|| format!("Episode {}", ep_file.episode_number));
 
-                let ep_overview = tmdb_ep.and_then(|e| e.overview.clone()).filter(|s| !s.is_empty());
-                let ep_air_date = tmdb_ep.and_then(|e| e.air_date.clone());
-                let ep_still = tmdb_ep.and_then(|e| e.still_path.clone());
-                let ep_tmdb_still_url = ep_still.as_ref().map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "w780"));
-                let ep_rating = tmdb_ep.and_then(|e| e.vote_average);
+                let ep_overview = tmdb_ep.and_then(|e| e.overview.clone()).filter(|s| !s.is_empty())
+                    .or_else(|| cached_ep.and_then(|e| e.overview.clone()));
+                let ep_air_date = tmdb_ep.and_then(|e| e.air_date.clone())
+                    .or_else(|| cached_ep.and_then(|e| e.airDate.clone()));
+                let ep_still = tmdb_ep.and_then(|e| e.still_path.clone())
+                    .or_else(|| cached_ep.and_then(|e| e.stillPath.clone()));
+                let ep_tmdb_still_url = ep_still.as_ref().map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "w780"))
+                    .or_else(|| cached_ep.and_then(|e| e.tmdbStillUrl.clone()));
+                let ep_rating = tmdb_ep.and_then(|e| e.vote_average)
+                    .or_else(|| cached_ep.and_then(|e| e.rating));
 
                 let mut versions = Vec::new();
                 for (v_idx, video) in ep_file.video_files.iter().enumerate() {
                     let probe = probe_map.get(&video.path);
-                    let version = build_episode_version(video, probe, v_idx);
-                    for b in &version.badges {
-                        show_badges_set.insert(b.clone());
+                    if let Some(pr) = probe {
+                        let version = build_episode_version(video, Some(pr), v_idx);
+                        for b in &version.badges {
+                            show_badges_set.insert(b.clone());
+                        }
+                        versions.push(version);
+                    } else if let Some(ce) = cached_ep {
+                        if let Some(cv) = ce.versions.get(v_idx).filter(|cv| cv.fileSize == video.size.unwrap_or(0)) {
+                            for b in &cv.badges {
+                                show_badges_set.insert(b.clone());
+                            }
+                            versions.push(cv.clone());
+                        } else {
+                            let version = build_episode_version(video, None, v_idx);
+                            for b in &version.badges {
+                                show_badges_set.insert(b.clone());
+                            }
+                            versions.push(version);
+                        }
+                    } else {
+                        let version = build_episode_version(video, None, v_idx);
+                        for b in &version.badges {
+                            show_badges_set.insert(b.clone());
+                        }
+                        versions.push(version);
                     }
-                    versions.push(version);
                 }
 
                 if let Some(first_v) = versions.first() {
                     let probe_dur = ep_file.video_files.iter().find_map(|v| {
                         probe_map.get(&v.path).and_then(|p| p.format.duration).map(|d| d as u32)
                     });
-                    let ep_duration = probe_dur.or(tmdb_ep.and_then(|e| e.runtime).map(|m| m * 60)).unwrap_or(0);
+                    let ep_duration = probe_dur
+                        .or_else(|| cached_ep.map(|e| e.duration))
+                        .or(tmdb_ep.and_then(|e| e.runtime).map(|m| m * 60))
+                        .unwrap_or(0);
 
                     episodes.push(crate::manifest::TvEpisode {
                         id: ep_id,
@@ -1614,12 +1849,25 @@ pub async fn build_tv_shows(
                 }
             }
 
+            let season_title = tmdb_season.as_ref().and_then(|s| s.name.clone())
+                .or_else(|| cached_season.and_then(|cs| cs.title.clone()))
+                .or_else(|| Some(format!("Season {}", season_folder.season_number)));
+
+            let season_overview = tmdb_season.as_ref().and_then(|s| s.overview.clone())
+                .or_else(|| cached_season.and_then(|cs| cs.overview.clone()));
+
+            let season_poster = tmdb_season.as_ref().and_then(|s| s.poster_path.clone())
+                .or_else(|| cached_season.and_then(|cs| cs.poster.clone()));
+
+            let season_tmdb_poster_url = season_poster.as_ref().map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500"))
+                .or_else(|| cached_season.and_then(|cs| cs.tmdbPosterUrl.clone()));
+
             seasons.push(crate::manifest::TvSeason {
                 seasonNumber: season_folder.season_number,
-                title: tmdb_season.as_ref().and_then(|s| s.name.clone()).or_else(|| Some(format!("Season {}", season_folder.season_number))),
-                overview: tmdb_season.as_ref().and_then(|s| s.overview.clone()),
-                poster: tmdb_season.as_ref().and_then(|s| s.poster_path.clone()),
-                tmdbPosterUrl: tmdb_season.as_ref().and_then(|s| s.poster_path.as_ref()).map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500")),
+                title: season_title,
+                overview: season_overview,
+                poster: season_poster,
+                tmdbPosterUrl: season_tmdb_poster_url,
                 episodes,
             });
         }
@@ -1639,6 +1887,7 @@ pub async fn build_tv_shows(
             rating,
             tmdbPosterUrl: tmdb_poster_url,
             tmdbBackdropUrl: tmdb_backdrop_url,
+            trailer: cached_show.and_then(|cs| cs.trailer.clone()),
             badges,
             seasons,
         });
@@ -1647,14 +1896,15 @@ pub async fn build_tv_shows(
     out_shows
 }
 
-/// Push an arbitrary JSON value to a Cloudflare KV key using the REST API.
-///
-/// Requires: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, and `CF_KV_NAMESPACE_ID`
-/// (or the default namespace id baked into the worker config). No Node or
-/// wrangler needed — a plain PUT to the Cloudflare API.
-///
-/// Public so the admin server can re-publish the manifest (and other KV
-/// blobs like the vidmoly state) immediately after edits.
+static KV_CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
+    reqwest::Client::builder()
+        .tcp_keepalive(Some(std::time::Duration::from_secs(60)))
+        .pool_max_idle_per_host(10)
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+});
+
+/// Push an arbitrary JSON value to a Cloudflare KV key using the REST API with retries.
 pub async fn push_kv_value(key: &str, value: &[u8]) -> Result<(), anyhow::Error> {
     let token = match std::env::var("CF_API_TOKEN") {
         Ok(t) => t,
@@ -1672,22 +1922,36 @@ pub async fn push_kv_value(key: &str, value: &[u8]) -> Result<(), anyhow::Error>
         account_id, namespace_id, key
     );
 
-    let client = reqwest::Client::new();
-    let response = client
-        .put(&url)
-        .header("Authorization", format!("Bearer {}", token))
-        .header("Content-Type", "application/json")
-        .body(value.to_vec())
-        .send()
-        .await
-        .context("KV upload request failed")?;
+    let mut last_err = String::new();
+    for attempt in 1..=3 {
+        let res = KV_CLIENT
+            .put(&url)
+            .header("Authorization", format!("Bearer {}", token))
+            .header("Content-Type", "application/json")
+            .body(value.to_vec())
+            .send()
+            .await;
 
-    let status = response.status();
-    if !status.is_success() {
-        let body = response.text().await.unwrap_or_default();
-        anyhow::bail!("Cloudflare API returned {}: {}", status, body);
+        match res {
+            Ok(response) => {
+                let status = response.status();
+                if status.is_success() {
+                    return Ok(());
+                }
+                let body = response.text().await.unwrap_or_default();
+                last_err = format!("Cloudflare API returned {}: {}", status, body);
+            }
+            Err(e) => {
+                last_err = format!("KV upload network error: {}", e);
+            }
+        }
+
+        if attempt < 3 {
+            tokio::time::sleep(std::time::Duration::from_millis(500 * attempt as u64)).await;
+        }
     }
-    Ok(())
+
+    anyhow::bail!("KV upload request failed after 3 attempts: {}", last_err);
 }
 
 /// Push the manifest to Cloudflare KV under the `manifest` key.

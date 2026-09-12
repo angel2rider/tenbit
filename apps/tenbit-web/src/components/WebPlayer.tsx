@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Movie, MovieVersion, EpisodeVersion } from '../types';
 
@@ -39,9 +40,7 @@ export default function WebPlayer({
 }: WebPlayerProps) {
   const [showEpisodeDrawer, setShowEpisodeDrawer] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [controlsVisible, setControlsVisible] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsTimeoutRef = useRef<number | null>(null);
 
   const title = tvShow
     ? `${tvShow.showTitle} - S${String(tvShow.seasonNumber).padStart(2, '0')}E${String(tvShow.episodeNumber).padStart(2, '0')} - ${tvShow.episodeTitle}`
@@ -55,18 +54,14 @@ export default function WebPlayer({
 
   const currentStreamUrl = streamUrl || (version ? `/api/dl/${encodeURIComponent(version.stream)}` : null);
 
-  // Auto-hide controls timer
-  const handleMouseMove = () => {
-    setControlsVisible(true);
-    if (controlsTimeoutRef.current) {
-      window.clearTimeout(controlsTimeoutRef.current);
-    }
-    controlsTimeoutRef.current = window.setTimeout(() => {
-      if (isPlaying) {
-        setControlsVisible(false);
-      }
-    }, 3000);
-  };
+  // Lock body scroll while player is active
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -96,93 +91,82 @@ export default function WebPlayer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose, showEpisodeDrawer, tvShow, isPlaying]);
 
-  return (
+  return createPortal(
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      onMouseMove={handleMouseMove}
-      className="fixed inset-0 z-[100] bg-black select-none font-sans overflow-hidden"
+      className="fixed inset-0 z-[99999] bg-black select-none font-sans overflow-hidden"
     >
       <div className="relative w-full h-full flex items-center justify-center bg-black">
-        {/* Top Header Bar */}
-        <AnimatePresence>
-          {controlsVisible && (
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.2 }}
-              className="absolute top-0 left-0 right-0 z-40 flex justify-between items-center p-6 bg-gradient-to-b from-black/90 via-black/40 to-transparent pointer-events-none"
+        {/* Persistent Top Header Bar */}
+        <div className="absolute top-0 left-0 right-0 z-40 flex justify-between items-center p-4 sm:p-6 bg-gradient-to-b from-black/95 via-black/60 to-transparent pointer-events-none">
+          <div className="flex items-center gap-3 pointer-events-auto">
+            <button
+              onClick={onClose}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 bg-white/10 hover:bg-white/20 backdrop-blur-xl border border-white/10 text-[#f0ede8]"
             >
-              <div className="flex items-center gap-3 pointer-events-auto">
-                <button
-                  onClick={onClose}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 bg-white/10 hover:bg-white/20 backdrop-blur-xl border border-white/10 text-[#f0ede8]"
-                >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                  </svg>
-                  <span>Back</span>
-                </button>
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              <span>Back</span>
+            </button>
 
-                {tvShow && (
-                  <button
-                    onClick={() => setShowEpisodeDrawer(!showEpisodeDrawer)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 backdrop-blur-xl border ${
-                      showEpisodeDrawer
-                        ? 'bg-[#c8945c] text-black border-[#c8945c]'
-                        : 'bg-white/10 hover:bg-white/20 text-[#f0ede8] border-white/10'
-                    }`}
-                  >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                    </svg>
-                    <span>Episodes</span>
-                  </button>
-                )}
-              </div>
+            {tvShow && (
+              <button
+                onClick={() => setShowEpisodeDrawer(!showEpisodeDrawer)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 backdrop-blur-xl border ${
+                  showEpisodeDrawer
+                    ? 'bg-[#c8945c] text-black border-[#c8945c]'
+                    : 'bg-white/10 hover:bg-white/20 text-[#f0ede8] border-white/10'
+                }`}
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                </svg>
+                <span>Episodes</span>
+              </button>
+            )}
+          </div>
 
-              <div className="text-center max-w-xl truncate px-4 pointer-events-auto">
-                <h2
-                  className="text-base sm:text-lg font-bold text-[#f0ede8] tracking-tight truncate drop-shadow"
-                >
-                  {title}
-                </h2>
-                {version?.resolution && (
-                  <span className="text-xs font-mono text-[#c8945c] tracking-wider">
-                    {version.resolution} • {version.codec?.toUpperCase() || 'HEVC'}
-                  </span>
-                )}
-              </div>
+          <div className="text-center max-w-xl truncate px-4 pointer-events-auto">
+            <h2
+              className="text-base sm:text-lg font-bold text-[#f0ede8] tracking-tight truncate drop-shadow"
+            >
+              {title}
+            </h2>
+            {version?.resolution && (
+              <span className="text-xs font-mono text-[#c8945c] tracking-wider">
+                {version.resolution} • {version.codec?.toUpperCase() || 'HEVC'}
+              </span>
+            )}
+          </div>
 
-              <div className="flex items-center gap-2 pointer-events-auto">
-                {tvShow?.onPrevEpisode && (
-                  <button
-                    onClick={tvShow.onPrevEpisode}
-                    title="Previous Episode (P)"
-                    className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-xl border border-white/10 transition-all hover:scale-105"
-                  >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                )}
-                {tvShow?.onNextEpisode && (
-                  <button
-                    onClick={tvShow.onNextEpisode}
-                    title="Next Episode (N)"
-                    className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-xl border border-white/10 transition-all hover:scale-105"
-                  >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          <div className="flex items-center gap-2 pointer-events-auto">
+            {tvShow?.onPrevEpisode && (
+              <button
+                onClick={tvShow.onPrevEpisode}
+                title="Previous Episode (P)"
+                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-xl border border-white/10 transition-all hover:scale-105"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+            )}
+            {tvShow?.onNextEpisode && (
+              <button
+                onClick={tvShow.onNextEpisode}
+                title="Next Episode (N)"
+                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-xl border border-white/10 transition-all hover:scale-105"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Video Player */}
         {embedUrl ? (
@@ -286,6 +270,7 @@ export default function WebPlayer({
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }

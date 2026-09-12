@@ -1,242 +1,353 @@
 import { Link } from 'react-router-dom';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import type { Movie } from '../types';
+import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
+import type { Movie, TvShow } from '../types';
 import { getBackdropUrl, getTmdbBackdropUrl } from '../lib/api';
 import { formatDuration, formatBitrate, formatFileSize } from '../lib/storage';
 import Badge from './Badge';
-import { CINEMATIC_EASE } from '../lib/motion';
+
+export type FeaturedItem =
+  | { type: 'movie'; data: Movie }
+  | { type: 'show'; data: TvShow };
 
 interface HeroSectionProps {
-  movie: Movie;
+  item: FeaturedItem;
+  direction?: number;
+  priority?: boolean;
 }
 
-const heroBg = (movie: Movie) =>
-  movie.backdrop
-    ? getBackdropUrl(movie.backdrop)
-    : movie.tmdbBackdropUrl
-    ? getTmdbBackdropUrl(movie.tmdbBackdropUrl)
-    : null;
+const getHeroBg = (item: FeaturedItem): string | null => {
+  const d = item.data;
+  if (d.backdrop) return getBackdropUrl(d.backdrop);
+  if (d.tmdbBackdropUrl) return getTmdbBackdropUrl(d.tmdbBackdropUrl);
+  return null;
+};
 
-export default function HeroSection({ movie }: HeroSectionProps) {
-  const bgUrl = heroBg(movie);
+export default function HeroSection({ item, direction = 0, priority = true }: HeroSectionProps) {
+  const isMovie = item.type === 'movie';
+  const movie = isMovie ? (item.data as Movie) : null;
+  const show = !isMovie ? (item.data as TvShow) : null;
+  const data = item.data;
+
+  const bgUrl = getHeroBg(item);
+  const detailLink = isMovie
+    ? `/movie/${encodeURIComponent(movie!.id)}`
+    : `/show/${encodeURIComponent(show!.id)}`;
+
+  const totalEpisodes = show
+    ? (show.seasons || []).reduce((acc, s) => acc + (s.episodes || []).length, 0)
+    : 0;
 
   const { scrollY } = useScroll();
-  const bgY = useTransform(scrollY, [0, 600], [0, 160]);
-  const bgOpacity = useTransform(scrollY, [0, 600], [1, 0.4]);
-  const contentY = useTransform(scrollY, [0, 600], [0, -50]);
+  const bgY = useTransform(scrollY, [0, 600], [0, 140]);
+  const bgOpacity = useTransform(scrollY, [0, 600], [1, 0.35]);
+  const contentY = useTransform(scrollY, [0, 600], [0, -40]);
   const contentOpacity = useTransform(scrollY, [0, 480], [1, 0]);
 
   return (
-    <div className="relative h-[85vh] sm:h-[92vh] min-h-[650px] overflow-hidden">
-      {/* Cinematic backdrop with slow zoom and parallax scroll */}
-      {bgUrl ? (
-        <motion.div
-          className="absolute inset-0 will-change-transform"
-          style={{ y: bgY, opacity: bgOpacity }}
-          initial={{ scale: 1.08 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 3, ease: CINEMATIC_EASE }}
-        >
-          <img
-            src={bgUrl}
-            alt={movie.title}
-            className="w-full h-full object-cover"
-          />
-        </motion.div>
-      ) : (
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, var(--theme-surface, #161311), var(--theme-bg, #0c0a09))' }} />
-      )}
+    <div className="relative h-[85vh] sm:h-[92vh] min-h-[640px] w-full overflow-hidden select-none bg-[#0c0a09]">
+      {/* Cinematic backdrop layer with smooth crossfade & parallax */}
+      <motion.div
+        className="absolute inset-0 will-change-transform pointer-events-none"
+        style={{ y: bgY, opacity: bgOpacity }}
+      >
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={bgUrl || data.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35, ease: 'easeInOut' }}
+            className="absolute inset-0 w-full h-full"
+          >
+            {bgUrl ? (
+              <img
+                src={bgUrl}
+                alt={data.title}
+                className="w-full h-full object-cover"
+                decoding="async"
+                fetchPriority={priority ? 'high' : 'auto'}
+              />
+            ) : (
+              <div
+                className="w-full h-full"
+                style={{
+                  background:
+                    'linear-gradient(135deg, var(--theme-surface, #161311), var(--theme-bg, #0c0a09))',
+                }}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </motion.div>
 
       {/* Overlays */}
-      <div className="hero-gradient" />
-      <div className="hero-gradient-side" />
-      <div className="hero-ambient" />
+      <div className="hero-gradient pointer-events-none" />
+      <div className="hero-gradient-side pointer-events-none" />
+      <div className="hero-ambient pointer-events-none" />
 
       {/* Bottom fade */}
       <div
-        className="absolute bottom-0 left-0 right-0 h-40 pointer-events-none"
+        className="absolute bottom-0 left-0 right-0 h-40 pointer-events-none z-[5]"
         style={{
-          background: 'linear-gradient(180deg, transparent 0%, var(--theme-bg, #0c0a09) 100%)',
+          background:
+            'linear-gradient(180deg, transparent 0%, var(--theme-bg, #0c0a09) 100%)',
         }}
       />
 
-      {/* Content */}
+      {/* Content Layer with In-Place Directional Slide */}
       <motion.div
         className="absolute bottom-0 left-0 right-0 pb-16 sm:pb-24 z-10 will-change-transform"
         style={{ y: contentY, opacity: contentOpacity }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 1, ease: CINEMATIC_EASE }}
-            className="max-w-3xl"
-          >
-            {/* Featured label */}
+          <AnimatePresence initial={false} custom={direction} mode="popLayout">
             <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.35, duration: 0.7 }}
-              className="flex items-center gap-3 mb-5"
+              key={data.id}
+              custom={direction}
+              variants={{
+                enter: (dir: number) => ({
+                  opacity: 0,
+                  x: dir > 0 ? 24 : -24,
+                }),
+                center: {
+                  x: 0,
+                  opacity: 1,
+                },
+                exit: (dir: number) => ({
+                  x: dir > 0 ? -24 : 24,
+                  opacity: 0,
+                }),
+              }}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{
+                x: { type: 'spring', stiffness: 500, damping: 38 },
+                opacity: { duration: 0.18 },
+              }}
+              className="max-w-3xl"
             >
-              <div className="w-8 h-[2px] rounded-full" style={{ background: 'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)' }} />
-              <span
-                className="text-[10px] tracking-[0.3em] uppercase font-semibold"
-                style={{ color: 'color-mix(in srgb, var(--theme-accent, #c8945c) 60%, transparent)' }}
+              {/* Featured label */}
+              <div className="flex items-center gap-3 mb-4">
+                <div
+                  className="w-8 h-[2px] rounded-full"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)',
+                  }}
+                />
+                <span
+                  className="text-[11px] tracking-[0.3em] uppercase font-bold"
+                  style={{
+                    color:
+                      'color-mix(in srgb, var(--theme-accent, #c8945c) 85%, white)',
+                  }}
+                >
+                  {isMovie ? 'Featured Film' : 'Featured Series'}
+                </span>
+              </div>
+
+              {/* Title — Modern Architectural Luxury */}
+              <h1
+                className="font-sans text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white mb-4 text-balance leading-[1.02] tracking-[-0.035em]"
+                style={{ textShadow: '0 4px 50px rgba(0,0,0,0.85)' }}
               >
-                Featured Film
-              </span>
-            </motion.div>
+                {data.title}
+              </h1>
 
-            {/* Title — Playfair Display serif */}
-            <motion.h1
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.45, duration: 0.9 }}
-              className="font-serif text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-[color:var(--theme-text)] mb-5 text-balance leading-[1.04] tracking-tight"
-              style={{ textShadow: '0 2px 40px rgba(0,0,0,0.5)' }}
-            >
-              {movie.title}
-            </motion.h1>
-
-            {/* Meta row */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.55, duration: 0.7 }}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5"
-            >
-              {movie.year > 0 && (
-                <span className="text-base font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 75%, transparent)' }}>{movie.year}</span>
-              )}
-              {movie.duration > 0 && (
-                <>
-                  <span style={{ color: 'rgba(200, 148, 92, 0.15)' }}>/</span>
-                  <span className="text-base" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}>{formatDuration(movie.duration)}</span>
-                </>
-              )}
-              {movie.rating && movie.rating > 0 && (
-                <>
-                  <span style={{ color: 'rgba(200, 148, 92, 0.15)' }}>/</span>
-                  <span className="flex items-center gap-1.5 text-base">
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--theme-accent, #c8945c)' }}>
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                    </svg>
-                    <span className="font-semibold" style={{ color: 'var(--theme-accent, #c8945c)' }}>{movie.rating.toFixed(1)}</span>
+              {/* Meta row */}
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 mb-4 text-sm">
+                {isMovie && movie!.year > 0 && (
+                  <span className="font-semibold tracking-wider text-white/90">
+                    {movie!.year}
                   </span>
-                </>
+                )}
+                {!isMovie && show!.firstAirYear && (
+                  <span className="font-semibold tracking-wider text-white/90">
+                    {show!.firstAirYear}
+                  </span>
+                )}
+
+                {isMovie && movie!.duration > 0 && (
+                  <>
+                    <span style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="text-white/75 font-medium">
+                      {formatDuration(movie!.duration)}
+                    </span>
+                  </>
+                )}
+
+                {!isMovie && show && (
+                  <>
+                    <span style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="text-white/75 font-medium">
+                      {show.seasons.length}{' '}
+                      {show.seasons.length === 1 ? 'Season' : 'Seasons'}
+                      {totalEpisodes > 0 && ` • ${totalEpisodes} Episodes`}
+                    </span>
+                  </>
+                )}
+
+                {data.rating && data.rating > 0 && (
+                  <>
+                    <span style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="flex items-center gap-1.5 font-bold text-[#cfa76e]">
+                      <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                      </svg>
+                      <span>{data.rating.toFixed(1)}</span>
+                    </span>
+                  </>
+                )}
+
+                {isMovie && movie!.resolution && (
+                  <>
+                    <span style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="font-mono text-xs text-white/60">
+                      {movie!.resolution}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Badges */}
+              {data.badges && data.badges.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {data.badges
+                    .filter((b) =>
+                      [
+                        '4K',
+                        'Dolby Vision',
+                        'DV',
+                        'HDR',
+                        'HDR10',
+                        'Atmos',
+                        'Dolby Atmos',
+                        'IMAX',
+                        'REMUX',
+                        'HEVC',
+                      ].includes(b)
+                    )
+                    .slice(0, 5)
+                    .map((badge) => (
+                      <Badge key={badge} type={badge} />
+                    ))}
+                </div>
               )}
-              {movie.resolution && (
-                <>
-                  <span style={{ color: 'rgba(200, 148, 92, 0.15)' }}>/</span>
-                  <span className="font-mono text-sm" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)' }}>{movie.resolution}</span>
-                </>
+
+              {/* Synopsis */}
+              {data.overview && (
+                <p className="text-sm sm:text-base leading-relaxed mb-6 line-clamp-2 sm:line-clamp-3 max-w-xl text-white/75">
+                  {data.overview}
+                </p>
+              )}
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-3 sm:gap-4">
+                <Link
+                  to={detailLink}
+                  className="group relative inline-flex items-center gap-2.5 sm:gap-3 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
+                  style={{
+                    background:
+                      'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
+                    color: '#060608',
+                    boxShadow:
+                      '0 10px 32px rgba(207, 167, 110, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8)',
+                  }}
+                >
+                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
+                  <svg
+                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2.5}
+                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.5}
+                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-widest">
+                    {isMovie ? 'Watch Movie' : 'Watch Series'}
+                  </span>
+                </Link>
+
+                <Link
+                  to={detailLink}
+                  className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
+                >
+                  <svg
+                    className="w-4 h-4 transition-transform duration-200 group-hover:scale-110 text-[#cfa76e]"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.8}
+                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <span className="text-xs font-bold uppercase tracking-widest">
+                    {isMovie ? 'Technical Specs' : 'Browse Episodes'}
+                  </span>
+                </Link>
+              </div>
+
+              {/* Tech footer */}
+              {isMovie && movie && (
+                <div
+                  className="flex flex-wrap items-center gap-x-3.5 gap-y-1 mt-8 text-xs font-mono"
+                  style={{
+                    color:
+                      'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)',
+                  }}
+                >
+                  {movie.codec && <span>{movie.codec.toUpperCase()}</span>}
+                  {movie.bitrate > 0 && (
+                    <>
+                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span>{formatBitrate(movie.bitrate)}</span>
+                    </>
+                  )}
+                  {movie.fileSize > 0 && (
+                    <>
+                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span>{formatFileSize(movie.fileSize)}</span>
+                    </>
+                  )}
+                  {movie.versions && movie.versions.length > 1 && (
+                    <>
+                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span
+                        style={{
+                          color:
+                            'color-mix(in srgb, var(--theme-accent, #c8945c) 80%, transparent)',
+                        }}
+                      >
+                        {movie.versions.length} versions
+                      </span>
+                    </>
+                  )}
+                  {movie.container && (
+                    <>
+                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span>{movie.container.toUpperCase()}</span>
+                    </>
+                  )}
+                </div>
               )}
             </motion.div>
-
-            {/* Badges — minimal, only premium ones */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.65, duration: 0.6 }}
-              className="flex flex-wrap gap-2 mb-5"
-            >
-              {movie.badges.filter(b => ['4K', 'Dolby Vision', 'DV', 'HDR', 'HDR10', 'Atmos', 'Dolby Atmos', 'IMAX', 'REMUX'].includes(b)).slice(0, 5).map((badge) => (
-                <Badge key={badge} type={badge} />
-              ))}
-            </motion.div>
-
-            {/* Synopsis */}
-            {movie.overview && (
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.75, duration: 0.6 }}
-                className="text-base leading-relaxed mb-7 line-clamp-3 max-w-xl"
-                style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}
-              >
-                {movie.overview}
-              </motion.p>
-            )}
-
-            {/* Actions */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.85, duration: 0.6 }}
-              className="flex flex-wrap gap-4"
-            >
-              <Link
-                to={`/movie/${encodeURIComponent(movie.id)}`}
-                className="group relative inline-flex items-center gap-3 px-8 py-4 font-semibold rounded-2xl overflow-hidden transition-all duration-500"
-                style={{
-                  backgroundColor: 'var(--theme-accent, #c8945c)',
-                  color: '#0c0a09',
-                  boxShadow: '0 8px 32px color-mix(in srgb, var(--theme-accent, #c8945c) 20%, transparent)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-accent-light, #dbb07c) 100%, white)';
-                  e.currentTarget.style.boxShadow = '0 12px 40px color-mix(in srgb, var(--theme-accent, #c8945c) 30%, transparent)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--theme-accent, #c8945c)';
-                  e.currentTarget.style.boxShadow = '0 8px 32px color-mix(in srgb, var(--theme-accent, #c8945c) 20%, transparent)';
-                }}
-              >
-                <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                <svg className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="relative z-10">View Details</span>
-              </Link>
-
-              <Link
-                to={`/movie/${encodeURIComponent(movie.id)}`}
-                className="group inline-flex items-center gap-3 px-7 py-4 font-medium rounded-2xl transition-all duration-500"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                  border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)',
-                  color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)',
-                  backdropFilter: 'blur(20px)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.06)';
-                  e.currentTarget.style.borderColor = 'rgba(200, 148, 92, 0.15)';
-                  e.currentTarget.style.color = 'rgba(200, 148, 92, 0.7)';
-                  e.currentTarget.style.boxShadow = '0 4px 16px rgba(200, 148, 92, 0.08)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)';
-                  e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)';
-                  e.currentTarget.style.boxShadow = 'none';
-                }}
-              >
-                <svg className="w-4 h-4 transition-transform duration-300 group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Technical Specs</span>
-              </Link>
-            </motion.div>
-
-            {/* Tech footer — subtle */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.1, duration: 0.7 }}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-10 text-xs font-mono"
-              style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}
-            >
-              {movie.codec && <span>{movie.codec.toUpperCase()}</span>}
-              {movie.bitrate > 0 && <><span style={{ color: 'rgba(200, 148, 92, 0.08)' }}>/</span><span>{formatBitrate(movie.bitrate)}</span></>}
-              {movie.fileSize > 0 && <><span style={{ color: 'rgba(200, 148, 92, 0.08)' }}>/</span><span>{formatFileSize(movie.fileSize)}</span></>}
-              {movie.versions && movie.versions.length > 1 && (
-                <><span style={{ color: 'rgba(200, 148, 92, 0.08)' }}>/</span><span style={{ color: 'color-mix(in srgb, var(--theme-accent, #c8945c) 50%, transparent)' }}>{movie.versions.length} versions</span></>
-              )}
-              {movie.container && <><span style={{ color: 'rgba(200, 148, 92, 0.08)' }}>/</span><span>{movie.container.toUpperCase()}</span></>}
-            </motion.div>
-          </motion.div>
+          </AnimatePresence>
         </div>
       </motion.div>
     </div>

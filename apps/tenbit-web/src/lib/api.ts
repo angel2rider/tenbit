@@ -2,48 +2,112 @@ import type { Movie, TvShow } from '../types';
 
 const API_BASE = '/api';
 
-export async function fetchMovies(): Promise<Movie[]> {
-  try {
-    const response = await fetch(`${API_BASE}/movies`);
-    if (response.ok) {
-      const data = await response.json();
-      if (data.success && data.data?.movies) {
-        return data.data.movies;
-      }
-    }
-  } catch {
-    // API endpoint unavailable, fall through to static manifest fallback
+let cachedMovies: Movie[] | null = null;
+let cachedShows: TvShow[] | null = null;
+let moviesPromise: Promise<Movie[]> | null = null;
+let showsPromise: Promise<TvShow[]> | null = null;
+let lastMoviesFetch = 0;
+let lastShowsFetch = 0;
+const CACHE_TTL_MS = 60_000; // 1 minute in-memory cache
+
+export async function fetchMovies(forceRefresh = false): Promise<Movie[]> {
+  if (!forceRefresh && cachedMovies && (Date.now() - lastMoviesFetch < CACHE_TTL_MS)) {
+    return cachedMovies;
   }
 
-  // Static manifest fallback (e.g. dev server without worker running)
-  const manifestRes = await fetch('/manifest.json');
-  if (!manifestRes.ok) {
-    throw new Error('Failed to fetch movies or manifest');
+  if (moviesPromise && !forceRefresh) {
+    return moviesPromise;
   }
-  const manifest = await manifestRes.json();
-  return manifest.movies || [];
+
+  moviesPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/movies`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && data.data?.movies) {
+          cachedMovies = data.data.movies;
+          lastMoviesFetch = Date.now();
+          return data.data.movies;
+        }
+      }
+    } catch {
+      // API endpoint unavailable, fall through to static manifest fallback
+    }
+
+    try {
+      const manifestRes = await fetch('/manifest.json');
+      if (manifestRes.ok) {
+        const manifest = await manifestRes.json();
+        cachedMovies = manifest.movies || [];
+        lastMoviesFetch = Date.now();
+        return cachedMovies;
+      }
+    } catch {
+      // fall through
+    }
+
+    if (cachedMovies) return cachedMovies;
+    throw new Error('Failed to fetch movies or manifest');
+  })().finally(() => {
+    moviesPromise = null;
+  });
+
+  return moviesPromise;
 }
 
-export async function fetchShows(): Promise<TvShow[]> {
-  try {
-    const response = await fetch(`${API_BASE}/shows`);
-    if (response.ok) {
-      const data = await response.json();
-      if (data.success && data.data?.shows) {
-        return data.data.shows;
-      }
-    }
-  } catch {
-    // Fallback
+export async function fetchShows(forceRefresh = false): Promise<TvShow[]> {
+  if (!forceRefresh && cachedShows && (Date.now() - lastShowsFetch < CACHE_TTL_MS)) {
+    return cachedShows;
   }
 
-  const manifestRes = await fetch('/manifest.json');
-  if (!manifestRes.ok) return [];
-  const manifest = await manifestRes.json();
-  return manifest.shows || [];
+  if (showsPromise && !forceRefresh) {
+    return showsPromise;
+  }
+
+  showsPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/shows`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && data.data?.shows) {
+          cachedShows = data.data.shows;
+          lastShowsFetch = Date.now();
+          return data.data.shows;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+
+    try {
+      const manifestRes = await fetch('/manifest.json');
+      if (manifestRes.ok) {
+        const manifest = await manifestRes.json();
+        cachedShows = manifest.shows || [];
+        lastShowsFetch = Date.now();
+        return cachedShows;
+      }
+    } catch {
+      // fall through
+    }
+
+    return cachedShows || [];
+  })().finally(() => {
+    showsPromise = null;
+  });
+
+  return showsPromise;
 }
 
 export async function fetchShow(id: string): Promise<TvShow> {
+  // If we already have shows cached in memory, search immediately
+  if (cachedShows) {
+    const show = cachedShows.find(
+      (s: TvShow) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugifyTitle(s.title) === id
+    );
+    if (show) return show;
+  }
+
   try {
     const response = await fetch(`${API_BASE}/shows/${encodeURIComponent(id)}`);
     if (response.ok) {
@@ -56,12 +120,8 @@ export async function fetchShow(id: string): Promise<TvShow> {
     // Fallback
   }
 
-  const manifestRes = await fetch('/manifest.json');
-  if (!manifestRes.ok) {
-    throw new Error(`TV Show '${id}' not found`);
-  }
-  const manifest = await manifestRes.json();
-  const show = (manifest.shows || []).find(
+  const shows = await fetchShows();
+  const show = shows.find(
     (s: TvShow) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugifyTitle(s.title) === id
   );
   if (!show) {
@@ -71,6 +131,14 @@ export async function fetchShow(id: string): Promise<TvShow> {
 }
 
 export async function fetchMovie(id: string): Promise<Movie> {
+  // If we already have movies cached in memory, search immediately
+  if (cachedMovies) {
+    const movie = cachedMovies.find(
+      (m: Movie) => m.id === id || m.title.toLowerCase() === id.toLowerCase() || slugifyTitle(m.title) === id
+    );
+    if (movie) return movie;
+  }
+
   try {
     const response = await fetch(`${API_BASE}/movies/${encodeURIComponent(id)}`);
     if (response.ok) {
@@ -83,12 +151,8 @@ export async function fetchMovie(id: string): Promise<Movie> {
     // API endpoint unavailable, fall through to static manifest fallback
   }
 
-  const manifestRes = await fetch('/manifest.json');
-  if (!manifestRes.ok) {
-    throw new Error(`Movie '${id}' not found`);
-  }
-  const manifest = await manifestRes.json();
-  const movie = (manifest.movies || []).find(
+  const movies = await fetchMovies();
+  const movie = movies.find(
     (m: Movie) => m.id === id || m.title.toLowerCase() === id.toLowerCase() || slugifyTitle(m.title) === id
   );
   if (!movie) {

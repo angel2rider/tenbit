@@ -88,6 +88,7 @@ export interface TvShow {
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
   badges: string[];
+  trailer?: string;
   seasons: TvSeason[];
 }
 

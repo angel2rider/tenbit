@@ -35,6 +35,7 @@ export interface SpeedTestProgress {
   jitterMs?: number;
   bytesDownloaded: number;
   totalBytes: number;
+  samples: number[];
 }
 
 export type SuitabilityTier = 'flawless' | 'good' | 'fair' | 'poor';
@@ -178,9 +179,11 @@ export function getSpeedRating(mbps: number): SpeedRating {
  * Measures latency (ping), jitter, and real sustained download Mbps.
  */
 export async function runSpeedTest(
-  onProgress?: (progress: SpeedTestProgress) => void
+  onProgress?: (progress: SpeedTestProgress) => void,
+  options?: { size?: '2mb' | '5mb' | '10mb' }
 ): Promise<SpeedTestResult> {
   const device = await detectDeviceCapabilities();
+  const sizeChoice = options?.size || '5mb';
 
   // Phase 1: Measure Ping & Jitter
   onProgress?.({
@@ -189,6 +192,7 @@ export async function runSpeedTest(
     percent: 5,
     bytesDownloaded: 0,
     totalBytes: 0,
+    samples: [],
   });
 
   const pings: number[] = [];
@@ -201,16 +205,21 @@ export async function runSpeedTest(
       const latency = performance.now() - start;
       pings.push(latency);
     } catch {
-      pings.push(50); // fallback
+      pings.push(45); // fallback
     }
   }
 
   const avgPing = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length);
+  const p0 = pings[0] ?? 0;
+  const p1 = pings[1] ?? p0;
+  const p2 = pings[2];
   const jitter = Math.round(
     pings.length > 1
-      ? Math.abs(pings[1] - pings[0]) / 2 + (pings[2] ? Math.abs(pings[2] - pings[1]) / 2 : 0)
+      ? Math.abs(p1 - p0) / 2 + (p2 !== undefined ? Math.abs(p2 - p1) / 2 : 0)
       : 0
   );
+
+  const totalBytesEstimated = sizeChoice === '10mb' ? 10 * 1024 * 1024 : sizeChoice === '2mb' ? 2 * 1024 * 1024 : 5 * 1024 * 1024;
 
   onProgress?.({
     phase: 'download',
@@ -219,17 +228,18 @@ export async function runSpeedTest(
     pingMs: avgPing,
     jitterMs: jitter,
     bytesDownloaded: 0,
-    totalBytes: 5 * 1024 * 1024,
+    totalBytes: totalBytesEstimated,
+    samples: [],
   });
 
   // Phase 2: Stream Download
-  const testUrl = `/api/speedtest?size=5mb&t=${Date.now()}`;
+  const testUrl = `/api/speedtest?size=${sizeChoice}&t=${Date.now()}`;
   const response = await fetch(testUrl, { cache: 'no-store' });
   if (!response.body) {
     throw new Error('ReadableStream not supported');
   }
 
-  const totalExpected = parseInt(response.headers.get('Content-Length') || '5242880', 10);
+  const totalExpected = parseInt(response.headers.get('Content-Length') || String(totalBytesEstimated), 10);
   const reader = response.body.getReader();
 
   let bytesReceived = 0;
@@ -237,7 +247,7 @@ export async function runSpeedTest(
   let lastReportTime = startTime;
   let measuredMbps = 0;
 
-  // Samples for smoothing
+  // Samples for smoothing and visual graph
   const speedSamples: number[] = [];
 
   while (true) {
@@ -248,14 +258,14 @@ export async function runSpeedTest(
     const now = performance.now();
     const elapsedSec = (now - startTime) / 1000;
 
-    // Discard first 100ms slow-start for instantaneous speed calculations
-    if (elapsedSec > 0.1) {
+    // Discard initial TCP warmup for instant Mbps calculation
+    if (elapsedSec > 0.08) {
       const instantMbps = (bytesReceived * 8) / (elapsedSec * 1_000_000);
-      speedSamples.push(instantMbps);
+      speedSamples.push(Number(instantMbps.toFixed(1)));
       measuredMbps = instantMbps;
     }
 
-    if (now - lastReportTime > 80) {
+    if (now - lastReportTime > 60) {
       lastReportTime = now;
       const pct = Math.min(95, 15 + Math.round((bytesReceived / totalExpected) * 80));
       onProgress?.({
@@ -266,6 +276,7 @@ export async function runSpeedTest(
         jitterMs: jitter,
         bytesDownloaded: bytesReceived,
         totalBytes: totalExpected,
+        samples: [...speedSamples],
       });
     }
   }
@@ -273,9 +284,9 @@ export async function runSpeedTest(
   const totalElapsedSec = (performance.now() - startTime) / 1000;
   let finalSpeedMbps = (bytesReceived * 8) / (totalElapsedSec * 1_000_000);
 
-  // If connection is extremely fast (finished 5MB in < 350ms), take the peak of smooth samples
+  // If connection is ultra-fast, take smooth average of peak samples
   if (totalElapsedSec < 0.4 && speedSamples.length > 0) {
-    const topSamples = speedSamples.slice(Math.floor(speedSamples.length * 0.5));
+    const topSamples = speedSamples.slice(Math.floor(speedSamples.length * 0.4));
     if (topSamples.length > 0) {
       finalSpeedMbps = Math.max(finalSpeedMbps, topSamples.reduce((a, b) => a + b, 0) / topSamples.length);
     }
@@ -291,6 +302,7 @@ export async function runSpeedTest(
     jitterMs: jitter,
     bytesDownloaded: bytesReceived,
     totalBytes: totalExpected,
+    samples: [...speedSamples, finalSpeedMbps],
   });
 
   const rating = getSpeedRating(finalSpeedMbps);

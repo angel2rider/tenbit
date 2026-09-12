@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
@@ -9,6 +9,8 @@ import {
   getBackdropUrl,
   getTmdbBackdropUrl,
   getTmdbPosterUrl,
+  getTrailerUrl,
+  resolveTrailerUrl,
 } from '../lib/api';
 import { formatDuration, formatFileSize } from '../lib/storage';
 import type { TvShow, TvEpisode } from '../types';
@@ -31,9 +33,67 @@ export default function ShowDetail() {
   const [signedStreamUrl, setSignedStreamUrl] = useState<string | null>(null);
   const [copiedEpId, setCopiedEpId] = useState<string | null>(null);
 
+  // Trailer states
+  const [trailerFailed, setTrailerFailed] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [trailerLoaded, setTrailerLoaded] = useState(false);
+  const [trailerUrl, setTrailerUrl] = useState<string | null>(null);
+  const [trailerNonce, setTrailerNonce] = useState(0);
+  const trailerRef = useRef<HTMLVideoElement>(null);
+  const userToggledRef = useRef(false);
+  const currentTrailerRef = useRef<string | null>(null);
+  const currentAuthRef = useRef(false);
+
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [id]);
+
+  // Auto-unmute trailer on first user interaction
+  useEffect(() => {
+    const autoUnmute = (e: Event) => {
+      const target = e.target as Element | null;
+      if (target && target.closest && target.closest('[data-sound-toggle]')) return;
+      if (userToggledRef.current || showWebPlayer) return;
+      setTrailerMuted(false);
+    };
+    document.addEventListener('click', autoUnmute, { once: true });
+    document.addEventListener('touchstart', autoUnmute, { once: true });
+    return () => {
+      document.removeEventListener('click', autoUnmute);
+      document.removeEventListener('touchstart', autoUnmute);
+    };
+  }, [showWebPlayer]);
+
+  // Playback resume fallback
+  useEffect(() => {
+    const resume = () => {
+      const video = trailerRef.current;
+      if (video && video.paused && !showWebPlayer) {
+        video.play().catch(() => {});
+      }
+    };
+    document.addEventListener('click', resume, { once: true });
+    document.addEventListener('touchstart', resume, { once: true });
+    return () => {
+      document.removeEventListener('click', resume);
+      document.removeEventListener('touchstart', resume);
+    };
+  }, [showWebPlayer]);
+
+  // Sync muted property directly on DOM element
+  useEffect(() => {
+    const video = trailerRef.current;
+    if (!video) return;
+    if (showWebPlayer) {
+      video.pause();
+      video.muted = true;
+      return;
+    }
+    video.muted = trailerMuted;
+    if (!trailerMuted && video.paused) {
+      video.play().catch(() => {});
+    }
+  }, [trailerMuted, trailerUrl, trailerNonce, showWebPlayer]);
 
   useEffect(() => {
     resetTheme();
@@ -50,6 +110,66 @@ export default function ShowDetail() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Live trailer resolution
+  useEffect(() => {
+    if (!show) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 8;
+    const RETRY_MS = 4000;
+
+    const attempt = () => {
+      if (cancelled) return;
+      resolveTrailerUrl(show)
+        .then((result) => {
+          if (cancelled) return;
+          if (currentTrailerRef.current === result.url) {
+            const becameAuthoritative = result.authoritative && !currentAuthRef.current;
+            currentAuthRef.current = result.authoritative;
+            if (becameAuthoritative) {
+              setTrailerNonce((n) => n + 1);
+              setTrailerFailed(false);
+              setTrailerLoaded(false);
+            } else if (!result.authoritative && attempts < MAX_ATTEMPTS) {
+              attempts += 1;
+              timer = window.setTimeout(attempt, RETRY_MS);
+            }
+            return;
+          }
+          currentTrailerRef.current = result.url;
+          currentAuthRef.current = result.authoritative;
+          setTrailerUrl(result.url);
+          setTrailerNonce((n) => n + 1);
+          setTrailerFailed(false);
+          setTrailerLoaded(false);
+        })
+        .catch(() => {
+          if (attempts < MAX_ATTEMPTS) {
+            attempts += 1;
+            timer = window.setTimeout(attempt, RETRY_MS);
+          }
+        });
+    };
+    attempt();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [show?.id, show?.trailer]);
+
+  useEffect(() => {
+    if (trailerRef.current) {
+      if (showWebPlayer) {
+        trailerRef.current.pause();
+        trailerRef.current.muted = true;
+      } else if (!trailerFailed) {
+        trailerRef.current.muted = trailerMuted;
+        trailerRef.current.play().catch(() => {});
+      }
+    }
+  }, [showWebPlayer, trailerFailed, trailerMuted]);
 
   // When active episode changes, resolve signed stream URL
   useEffect(() => {
@@ -175,6 +295,19 @@ export default function ShowDetail() {
     });
   };
 
+  const handleToggleSound = () => {
+    userToggledRef.current = true;
+    const next = !trailerMuted;
+    setTrailerMuted(next);
+    const video = trailerRef.current;
+    if (video) {
+      video.muted = next;
+      if (!next && video.paused) {
+        video.play().catch(() => {});
+      }
+    }
+  };
+
   return (
     <motion.div
       variants={fadePageVariants}
@@ -183,32 +316,192 @@ export default function ShowDetail() {
       exit="exit"
       className="min-h-screen text-[#f0ede8]"
     >
-      {/* Hero Backdrop Section */}
-      <section className="relative min-h-[55vh] lg:min-h-[65vh] flex items-end pb-12 overflow-hidden">
-        {backdropUrl && (
-          <div className="absolute inset-0 z-0">
-            <img
+      {/* === FIXED CINEMATIC TRAILER BACKGROUND — stays put while content scrolls over it === */}
+      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none details-backdrop">
+        <div className="absolute inset-0">
+          {/* Trailer video with fade-in (shows backdrop poster as placeholder) */}
+          {!trailerFailed && !showWebPlayer && (
+            <motion.div
+              className="w-full h-full"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: trailerLoaded ? 1 : 0 }}
+              transition={{ duration: 1.2, ease: CINEMATIC_EASE }}
+            >
+              <video
+                key={`${trailerUrl ?? getTrailerUrl(show)}|${trailerNonce}`}
+                ref={trailerRef}
+                muted={trailerMuted}
+                loop
+                playsInline
+                poster={backdropUrl || undefined}
+                className="w-full h-full object-cover"
+                onError={() => setTrailerFailed(true)}
+                onLoadedData={() => setTrailerLoaded(true)}
+                onCanPlay={(e) => {
+                  const video = e.currentTarget;
+                  if (showWebPlayer) {
+                    video.pause();
+                    video.muted = true;
+                    return;
+                  }
+                  video.muted = trailerMuted;
+                  const attempt = () => {
+                    const p = video.play();
+                    if (p) {
+                      p.catch(() => {
+                        video.muted = true;
+                        video.play().catch(() => {});
+                      });
+                    }
+                  };
+                  attempt();
+                }}
+              >
+                <source src={trailerUrl ?? getTrailerUrl(show)} type="video/mp4" />
+              </video>
+            </motion.div>
+          )}
+
+          {/* Fallback: backdrop image if trailer unavailable or player active */}
+          {(trailerFailed || showWebPlayer || !backdropUrl) && backdropUrl && (
+            <motion.img
+              initial={{ scale: 1.15 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 2.5, ease: CINEMATIC_EASE }}
               src={backdropUrl}
               alt={show.title}
-              className="w-full h-full object-cover object-center brightness-60 contrast-110"
+              className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0c0a09] via-[#0c0a09]/70 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0c0a09] via-transparent to-[#0c0a09]/60" />
-          </div>
-        )}
+          )}
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-28">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
+          {/* Pure color fallback if no backdrop either */}
+          {trailerFailed && !backdropUrl && (
+            <div
+              className="w-full h-full"
+              style={{ background: 'linear-gradient(135deg, var(--theme-surface, #161311), var(--theme-bg, #0c0a09))' }}
+            />
+          )}
+        </div>
+
+        {/* Legibility overlays — bottom fades to solid theme bg so scrolling content stays readable */}
+        <div className="absolute inset-0 detail-video-shade" />
+        <div className="absolute inset-0 hero-gradient-side" />
+        <div className="hero-ambient" />
+        {/* Film frame edge effect */}
+        <div className="absolute inset-0 details-film-frame" />
+      </div>
+
+      {/* Mute/Unmute toggle — cinema-style, floats above the content */}
+      {!trailerFailed && !showWebPlayer && (
+        <button
+          data-sound-toggle
+          onClick={handleToggleSound}
+          className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-300"
+          style={{
+            backgroundColor: 'rgba(0,0,0,0.4)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            border: '1px solid rgba(255,255,255,0.06)',
+            color: 'rgba(255,255,255,0.5)',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = 'rgba(0,0,0,0.55)';
+            e.currentTarget.style.color = 'rgba(255,255,255,0.7)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'rgba(0,0,0,0.4)';
+            e.currentTarget.style.color = 'rgba(255,255,255,0.5)';
+          }}
+        >
+          {trailerMuted ? (
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+          ) : (
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.536 8.464a5 5 0 010 7.072" />
+            </svg>
+          )}
+          <span className="text-[10px] tracking-wider">{trailerMuted ? 'Sound Off' : 'Sound On'}</span>
+        </button>
+      )}
+
+      {/* === CONTENT — scrolls over the fixed trailer === */}
+      <div className="relative z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32">
+          {/* Series Header Section */}
+          <motion.div
+            variants={staggerContainer(0.06, 0.15)}
+            initial="initial"
+            animate="animate"
+            className="flex flex-col md:flex-row gap-8 md:gap-12 mb-12"
+          >
             {/* Poster Thumbnail */}
-            {posterUrl && (
-              <div className="hidden md:block flex-shrink-0 w-48 rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/10">
-                <img src={posterUrl} alt={show.title} className="w-full h-full object-cover aspect-[2/3]" />
+            <motion.div
+              variants={fadeUp}
+              className="flex-shrink-0 mx-auto md:mx-0"
+              whileHover={{ y: -6 }}
+              transition={{ duration: 0.4, ease: CINEMATIC_EASE }}
+            >
+              <div className="relative group">
+                <div
+                  className="w-48 sm:w-60 md:w-72 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl will-change-transform"
+                  style={{
+                    boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent), 0 0 30px rgba(200,148,92,0.05)',
+                    transform: 'perspective(1000px) rotateY(0deg)',
+                    transition: 'transform 0.5s ease, box-shadow 0.5s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'perspective(1000px) rotateY(-2deg)';
+                    e.currentTarget.style.boxShadow = '0 25px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(200,148,92,0.2), 0 0 40px rgba(200,148,92,0.1)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'perspective(1000px) rotateY(0deg)';
+                    e.currentTarget.style.boxShadow = '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent), 0 0 30px rgba(200,148,92,0.05)';
+                  }}
+                >
+                  {posterUrl ? (
+                    <img src={posterUrl} alt={show.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center"
+                      style={{ backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)' }}
+                    >
+                      <span className="text-6xl opacity-15">📺</span>
+                    </div>
+                  )}
+                  {/* Poster glass reflection */}
+                  <div
+                    className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                    style={{
+                      background: 'radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255,255,255,0.06) 0%, transparent 60%)',
+                    }}
+                  />
+                </div>
               </div>
-            )}
+            </motion.div>
 
             {/* Title & Metadata */}
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2 mb-3">
+            <motion.div variants={fadeUp} className="flex-1 min-w-0 pt-2">
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2, duration: 0.5 }}
+                className="flex items-center gap-3 mb-4"
+              >
+                <div className="w-8 h-[2px] rounded-full" style={{ background: 'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)' }} />
+                <span className="text-[10px] tracking-[0.25em] uppercase font-medium" style={{ color: 'color-mix(in srgb, var(--theme-accent, #c8945c) 60%, transparent)' }}>
+                  TV Series
+                </span>
+              </motion.div>
+
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white mb-4 drop-shadow-md">
+                {show.title}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-2 mb-4">
                 <span className="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wider uppercase bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20">
                   TV SERIES
                 </span>
@@ -230,11 +523,8 @@ export default function ShowDetail() {
                     {show.seasons.length} {show.seasons.length === 1 ? 'Season' : 'Seasons'}
                   </span>
                 )}
+                {episodes.length > 0 && <PlaybackSuitabilityCard video={episodes[0]!} />}
               </div>
-
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white mb-4 drop-shadow-md">
-                {show.title}
-              </h1>
 
               {show.genres && show.genres.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -247,7 +537,7 @@ export default function ShowDetail() {
               )}
 
               {show.overview && (
-                <p className="text-sm sm:text-base text-white/70 max-w-3xl leading-relaxed line-clamp-3 md:line-clamp-4">
+                <p className="text-sm sm:text-base text-white/70 max-w-3xl leading-relaxed">
                   {show.overview}
                 </p>
               )}
@@ -260,39 +550,36 @@ export default function ShowDetail() {
                   ))}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </section>
+            </motion.div>
+          </motion.div>
 
-      {/* Main Content Area: Seasons & Episodes */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        {/* Playback Compatibility & Network Speed Check */}
-        {episodes.length > 0 && (
-          <div className="mb-8">
-            <PlaybackSuitabilityCard video={episodes[0]!} />
-          </div>
-        )}
+          {/* Main Content Area: Seasons & Episodes */}
+          <div className="pb-16">
 
         {/* Season Selector Tabs with Sliding Indicator */}
+        {/* Season Selector Tabs with Sliding Apple Glass Indicator */}
         <LayoutGroup id="show-seasons">
-          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-white/10 scrollbar-none relative">
+          <div className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl apple-glass mb-8 scrollbar-none relative">
             {show.seasons.map((season) => {
               const isActive = selectedSeasonNumber === season.seasonNumber;
               return (
                 <button
                   key={season.seasonNumber}
                   onClick={() => setSelectedSeasonNumber(season.seasonNumber)}
-                  className={`relative px-5 py-2.5 rounded-2xl text-sm font-semibold whitespace-nowrap transition-colors duration-300 z-10 ${
+                  className={`relative px-5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors duration-300 z-10 ${
                     isActive ? 'text-black font-bold' : 'text-white/70 hover:text-white'
                   }`}
                 >
                   {isActive && (
                     <motion.div
                       layoutId="activeSeasonTab"
-                      className="absolute inset-0 bg-[#c8945c] rounded-2xl shadow-lg shadow-[#c8945c]/25"
-                      style={{ zIndex: -1 }}
-                      transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+                      className="absolute inset-0 rounded-xl"
+                      style={{
+                        background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
+                        boxShadow: '0 4px 16px rgba(207, 167, 110, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.7)',
+                        zIndex: -1,
+                      }}
+                      transition={{ type: 'spring', damping: 26, stiffness: 360 }}
                     />
                   )}
                   {season.title || `Season ${season.seasonNumber}`} ({season.episodes?.length || 0})
@@ -323,13 +610,13 @@ export default function ShowDetail() {
                 <motion.div
                   key={ep.id}
                   variants={fadeUp}
-                  className="group relative rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 hover:border-white/15 p-4 sm:p-5 transition-all duration-300 backdrop-blur-md"
+                  className="group relative rounded-2xl apple-glass-row p-4 sm:p-5 transition-all duration-300"
                 >
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
                   {/* Episode Thumbnail */}
                   <div
                     onClick={() => handlePlayEpisode(ep)}
-                    className="relative w-full sm:w-56 aspect-video rounded-xl overflow-hidden bg-black/40 flex-shrink-0 cursor-pointer group/thumb"
+                    className="relative w-full sm:w-56 aspect-video rounded-xl overflow-hidden bg-black/50 flex-shrink-0 cursor-pointer group/thumb border border-white/10"
                   >
                     {stillUrl ? (
                       <img
@@ -343,14 +630,14 @@ export default function ShowDetail() {
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/30 group-hover/thumb:bg-black/10 transition-colors flex items-center justify-center">
-                      <div className="w-12 h-12 rounded-full bg-[#c8945c]/90 text-black flex items-center justify-center shadow-lg transform group-hover/thumb:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-[#c8945c] text-black flex items-center justify-center shadow-lg transform group-hover/thumb:scale-110 transition-transform">
                         <svg className="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M8 5v14l11-7z" />
                         </svg>
                       </div>
                     </div>
                     {ep.duration > 0 && (
-                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-mono text-white/80 backdrop-blur-sm">
+                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md apple-glass-capsule text-[10px] font-mono text-white/90 !p-0.5 !px-2">
                         {formatDuration(ep.duration)}
                       </div>
                     )}
@@ -396,7 +683,7 @@ export default function ShowDetail() {
                         </>
                       )}
                       {ep.badges && ep.badges.map((b) => (
-                        <span key={b} className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#c8945c]/10 text-[#c8945c] border border-[#c8945c]/20">
+                        <span key={b} className="apple-glass-capsule text-[10px] font-bold text-[#c8945c] !p-0.5 !px-2">
                           {b}
                         </span>
                       ))}
@@ -407,19 +694,24 @@ export default function ShowDetail() {
                   <div className="flex sm:flex-col items-center sm:items-end gap-2 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-white/5">
                     <button
                       onClick={() => handlePlayEpisode(ep)}
-                      className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold bg-[#c8945c] text-black hover:bg-[#d6a56e] transition-all duration-300 shadow-md flex items-center justify-center gap-1.5"
+                      className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 flex items-center justify-center gap-1.5"
+                      style={{
+                        background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
+                        color: '#060608',
+                        boxShadow: '0 4px 14px rgba(207, 167, 110, 0.4), inset 0 1px 1px rgba(255,255,255,0.7)',
+                      }}
                     >
                       <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z" />
                       </svg>
-                      Watch
+                      {ep.vidmoly?.canplay ? 'Watch Preview' : 'Watch'}
                     </button>
 
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => handleVlcPlaylist(ep)}
                         title="Open in VLC"
-                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-xs font-mono transition-colors border border-white/5"
+                        className="apple-glass-capsule text-xs font-mono text-white/70"
                       >
                         VLC
                       </button>
@@ -432,14 +724,14 @@ export default function ShowDetail() {
                           });
                         }}
                         title="Open in IINA"
-                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-xs font-mono transition-colors border border-white/5"
+                        className="apple-glass-capsule text-xs font-mono text-white/70"
                       >
                         IINA
                       </button>
                       <button
                         onClick={() => handleCopyLink(ep)}
                         title="Copy Stream URL"
-                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-xs transition-colors border border-white/5"
+                        className="apple-glass-capsule text-xs font-mono text-white/70"
                       >
                         {copiedEpId === ep.id ? '✓' : '🔗'}
                       </button>
@@ -451,12 +743,21 @@ export default function ShowDetail() {
           })}
           </motion.div>
         </AnimatePresence>
-      </section>
+          </div>
+        </div>
+      </div>
 
       {/* Web Player Modal with TV Show Queue Support */}
-      {showWebPlayer && activeEpisode && signedStreamUrl && (
+      {showWebPlayer && activeEpisode && (
         <WebPlayer
           streamUrl={signedStreamUrl}
+          vidmolyEmbedUrl={
+            (selectedVersionId
+              ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidmoly?.embed_url
+              : null) ??
+            activeEpisode.vidmoly?.embed_url ??
+            null
+          }
           version={{
             id: activeEpisode.id,
             label: `${show.title} S${activeEpisode.seasonNumber}E${activeEpisode.episodeNumber}`,
@@ -472,6 +773,7 @@ export default function ShowDetail() {
             audioTracks: activeEpisode.audioTracks,
             subtitleTracks: activeEpisode.subtitleTracks,
             badges: activeEpisode.badges,
+            vidmoly: activeEpisode.vidmoly,
           }}
           posterUrl={backdropUrl || undefined}
           tvShow={{

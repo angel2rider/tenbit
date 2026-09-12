@@ -76,35 +76,31 @@
   src: url('/fonts/PlayfairDisplay-italic-400.woff2') format('woff2');
 }
 
-/* === Theme palette — registered as animatable custom properties ===
-   Registering the palette with @property lets the browser interpolate the
-   values directly on <html> (one smooth, compositor-friendly transition)
-   instead of stamping a slow transition onto every element, which repainted
-   the whole page each frame and stuttered. */
+/* === Theme palette — registered as animatable custom properties === */
 @property --theme-bg {
   syntax: '<color>';
   inherits: true;
-  initial-value: #0c0a09;
+  initial-value: #060608;
 }
 @property --theme-surface {
   syntax: '<color>';
   inherits: true;
-  initial-value: #161311;
+  initial-value: #0d0d12;
 }
 @property --theme-accent {
   syntax: '<color>';
   inherits: true;
-  initial-value: #c8945c;
+  initial-value: #cfa76e;
 }
 @property --theme-accent-light {
   syntax: '<color>';
   inherits: true;
-  initial-value: #dbb07c;
+  initial-value: #e5c596;
 }
 @property --theme-text {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f0ede8;
+  initial-value: #f5f3ef;
 }
 @property --theme-vignette {
   syntax: '<percentage>';
@@ -112,84 +108,67 @@
   initial-value: 0%;
 }
 
-/* === Dark palette (default) === */
+/* === Rolls Royce Dark Liquid Glass Palette (default) === */
 :root {
-  --theme-bg: #0c0a09;
-  --theme-surface: #161311;
-  --theme-accent: #c8945c;
-  --theme-accent-light: #dbb07c;
-  --theme-text: #f0ede8;
-  /* Aged-paper vignette strength — 0% in dark, 18% in light. */
+  --theme-bg: #060608;
+  --theme-surface: #0d0d12;
+  --theme-accent: #cfa76e;
+  --theme-accent-light: #e5c596;
+  --theme-text: #f5f3ef;
   --theme-vignette: 0%;
 }
 
 @layer base {
   * {
-    border-color: color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent);
+    border-color: rgba(255, 255, 255, 0.07);
   }
 
   html {
-    background-color: var(--theme-bg, #0c0a09);
+    background-color: var(--theme-bg, #060608);
     scroll-behavior: smooth;
-    /* The palette itself crossfades here — one element, six interpolating
-       custom properties. The subtle stagger keeps a hint of the layered
-       wave: background first, text shortly after, vignette last. */
     transition:
       --theme-bg 0.9s cubic-bezier(0.16, 1, 0.3, 1),
       --theme-surface 0.9s cubic-bezier(0.16, 1, 0.3, 1),
       --theme-accent 0.9s cubic-bezier(0.16, 1, 0.3, 1),
       --theme-accent-light 0.9s cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-text 1s cubic-bezier(0.16, 1, 0.3, 1) 0.08s,
-      --theme-vignette 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
+      --theme-text 1s cubic-bezier(0.16, 1, 0.3, 1) 0.08s;
   }
 
   body {
-    /* Colors follow the animated palette variables — no per-element work. */
-    background-color: var(--theme-bg, #0c0a09);
-    color: var(--theme-text, #f0ede8);
+    background-color: var(--theme-bg, #060608);
+    color: var(--theme-text, #f5f3ef);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     position: relative;
+    overflow-x: hidden;
   }
 
-  /* Ambient glow + aged vignette — shared 2-layer structure across themes
-     (glow always present, vignette fades in via --theme-vignette) so the
-     background transition interpolates smoothly instead of snapping. */
+  /* Rolls Royce Celestial Ambient Illumination & Liquid Refraction */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
     background:
       radial-gradient(
-        ellipse 120% 70% at 50% -10%,
-        color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent) 0%,
-        transparent 55%
+        ellipse 140% 80% at 50% -25%,
+        rgba(207, 167, 110, 0.11) 0%,
+        rgba(207, 167, 110, 0.03) 40%,
+        transparent 70%
       ),
       radial-gradient(
-        ellipse at center,
-        transparent 52%,
-        color-mix(in srgb, rgba(84, 64, 36, 1) var(--theme-vignette, 0%), transparent) 100%
+        ellipse 80% 50% at 85% 20%,
+        rgba(99, 102, 241, 0.035) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        ellipse 90% 60% at 15% 70%,
+        rgba(207, 167, 110, 0.04) 0%,
+        transparent 65%
       );
     pointer-events: none;
     z-index: 0;
-    /* Gradient follows the animated --theme-accent/--theme-vignette vars. */
     transition: opacity 0.8s ease;
-  }
-
-  /* Film grain — opacity/filter transitioned so the paper grain fades in on light mode */
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 9998;
-    pointer-events: none;
-    opacity: 0.015;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-    background-repeat: repeat;
-    background-size: 256px 256px;
-    /* Grain settles last, just after the palette finishes its wave. */
-    transition: opacity 1.2s ease 0.25s, filter 1.2s ease 0.25s;
   }
 
   /* Lenis smooth scrolling rules */
@@ -206,58 +185,44 @@
     overflow: hidden;
   }
 
-  /* Luxury golden scrollbar */
+  /* Luxury Rolls Royce Champagne Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: transparent;
+    background: rgba(6, 6, 8, 0.6);
   }
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent);
+    background: linear-gradient(180deg, rgba(207, 167, 110, 0.35) 0%, rgba(207, 167, 110, 0.15) 100%);
     border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, var(--theme-accent, #c8945c) 15%, transparent);
-    transition: background 0.3s ease, border-color 0.3s ease;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--theme-accent, #c8945c);
-    border-color: var(--theme-accent-light, #dbb07c);
-    box-shadow: 0 0 12px rgba(200, 148, 92, 0.4);
+    background: linear-gradient(180deg, #e5c596 0%, #cfa76e 100%);
+    box-shadow: 0 0 14px rgba(207, 167, 110, 0.6);
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--theme-accent, #c8945c) 30%, transparent);
-    color: var(--theme-text, #f0ede8);
+    background: rgba(207, 167, 110, 0.35);
+    color: #ffffff;
   }
 
   *:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent, #c8945c) 40%, transparent);
+    box-shadow: 0 0 0 2px rgba(207, 167, 110, 0.5), 0 0 15px rgba(207, 167, 110, 0.3);
   }
 }
 
-/* === Light Mode — vintage paper archive === */
+/* === Champagne Platinum Liquid Glass Mode === */
 [data-theme="light"] {
-  --theme-bg: #f3ecd9;
-  --theme-surface: #e9dfc4;
+  --theme-bg: #ede9e1;
+  --theme-surface: #e2ddd3;
   --theme-accent: #9a6a2e;
   --theme-accent-light: #b98344;
-  --theme-text: #3a2f1f;
-  --theme-vignette: 18%;
-}
-
-/* Note: no body color override here — the base `body { color: var(--theme-text) }`
-   already resolves to #3a2f1f in light mode, and keeping it var-driven lets
-   inherited text crossfade with the palette instead of snapping. */
-
-/* Aged-paper vignette: soft antique-gold glow from the top, gentle browning toward the edges */
-
-/* Paper fibre grain — finer and warmer than the cinematic film grain */
-[data-theme="light"] body::after {
-  opacity: 0.045;
-  filter: sepia(0.4) saturate(1.05);
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  --theme-text: #1c1813;
+  --theme-vignette: 0%;
 }
 
 [data-theme="light"] ::-webkit-scrollbar-thumb {
@@ -268,22 +233,137 @@
 }
 
 @layer components {
-  /* === Glass surfaces === */
-  .glass {
-    background: color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent);
-    backdrop-filter: blur(48px);
-    border: 1px solid color-mix(in srgb, var(--theme-accent, #c8945c) 8%, transparent);
+  /* === Apple Liquid Glass — iOS 26 / macOS Tahoe ===
+     Philosophy: Glass should be barely visible. It's felt, not seen.
+     - Gentle blur (16-24px), not fog
+     - Very thin borders, uniform opacity
+     - Minimal shadow, no colored glows
+     - Background is mostly transparent with a slight tint
+  */
+
+  .liquid-glass, .glass, .apple-glass {
+    position: relative;
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.15),
+      0 4px 24px rgba(0, 0, 0, 0.15);
+    transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .glass-strong {
-    background: color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent);
-    backdrop-filter: blur(48px);
-    border: 1px solid color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent);
+  .liquid-glass-strong, .glass-strong, .apple-glass-strong {
+    position: relative;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.2),
+      0 8px 32px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Capsule pill — inline tags, badges, small interactive chips */
+  .apple-glass-capsule {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: all 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .apple-glass-capsule:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    transform: translateY(-1px);
+  }
+
+  /* Card — version selectors, content cards */
+  .apple-glass-card {
+    position: relative;
+    border-radius: 1.25rem;
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.12),
+      0 4px 20px rgba(0, 0, 0, 0.12);
+    transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .apple-glass-card:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.18),
+      0 8px 28px rgba(0, 0, 0, 0.18);
+  }
+
+  /* Row — episode list items, search results */
+  .apple-glass-row {
+    position: relative;
+    background: rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    transition: all 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .apple-glass-row:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    transform: translateY(-1px);
+  }
+
+  /* Button — secondary action buttons */
+  .apple-glass-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.12),
+      0 4px 16px rgba(0, 0, 0, 0.12);
+    color: rgba(255, 255, 255, 0.85);
+    font-weight: 600;
+    transition: all 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .apple-glass-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.2),
+      0 8px 24px rgba(0, 0, 0, 0.18);
+    transform: translateY(-1px);
+  }
+
+  .apple-glass-btn:active {
+    transform: translateY(0) scale(0.98);
+    background: rgba(255, 255, 255, 0.06);
   }
 
   /* === Gradient accent === */
   .accent-gradient {
-    background: linear-gradient(135deg, var(--theme-accent, #c8945c), color-mix(in srgb, var(--theme-accent, #c8945c) 60%, white));
+    background: linear-gradient(135deg, #e5c596 0%, #cfa76e 50%, #ad8043 100%);
   }
 
   /* === Featured Film Hero === */
@@ -293,10 +373,10 @@
     background: linear-gradient(
       180deg,
       transparent 0%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 10%, transparent) 25%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 35%, transparent) 50%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 70%, transparent) 75%,
-      var(--theme-bg, #0c0a09) 100%
+      rgba(6, 6, 8, 0.15) 25%,
+      rgba(6, 6, 8, 0.45) 50%,
+      rgba(6, 6, 8, 0.8) 75%,
+      #060608 100%
     );
   }
 
@@ -305,8 +385,8 @@
     inset: 0;
     background: linear-gradient(
       90deg,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 50%, transparent) 0%,
-      transparent 40%
+      rgba(6, 6, 8, 0.65) 0%,
+      transparent 45%
     );
   }
 
@@ -318,130 +398,85 @@
     height: 80%;
     background: radial-gradient(
       ellipse at bottom right,
-      color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent) 0%,
+      rgba(207, 167, 110, 0.12) 0%,
       transparent 50%
     );
     pointer-events: none;
   }
 
-  /* === Details-page fixed-trailer shading ===
-     The trailer plays as a fixed full-viewport background on the movie page.
-     This overlay darkens the top for legibility and fades the bottom into the
-     solid theme background, so content scrolling over it stays readable. */
-  /* Both variants share the same color-mix structure (only the mix % differs)
-     so the gradient crossfades smoothly during theme toggles instead of snapping. */
+  /* === Details-page fixed-trailer shading === */
   .detail-video-shade {
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 45%, transparent) 0%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 62%, transparent) 18%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 82%, transparent) 42%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 93%, transparent) 68%,
-      var(--theme-bg, #0c0a09) 95%
+      rgba(6, 6, 8, 0.5) 0%,
+      rgba(6, 6, 8, 0.7) 18%,
+      rgba(6, 6, 8, 0.88) 42%,
+      rgba(6, 6, 8, 0.96) 68%,
+      #060608 95%
     );
   }
 
-  /* Light mode: keep the trailer clearly visible. Light-mode text is dark,
-     so it reads fine over a bright trailer with almost no scrim — the cream
-     paper is mixed in very lightly (14–55% instead of dark mode's 45–93%)
-     and only the bottom fades to solid paper so scrolled content anchors. */
-  [data-theme="light"] .detail-video-shade {
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--theme-bg, #f3ecd9) 14%, transparent) 0%,
-      color-mix(in srgb, var(--theme-bg, #f3ecd9) 22%, transparent) 18%,
-      color-mix(in srgb, var(--theme-bg, #f3ecd9) 38%, transparent) 42%,
-      color-mix(in srgb, var(--theme-bg, #f3ecd9) 55%, transparent) 68%,
-      var(--theme-bg, #f3ecd9) 90%
-    );
-  }
-
-  /* On the details page, the left legibility wash is also much lighter in
-     light mode so the trailer isn't drowned under a second paper veil. */
-  [data-theme="light"] .details-backdrop .hero-gradient-side {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--theme-bg, #f3ecd9) 12%, transparent) 0%,
-      transparent 45%
-    );
-  }
-
-  /* In light mode the trailer video gets a brightness/saturation lift so it
-     reads clearly against the cream paper page instead of looking washed out. */
-  [data-theme="light"] .details-backdrop video {
-    filter: brightness(1.18) saturate(1.1) contrast(1.03);
-  }
-
-  /* Cinematic film-frame edge shadow (dark mode: strong black frame). */
+  /* Cinematic film-frame edge shadow */
   .details-film-frame {
     box-shadow:
-      inset 0 0 60px rgba(0, 0, 0, 0.4),
-      inset 0 0 4px rgba(0, 0, 0, 0.3);
+      inset 0 0 80px rgba(0, 0, 0, 0.6),
+      inset 0 0 6px rgba(0, 0, 0, 0.5);
   }
 
-  /* Light mode: warm, faint frame instead of the black one, so the edges of
-     the trailer stay bright and visible against the paper theme. */
-  [data-theme="light"] .details-film-frame {
-    box-shadow:
-      inset 0 0 60px rgba(122, 92, 54, 0.15),
-      inset 0 0 4px rgba(122, 92, 54, 0.1);
-  }
-
-  /* === Premium Movie Card === */
+  /* === Rolls Royce Liquid Obsidian Movie Card === */
   .movie-card {
     position: relative;
     cursor: pointer;
-    border-radius: 1rem;
+    border-radius: 1.15rem;
   }
 
   .movie-card .poster-wrapper {
     position: relative;
     aspect-ratio: 2/3;
-    border-radius: 1rem;
+    border-radius: 1.15rem;
     overflow: hidden;
-    background: color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent);
-    box-shadow:
-      0 4px 20px rgba(0, 0, 0, 0.4),
-      0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent);
-    /* Scoped to what actually animates (hover lift) so it never fights the
-       var-driven palette crossfade during theme toggles. */
+    background: rgba(14, 14, 18, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
     transition:
-      transform 600ms cubic-bezier(0.165, 0.84, 0.44, 1),
-      box-shadow 600ms cubic-bezier(0.165, 0.84, 0.44, 1);
+      transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 500ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 500ms cubic-bezier(0.16, 1, 0.3, 1);
     transform: translateY(0);
   }
 
   .movie-card:hover .poster-wrapper {
-    transform: translateY(-10px) scale(1.01);
+    transform: translateY(-6px) scale(1.01);
+    border-color: rgba(255, 255, 255, 0.18);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--theme-accent, #c8945c) 40%, transparent),
-      0 0 0 3px color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent),
-      0 16px 40px -8px color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent),
-      0 40px 80px rgba(0, 0, 0, 0.6);
+      0 12px 36px rgba(0, 0, 0, 0.4);
   }
 
   .movie-card .poster-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: all 800ms cubic-bezier(0.165, 0.84, 0.44, 1);
+    transition: all 800ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .movie-card:hover .poster-img {
-    transform: scale(1.06);
+    transform: scale(1.05);
   }
 
-  /* Card gloss reflection */
+  /* Liquid reflection sweep on card */
   .movie-card .card-gloss {
     position: absolute;
     inset: 0;
-    background: radial-gradient(
-      ellipse 120% 80% at 30% 20%,
-      rgba(255, 255, 255, 0.05) 0%,
-      transparent 60%
+    background: linear-gradient(
+      120deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.08) 42%,
+      rgba(255, 255, 255, 0.18) 50%,
+      rgba(255, 255, 255, 0.08) 58%,
+      transparent 80%
     );
     opacity: 0;
-    transition: opacity 600ms cubic-bezier(0.165, 0.84, 0.44, 1);
+    transition: opacity 500ms ease;
     pointer-events: none;
   }
 
@@ -454,13 +489,13 @@
     position: absolute;
     inset: 0;
     opacity: 0;
-    transition: opacity 500ms cubic-bezier(0.165, 0.84, 0.44, 1);
+    transition: opacity 400ms cubic-bezier(0.16, 1, 0.3, 1);
     background: linear-gradient(
       180deg,
       transparent 0%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 10%, transparent) 30%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 70%, transparent) 70%,
-      color-mix(in srgb, var(--theme-bg, #0c0a09) 95%, transparent) 100%
+      rgba(6, 6, 8, 0.15) 30%,
+      rgba(6, 6, 8, 0.75) 70%,
+      rgba(6, 6, 8, 0.98) 100%
     );
   }
 
@@ -569,25 +604,26 @@
 
   /* === Section titles === */
   .section-title {
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: var(--theme-text, #f0ede8);
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-size: 1.85rem;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
   }
 
   @media (min-width: 640px) {
     .section-title {
-      font-size: 2.25rem;
+      font-size: 2.35rem;
     }
   }
 
   .section-accent-line {
-    width: 3rem;
+    width: 3.5rem;
     height: 2px;
     border-radius: 9999px;
-    background: linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, var(--theme-accent, #c8945c) 60%, transparent 100%);
+    background: linear-gradient(90deg, #e5c596 0%, #cfa76e 50%, transparent 100%);
+    box-shadow: 0 0 14px rgba(207, 167, 110, 0.6);
   }
 
   /* === Skeleton loading === */

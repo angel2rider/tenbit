@@ -5,6 +5,7 @@ import Layout from './components/Layout';
 import Home from './pages/Home';
 import MovieDetail from './pages/MovieDetail';
 import ShowDetail from './pages/ShowDetail';
+import SpeedTest from './pages/SpeedTest';
 import { SmoothScrollProvider, useSmoothScroll } from './lib/smooth-scroll';
 
 function AppContent() {
@@ -23,6 +24,7 @@ function AppContent() {
           <Route path="/" element={<Home />} />
           <Route path="/movie/:id" element={<MovieDetail />} />
           <Route path="/show/:id" element={<ShowDetail />} />
+          <Route path="/speedtest" element={<SpeedTest />} />
         </Routes>
       </AnimatePresence>
     </Layout>

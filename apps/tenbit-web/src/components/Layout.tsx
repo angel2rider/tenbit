@@ -79,18 +79,19 @@ export default function Layout({ children }: LayoutProps) {
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           scrolled
-            ? 'h-16 border-b shadow-2xl shadow-black/30'
+            ? 'h-16 border-b'
             : 'h-16 sm:h-20 border-b border-transparent'
         }`}
         style={{
-          backgroundColor: scrolled
-            ? 'color-mix(in srgb, var(--theme-bg, #0c0a09) 82%, transparent)'
+          background: scrolled
+            ? 'radial-gradient(130% 100% at 50% 0%, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 40%, rgba(12, 10, 14, 0.8) 100%), rgba(8, 7, 9, 0.72)'
             : 'transparent',
-          backdropFilter: scrolled ? 'blur(24px) saturate(160%)' : 'none',
-          WebkitBackdropFilter: scrolled ? 'blur(24px) saturate(160%)' : 'none',
-          borderColor: scrolled
-            ? 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)'
-            : 'transparent',
+          backdropFilter: scrolled ? 'blur(48px) saturate(240%) brightness(108%)' : 'none',
+          WebkitBackdropFilter: scrolled ? 'blur(48px) saturate(240%) brightness(108%)' : 'none',
+          borderBottomColor: scrolled ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
+          boxShadow: scrolled
+            ? 'inset 0 1px 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0.5px 0 rgba(0,0,0,0.5), 0 20px 50px rgba(0, 0, 0, 0.65)'
+            : 'none',
         }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
@@ -111,20 +112,7 @@ export default function Layout({ children }: LayoutProps) {
                   <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}>/</span>
                   <Link
                     to="/"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] uppercase tracking-wider transition-all duration-300 hover:scale-105"
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                      color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)',
-                      border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.color = 'var(--theme-accent, #c8945c)';
-                      e.currentTarget.style.borderColor = 'rgba(200, 148, 92, 0.3)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)';
-                      e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)';
-                    }}
+                    className="apple-glass-capsule text-[11px] uppercase tracking-wider transition-all duration-300 hover:scale-105"
                   >
                     <span>←</span>
                     <span>Library</span>
@@ -134,106 +122,41 @@ export default function Layout({ children }: LayoutProps) {
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-2.5">
               {/* Search Button */}
               <button
                 onClick={() => setSearchOpen(true)}
-                className="relative flex items-center gap-2 px-3 sm:px-3.5 h-9 rounded-xl transition-all duration-300 group"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                  color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent)';
-                  e.currentTarget.style.color = 'var(--theme-accent, #c8945c)';
-                  e.currentTarget.style.boxShadow = '0 4px 16px color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)';
-                  e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)';
-                  e.currentTarget.style.boxShadow = 'none';
-                }}
+                className="apple-glass-capsule text-white/80 transition-all duration-300 group"
                 aria-label="Search"
               >
                 <svg className="w-3.5 h-3.5 transition-transform duration-300 group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <span className="text-[11px] font-medium tracking-wider hidden sm:inline">Search</span>
-                <kbd className="text-[9px] font-mono px-1.5 py-0.5 rounded hidden sm:inline" style={{
-                  backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)',
-                  border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)',
-                  opacity: 0.6,
-                }}>⌘K</kbd>
+                <kbd className="text-[9px] font-mono px-1.5 py-0.2 rounded hidden sm:inline bg-white/10 opacity-70">⌘K</kbd>
               </button>
 
               {/* Speed Diagnostic Trigger */}
               <button
                 onClick={() => setSpeedModalOpen(true)}
-                className="relative flex items-center gap-1.5 px-3 h-9 rounded-xl transition-all duration-300 group"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                  color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent)';
-                  e.currentTarget.style.color = 'var(--theme-accent, #c8945c)';
-                  e.currentTarget.style.boxShadow = '0 4px 16px color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)';
-                  e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)';
-                  e.currentTarget.style.boxShadow = 'none';
-                }}
+                className="apple-glass-capsule text-white/80 transition-all duration-300 group"
                 title={speedProfile ? `Edge Speed: ${speedProfile.downloadSpeedMbps} Mbps · Click to test` : 'Test playback performance & speed'}
                 aria-label="Speed test & playback diagnostics"
               >
-                <span className="text-xs">⚡</span>
+                <span className="text-xs text-[#c8945c]">⚡</span>
                 <span className="text-[11px] font-mono font-semibold hidden sm:inline">
-                  {speedProfile ? `${Math.round(speedProfile.downloadSpeedMbps)}M` : 'Speed'}
+                  {speedProfile ? `${Math.round(speedProfile.downloadSpeedMbps)}M` : 'Diagnostics'}
                 </span>
               </button>
 
               {/* Theme Toggle */}
               <button
                 onClick={toggleTheme}
-                className="relative flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-300"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)',
-                  color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-accent, #c8945c) 25%, transparent)';
-                  e.currentTarget.style.color = 'var(--theme-accent, #c8945c)';
-                  e.currentTarget.style.boxShadow = '0 4px 16px color-mix(in srgb, var(--theme-accent, #c8945c) 12%, transparent)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)';
-                  e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 7%, transparent)';
-                  e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)';
-                  e.currentTarget.style.boxShadow = 'none';
-                }}
+                className="apple-glass-capsule !px-2.5 !py-2 text-white/80 transition-all duration-300"
                 aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               >
-                {theme === 'dark' ? (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
-                  </svg>
-                ) : (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
-                  </svg>
-                )}
+                <span className="text-xs">{theme === 'dark' ? '☀️' : '🌙'}</span>
               </button>
             </div>
           </div>
@@ -258,7 +181,7 @@ export default function Layout({ children }: LayoutProps) {
       </AnimatePresence>
 
       {/* Main content */}
-      <main className="relative z-10">{children}</main>
+      <main className="relative">{children}</main>
 
       {/* Floating Back-To-Top Button */}
       <AnimatePresence>
@@ -303,6 +226,14 @@ export default function Layout({ children }: LayoutProps) {
             </div>
             <div className="flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)' }}>
               <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(200, 148, 92, 0.15)' }}>Curated with care</span>
+              <span className="w-px h-3" style={{ background: 'rgba(200, 148, 92, 0.06)' }} />
+              <Link
+                to="/speedtest"
+                className="text-[10px] uppercase font-mono tracking-wider transition-colors hover:text-[#c8945c]"
+                style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}
+              >
+                ⚡ Speed Test
+              </Link>
               <span className="w-px h-3" style={{ background: 'rgba(200, 148, 92, 0.06)' }} />
               <span className="text-[9px] uppercase tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)' }}>v1.0</span>
             </div>

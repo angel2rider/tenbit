@@ -136,6 +136,7 @@ export default {
       return handleSpeedtest(url);
     }
 
+
     // GET /api/stream-url?movie=<id>&version=<version-id> — resolve a movie
     // (and optional version) to its signed /api/dl URL. The frontend uses this
     // for copy/open/playlist actions; the signature scopes the URL to exactly
@@ -747,6 +748,7 @@ async function fetchManifestFromD1(db: any): Promise<any> {
       rating: s.rating,
       tmdbPosterUrl: s.tmdb_poster_url,
       tmdbBackdropUrl: s.tmdb_backdrop_url,
+      trailer: s.trailer,
       badges: JSON.parse(s.badges || "[]"),
       seasons,
     };
@@ -819,6 +821,8 @@ async function handleShows(env: Env): Promise<Response> {
   try {
     const manifest = (await fetchManifestData(env)) as { shows?: any[] };
     const shows = manifest.shows || [];
+    const vidmoly = await fetchVidmolyData(env);
+    mergeVidmolyShows(shows, vidmoly);
     return jsonResponse({
       success: true,
       data: { shows, total: shows.length },
@@ -840,6 +844,8 @@ async function handleShowDetail(id: string, env: Env): Promise<Response> {
     if (!show) {
       return jsonResponse({ success: false, error: `TV Show '${id}' not found` }, 404);
     }
+    const vidmoly = await fetchVidmolyData(env);
+    mergeVidmolyShows([show], vidmoly);
     return jsonResponse({ success: true, data: { show } });
   } catch (error) {
     return jsonResponse(
@@ -858,6 +864,8 @@ async function handleSeasonDetail(showId: string, seasonNum: number, env: Env): 
     if (!show) {
       return jsonResponse({ success: false, error: `TV Show '${showId}' not found` }, 404);
     }
+    const vidmoly = await fetchVidmolyData(env);
+    mergeVidmolyShows([show], vidmoly);
     const season = (show.seasons || []).find((s: any) => s.seasonNumber === seasonNum);
     if (!season) {
       return jsonResponse({ success: false, error: `Season ${seasonNum} not found` }, 404);
@@ -1262,6 +1270,31 @@ function mergeVidmoly(movies: any[], vidmoly: Record<string, VidmolyEntry>): voi
   }
 }
 
+/** Attach `vidmoly` info to every show, season, and episode. */
+function mergeVidmolyShows(shows: any[], vidmoly: Record<string, VidmolyEntry>): void {
+  for (const show of shows) {
+    for (const season of show.seasons || []) {
+      for (const ep of season.episodes || []) {
+        for (const version of ep.versions || []) {
+          const entry = version?.stream ? vidmoly[version.stream] : undefined;
+          if (entry) version.vidmoly = entry;
+        }
+        const primary = ep.stream ? vidmoly[ep.stream] : undefined;
+        let best = primary;
+        if (!best || !best.canplay) {
+          for (const v of ep.versions || []) {
+            if (v.vidmoly && v.vidmoly.canplay) {
+              best = v.vidmoly;
+              break;
+            }
+          }
+        }
+        ep.vidmoly = best || primary || null;
+      }
+    }
+  }
+}
+
 /// GET /api/vidmoly — raw vidmoly state (all entries keyed by stream path).
 async function handleVidmoly(env: Env): Promise<Response> {
   try {
@@ -1320,11 +1353,14 @@ async function handleTrailerResolve(slug: string, env: Env): Promise<Response> {
     try {
       const manifest = (await fetchManifestData(env)) as {
         movies?: { title?: string; trailer?: string }[];
+        shows?: { title?: string; trailer?: string }[];
       };
-      const movie = (manifest.movies || []).find(
+      const item = (manifest.movies || []).find(
         (m) => m.title && slugify(m.title) === target
+      ) || (manifest.shows || []).find(
+        (s) => s.title && slugify(s.title) === target
       );
-      manifestTrailer = movie?.trailer || null;
+      manifestTrailer = item?.trailer || null;
     } catch {
       // manifest read failed — fall through to bucket slug match
     }

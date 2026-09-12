@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api, ApiError } from '../api';
-import type { VidmolyMovie, VidmolyShow, VidmolyEpisode, VidmolyOverview } from '../types';
+import type { VidmolyMovie, VidmolyEpisode, VidmolyOverview } from '../types';
 import { bustArtwork, formatBytes } from '../lib/format';
 
 function statusLabel(s?: string): { label: string; cls: string; dot: string } {
@@ -62,6 +62,27 @@ export default function VidmolyView() {
 
   const handleUpload = (id: string, stream?: string) =>
     doAction(() => api.vidmolyUpload(id, stream));
+
+  const handleBulkUpload = (showId?: string, seasonNumber?: number) => {
+    let targetDesc = 'unuploaded episodes';
+    if (showId && seasonNumber) {
+      targetDesc = `unuploaded episodes in Season ${seasonNumber}`;
+    } else if (showId) {
+      targetDesc = `all unuploaded episodes of this series`;
+    }
+    if (
+      !window.confirm(
+        `Queue remote uploads for ${targetDesc} to Vidmoly?\n\nAlready uploaded or encoding episodes will be skipped. Each new upload uses 1 request from your daily API budget.`
+      )
+    )
+      return;
+    doAction(async () => {
+      const res = await api.vidmolyBulkUpload({ showId, seasonNumber });
+      if (res.failed > 0) {
+        setError(`Bulk upload queued ${res.queued} items, but ${res.failed} failed.`);
+      }
+    });
+  };
 
   const handleUnlink = (id: string, stream?: string) =>
     doAction(() => api.vidmolyUnlink(id, stream));
@@ -140,17 +161,20 @@ export default function VidmolyView() {
 
   const stats = useMemo(() => {
     let ready = 0;
-    let encoding = 0;
+    let uploading = 0;
+    let processing = 0;
     let failed = 0;
     let none = 0;
 
     for (const m of movies) {
       for (const v of m.versions) {
         const e = v.vidmoly;
-        if (!e) none += 1;
+        if (!e || !e.file_code) none += 1;
         else if (e.status === 'ready' && e.canplay) ready += 1;
         else if (e.status === 'failed') failed += 1;
-        else if (e.status === 'uploading' || e.status === 'processing') encoding += 1;
+        else if (e.status === 'uploading') uploading += 1;
+        else if (e.status === 'processing') processing += 1;
+        else none += 1;
       }
     }
 
@@ -158,15 +182,17 @@ export default function VidmolyView() {
       for (const sn of s.seasons) {
         for (const ep of sn.episodes) {
           const e = ep.vidmoly;
-          if (!e) none += 1;
+          if (!e || !e.file_code) none += 1;
           else if (e.status === 'ready' && e.canplay) ready += 1;
           else if (e.status === 'failed') failed += 1;
-          else if (e.status === 'uploading' || e.status === 'processing') encoding += 1;
+          else if (e.status === 'uploading') uploading += 1;
+          else if (e.status === 'processing') processing += 1;
+          else none += 1;
         }
       }
     }
 
-    return { ready, encoding, failed, none };
+    return { ready, uploading, processing, failed, none };
   }, [movies, shows]);
 
   const failedCount = useMemo(() => {
@@ -273,15 +299,17 @@ export default function VidmolyView() {
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="card p-5">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-warm-subtle">Library slots</p>
           <p className="mt-2 font-display text-2xl text-warm">
-            <span className="text-emerald-300">{stats.ready}</span>
+            <span className="text-emerald-300" title="Ready">{stats.ready}</span>
             <span className="text-warm-subtle/50"> · </span>
-            <span className="text-yellow-300">{stats.encoding}</span>
+            <span className="text-cyan-300" title="Uploading">{stats.uploading}</span>
             <span className="text-warm-subtle/50"> · </span>
-            <span className="text-red-400">{stats.failed}</span>
+            <span className="text-yellow-300" title="Encoding">{stats.processing}</span>
             <span className="text-warm-subtle/50"> · </span>
-            <span className="text-warm-subtle">{stats.none}</span>
+            <span className="text-red-400" title="Failed">{stats.failed}</span>
+            <span className="text-warm-subtle/50"> · </span>
+            <span className="text-warm-subtle" title="Unlinked">{stats.none}</span>
           </p>
-          <p className="mt-1 text-xs text-warm-subtle">ready · encoding · failed · none</p>
+          <p className="mt-1 text-xs text-warm-subtle">ready · uploading · encoding · failed · unlinked</p>
         </motion.div>
       </div>
 
@@ -301,8 +329,10 @@ export default function VidmolyView() {
             const isExpanded = expandedShows[s.id] ?? false;
             const allEpisodes = s.seasons.flatMap((sn) => sn.episodes);
             const showReady = allEpisodes.filter((ep) => ep.vidmoly?.status === 'ready' && ep.vidmoly?.canplay).length;
-            const showEncoding = allEpisodes.filter((ep) => ep.vidmoly?.status === 'uploading' || ep.vidmoly?.status === 'processing').length;
+            const showUploading = allEpisodes.filter((ep) => ep.vidmoly?.status === 'uploading').length;
+            const showProcessing = allEpisodes.filter((ep) => ep.vidmoly?.status === 'processing').length;
             const showFailed = allEpisodes.filter((ep) => ep.vidmoly?.status === 'failed').length;
+            const showUnuploaded = allEpisodes.filter((ep) => !ep.vidmoly || !ep.vidmoly.file_code || ep.vidmoly.status === 'failed').length;
             return (
               <motion.div key={s.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: Math.min(i * 0.02, 0.4) }} className="card overflow-hidden border border-accent/20">
                 <div className="flex flex-wrap items-center gap-4 p-4">
@@ -319,10 +349,31 @@ export default function VidmolyView() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-mono text-warm"><span className="text-emerald-300 font-semibold">{showReady}</span><span className="text-warm-subtle/50">/</span><span>{allEpisodes.length}</span> ready</span>
-                    {showEncoding > 0 && <span className="inline-flex items-center gap-1 rounded-full border border-yellow-400/30 bg-yellow-500/10 px-2 py-0.5 text-[10px] font-semibold text-yellow-300"><span className="h-1.5 w-1.5 rounded-full bg-yellow-400 animate-pulse" />{showEncoding} encoding</span>}
-                    {showFailed > 0 && <span className="inline-flex items-center gap-1 rounded-full border border-red-400/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">{showFailed} failed</span>}
+                    {showUploading > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />{showUploading} uploading
+                      </span>
+                    )}
+                    {showProcessing > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-yellow-400/30 bg-yellow-500/10 px-2 py-0.5 text-[10px] font-semibold text-yellow-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-yellow-400 animate-pulse" />{showProcessing} encoding
+                      </span>
+                    )}
+                    {showFailed > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-red-400/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">{showFailed} failed</span>
+                    )}
                   </div>
                   <div className="flex flex-shrink-0 items-center gap-2">
+                    {showUnuploaded > 0 && (
+                      <button
+                        className="btn-primary !px-3 !py-1.5 !text-xs font-semibold"
+                        onClick={() => handleBulkUpload(s.id)}
+                        disabled={busy}
+                        title="Queue remote uploads for unuploaded episodes of this show"
+                      >
+                        ↑ Upload all ({showUnuploaded})
+                      </button>
+                    )}
                     <button className="btn-ghost !px-3 !py-1.5 !text-xs" onClick={() => handleMarkReady(s.id)} disabled={busy}>✓ Mark all ready</button>
                     <button className="btn-ghost !px-3 !py-1.5 !text-xs font-semibold" onClick={() => toggleShow(s.id)}>{isExpanded ? 'Hide episodes ▴' : 'View episodes ▾'}</button>
                   </div>
@@ -330,9 +381,23 @@ export default function VidmolyView() {
                 <AnimatePresence>
                   {isExpanded && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="border-t border-warm-faint/30 bg-surface-500/40 p-4 space-y-4">
-                      {s.seasons.map((sn) => (
+                      {s.seasons.map((sn) => {
+                        const seasonUnuploaded = sn.episodes.filter((ep) => !ep.vidmoly || !ep.vidmoly.file_code || ep.vidmoly.status === 'failed').length;
+                        return (
                         <div key={sn.seasonNumber} className="space-y-2">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-warm-subtle">Season {sn.seasonNumber} ({sn.episodes.length} episodes)</h4>
+                          <div className="flex items-center justify-between pb-1">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-warm-subtle">Season {sn.seasonNumber} ({sn.episodes.length} episodes)</h4>
+                            {seasonUnuploaded > 0 && (
+                              <button
+                                className="rounded-lg bg-accent/20 border border-accent/40 text-accent-light px-2.5 py-1 text-xs font-semibold hover:bg-accent/30 transition-colors flex items-center gap-1"
+                                disabled={busy}
+                                onClick={() => handleBulkUpload(s.id, sn.seasonNumber)}
+                                title={`Queue remote uploads for unuploaded episodes in Season ${sn.seasonNumber}`}
+                              >
+                                ↑ Upload Season {sn.seasonNumber} ({seasonUnuploaded})
+                              </button>
+                            )}
+                          </div>
                           <div className="grid gap-2">
                             {sn.episodes.map((ep) => {
                               const st = statusLabel(ep.vidmoly?.status);
@@ -367,7 +432,8 @@ export default function VidmolyView() {
                             })}
                           </div>
                         </div>
-                      ))}
+                      );
+                    })}
                     </motion.div>
                   )}
                 </AnimatePresence>

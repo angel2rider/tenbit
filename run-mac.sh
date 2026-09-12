@@ -39,7 +39,7 @@ CF_ACCOUNT_ID="cc4668baab24a44ebe315a3807279d15"
 CF_KV_NAMESPACE_ID="5014c9be679146ce8e0d333eb2feb61a"
 CF_D1_DATABASE_ID="a1b495ba-380f-42d7-8ddf-4808d76cdb34"
 TENBIT_ADMIN_TOKEN="8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613"
-VIDMOLY_API_KEY="628936mepii9gpp8xwbtwk"
+VIDMOLY_API_KEY="632250er01l5l82q7159z5"
 TENBIT_WORKER_URL="https://tenbit.dpdns.org"
 # Gemini API key — enables AI-assisted filename analysis in the admin panel.
 GEMINI_API_KEY="AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw"

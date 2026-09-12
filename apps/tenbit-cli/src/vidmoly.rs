@@ -718,13 +718,15 @@ impl VidmolyClient {
         })
     }
 
-    /// List every file in the vidmoly account. Cached for `FILES_CACHE_TTL_SECS`.
-    pub async fn list_files_cached(&self) -> Result<Vec<VidmolyFile>> {
-        if let Ok(state) = VidmolyState::load() {
-            if let Some(c) = &state.files_cache {
-                if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&c.fetched_at) {
-                    if (Utc::now() - t.with_timezone(&Utc)).num_seconds() < FILES_CACHE_TTL_SECS {
-                        return Ok(c.files.clone());
+    /// List every file in the vidmoly account. Cached for `FILES_CACHE_TTL_SECS`, or bypassed when `force` is true.
+    pub async fn list_files_cached(&self, force: bool) -> Result<Vec<VidmolyFile>> {
+        if !force {
+            if let Ok(state) = VidmolyState::load() {
+                if let Some(c) = &state.files_cache {
+                    if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&c.fetched_at) {
+                        if (Utc::now() - t.with_timezone(&Utc)).num_seconds() < FILES_CACHE_TTL_SECS {
+                            return Ok(c.files.clone());
+                        }
                     }
                 }
             }
@@ -1000,8 +1002,8 @@ fn title_match_score(vidmoly_title: &str, movie_title: &str, movie_year: u32) ->
     };
 
     // Strong signal: the movie title (as a contiguous alphanumeric slug)
-    // appears in the vidmoly title.
-    if vt.contains(&mt) {
+    // appears in the vidmoly title, or vice versa (e.g. vidmoly title stripped extension).
+    if vt.contains(&mt) || mt.contains(&vt) {
         if year_conflict {
             return 0.0;
         }
@@ -1289,8 +1291,14 @@ pub fn match_vidmoly_files(
                         continue;
                     }
                     let stem = stream.rsplit('/').next().unwrap_or(stream).to_string();
-                    let ep_title = format!("{} S{:02}E{:02}", show.title, season.seasonNumber, ep.episodeNumber);
-                    let Some((score, f)) = best_file_for_episode(vidmoly_files, &ep_title, &stem, &taken) else {
+                    let Some((score, f)) = best_file_for_episode(
+                        vidmoly_files,
+                        &show.title,
+                        season.seasonNumber,
+                        ep.episodeNumber,
+                        &stem,
+                        &taken,
+                    ) else {
                         continue;
                     };
                     let file_tier = resolution_tier(&f.title);
@@ -1309,18 +1317,39 @@ pub fn match_vidmoly_files(
 
 fn best_file_for_episode<'a>(
     vidmoly_files: &'a [VidmolyFile],
-    ep_title: &str,
+    show_title: &str,
+    season_num: u32,
+    ep_num: u32,
     stream_stem: &str,
     taken: &HashSet<String>,
 ) -> Option<(f64, &'a VidmolyFile)> {
+    let ep_title = format!("{} S{:02}E{:02}", show_title, season_num, ep_num);
+    let tag1 = format!("s{:02}e{:02}", season_num, ep_num);
+    let tag2 = format!("s{}e{}", season_num, ep_num);
+    let st_norm = norm(show_title);
+    let clean_stem = stream_stem
+        .trim_end_matches(".mkv")
+        .trim_end_matches(".mp4");
+    let stem_norm = norm(clean_stem);
+
     let mut best: Option<(f64, &VidmolyFile)> = None;
     for f in vidmoly_files {
         if taken.contains(&f.file_code) {
             continue;
         }
-        let by_title = title_match_score(&f.title, ep_title, 0);
-        let by_filename = title_match_score(&f.title, stream_stem, 0);
-        let score = by_title.max(by_filename);
+        let fn_norm = norm(&f.title);
+        let mut score = 0.0;
+
+        if (fn_norm.contains(&tag1) || fn_norm.contains(&tag2)) && fn_norm.contains(&st_norm) {
+            score = 1.0;
+        } else if fn_norm.contains(&stem_norm) || stem_norm.contains(&fn_norm) {
+            score = 0.95;
+        } else {
+            let by_title = title_match_score(&f.title, &ep_title, 0);
+            let by_filename = title_match_score(&f.title, stream_stem, 0);
+            score = by_title.max(by_filename);
+        }
+
         if score >= 0.50 {
             match &best {
                 Some((bs, _)) if *bs >= score => {}
@@ -1605,7 +1634,7 @@ pub async fn run_sync(force: bool) -> Result<()> {
     //    `list_files_cached` self-persists its cache to vidmoly.json, so run
     //    it (and the account cache below) BEFORE loading `state` — the final
     //    state.save() would otherwise clobber those fresh caches.
-    let files = match client.list_files_cached().await {
+    let files = match client.list_files_cached(force).await {
         Ok(f) => f,
         Err(e) => {
             if quota_exhausted() {
@@ -1739,12 +1768,26 @@ pub async fn run_sync(force: bool) -> Result<()> {
     };
 
     // 7. Prune entries whose file no longer exists in the bucket.
-    let live: HashSet<String> = manifest
+    let mut live: HashSet<String> = manifest
         .movies
         .iter()
         .flat_map(|m| m.versions.iter().map(|v| v.stream.clone()))
         .chain(manifest.movies.iter().map(|m| m.stream.clone()))
         .collect();
+    for show in &manifest.shows {
+        for season in &show.seasons {
+            for ep in &season.episodes {
+                if !ep.stream.is_empty() {
+                    live.insert(ep.stream.clone());
+                }
+                for v in &ep.versions {
+                    if !v.stream.is_empty() {
+                        live.insert(v.stream.clone());
+                    }
+                }
+            }
+        }
+    }
     let pruned = state.prune_missing(&live);
 
     state.save()?;

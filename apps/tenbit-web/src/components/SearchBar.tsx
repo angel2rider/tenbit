@@ -112,11 +112,11 @@ export default function SearchBar({ onClose }: SearchBarProps) {
         className="max-w-xl mx-auto mt-20 sm:mt-28 px-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Search input — elegant, minimal */}
-        <div className="relative group">
+        {/* Search input — Apple Spotlight Liquid Glass */}
+        <div className="relative group apple-glass-strong !rounded-3xl p-1.5 shadow-2xl">
           <svg
-            className="absolute left-5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] transition-colors duration-300"
-            style={{ color: query.trim() ? 'var(--theme-accent, #c8945c)' : 'rgba(240, 237, 232, 0.15)' }}
+            className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors duration-300 pointer-events-none"
+            style={{ color: query.trim() ? '#c8945c' : 'rgba(240, 237, 232, 0.4)' }}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -124,7 +124,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeWidth={1.5}
+              strokeWidth={2}
               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
             />
           </svg>
@@ -137,31 +137,11 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               setSelected(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search your archive..."
-            className="w-full h-14 sm:h-16 pl-14 pr-14 text-base sm:text-lg font-medium transition-all duration-300 rounded-2xl focus:outline-none placeholder:font-normal"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)',
-              color: 'var(--theme-text, #f0ede8)',
-            }}
-            onFocus={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(200, 148, 92, 0.3)';
-              e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)';
-            }}
-            onBlur={(e) => {
-              e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)';
-              e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)';
-            }}
+            placeholder="Search films, series, genres..."
+            className="w-full h-14 pl-14 pr-16 text-base sm:text-lg font-medium bg-transparent text-white focus:outline-none placeholder:text-white/30"
           />
-          <div className="absolute right-5 top-1/2 -translate-y-1/2 flex items-center gap-2">
-            <kbd
-              className="px-2 py-1 text-[10px] font-mono rounded-lg transition-colors duration-300"
-              style={{
-                backgroundColor: 'rgba(200, 148, 92, 0.04)',
-                border: '1px solid rgba(200, 148, 92, 0.08)',
-                color: 'rgba(200, 148, 92, 0.15)',
-              }}
-            >
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            <kbd className="px-2 py-1 text-[10px] font-mono rounded-lg apple-glass-capsule text-white/50">
               ESC
             </kbd>
           </div>
@@ -175,8 +155,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="mt-6 text-center text-sm py-8"
-              style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}
+              className="mt-6 text-center text-sm py-8 text-white/40 font-mono"
             >
               Loading your archive...
             </motion.div>
@@ -186,8 +165,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="mt-6 text-center text-sm py-8"
-              style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}
+              className="mt-6 text-center text-sm py-8 text-white/40 font-mono"
             >
               Searching your archive...
             </motion.div>
@@ -197,14 +175,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
-              className="mt-4 rounded-2xl overflow-hidden shadow-2xl shadow-black/40"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)',
-                border: '1px solid color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)',
-                backdropFilter: 'blur(20px)',
-                maxHeight: '480px',
-                overflowY: 'auto',
-              }}
+              className="mt-4 rounded-3xl overflow-hidden apple-glass-strong shadow-2xl p-2 max-h-[480px] overflow-y-auto scrollbar-none"
             >
               {filtered.map((item, index) => {
                 const isShow = item.type === 'show';
