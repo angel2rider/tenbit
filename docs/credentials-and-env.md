@@ -21,7 +21,9 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | `CF_KV_NAMESPACE_ID` | `5014c9be679146ce8e0d333eb2feb61a` | CLI KV push, wrangler.toml |
 | `CF_D1_DATABASE_ID` | `a1b495ba-380f-42d7-8ddf-4808d76cdb34` | CLI D1 push (d1.rs) — source of truth |
 | `TENBIT_ADMIN_TOKEN` | `8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613` | admin panel auth (Mac). VPS has its own value in `/opt/tenbit/.env` |
-| `VIDMOLY_API_KEY` | `632250er01l5l82q7159z5` | serve (remote uploads + auto-linking) |
+| `VIDMOLY_API_KEY` | `632250er01l5l82q7159z5` | legacy vidmoly key |
+| `BYSE_API_KEY` | `141515fc05k81wtp2xjc2f` | Byse (byse.sx) remote uploads + auto-linking + embeds |
+| `VIDARA_API_KEY` | `a953ba61406bb248da1c2e9e26f65661a14158d53671c4626260bf69cbba76b9` | Vidara (vidara.to) remote uploads + embeds |
 | `TENBIT_WORKER_URL` | `https://tenbit.dpdns.org` | serve (dl links) |
 | `GEMINI_API_KEY` | `AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw` | filename analyzer AI pass (optional) |
 | Google OAuth client | `client_secret_563051437889-5qcvn8a4e64i5fh49got6g70iundv0m9.apps.googleusercontent.com.json` (in repo root) | admin panel Google login (public domain only) |

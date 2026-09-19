@@ -20,6 +20,7 @@ import { FeaturedFilmSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
 import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../lib/motion';
 import WebPlayer from '../components/WebPlayer';
+import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 
 function resolutionLabel(res: string | undefined): string {
@@ -114,9 +115,10 @@ export default function MovieDetail() {
   const [trailerNonce, setTrailerNonce] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  // Signed /api/dl URL for the current movie+version (copy/open/playlist).
-  // Falls back to the legacy movie-ID URL when signing is disabled.
-  const [signedStreamUrl, setSignedStreamUrl] = useState<string | null>(null);
+  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'byse' | null>(null);
+  const [showServerChoiceModal, setShowServerChoiceModal] = useState(false);
+  // Signed /api/dl URLs keyed by version ID (copy/open/playlist).
+  const [signedStreamUrls, setSignedStreamUrls] = useState<Record<string, string>>({});
   const trailerRef = useRef<HTMLVideoElement>(null);
   const userToggledRef = useRef(false);
   const currentTrailerRef = useRef<string | null>(null);
@@ -201,20 +203,26 @@ export default function MovieDetail() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  // Resolve the signed stream URL whenever the movie or selected version
-  // changes (and on each live refresh, so a renamed/re-matched version's path
-  // stays current). While signing is disabled the worker returns the plain
-  // URL, so this is a no-op behavior change.
+  // Resolve the signed stream URL whenever the movie or selected version changes
   useEffect(() => {
-    if (!movie?.id) return;
+    if (!movie) return;
+    const version = (selectedVersionId && movie.versions?.find((v) => v.id === selectedVersionId))
+      || (movie.versions && movie.versions[0])
+      || null;
+    const vId = version?.id || 'default';
+    const vStream = version?.stream || movie.stream;
+    if (signedStreamUrls[vId]) return;
+
     let cancelled = false;
-    fetchSignedStreamUrl(movie.id, selectedVersionId).then((url) => {
-      if (!cancelled && url) setSignedStreamUrl(url);
+    fetchSignedStreamUrl(movie.id, version?.id, vStream).then((url) => {
+      if (!cancelled && url) {
+        setSignedStreamUrls((prev) => ({ ...prev, [vId]: url }));
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [movie?.id, selectedVersionId, refreshTick]);
+  }, [movie, selectedVersionId, refreshTick]);
 
   // Live refresh: keep this page in sync with admin edits / syncs while it's
   // open — metadata and trailer changes appear without a manual reload.
@@ -312,17 +320,42 @@ export default function MovieDetail() {
     ? movie.versions.find(v => v.id === selectedVersionId) ?? movie.versions[0] ?? null
     : null;
 
-  const isDefaultVersion = (movie && selectedVersionId === movie.versions[0]?.id) || !selectedVersionId;
+  const currentVersionKey = selectedVersion?.id || 'default';
+  const currentSignedUrl = signedStreamUrls[currentVersionKey] || null;
 
   // Direct stream URL for desktop players. Signed URL when available (scoped
-  // to exactly this file, expires after 24h); legacy movie-ID form (with
-  // ?version= for non-default versions) as the fallback.
-  const legacyPath = getDirectStreamUrl(movie?.id ?? '');
-  const launcherPath = signedStreamUrl
-    ?? (!isDefaultVersion && selectedVersionId
-      ? `${legacyPath}?version=${encodeURIComponent(selectedVersionId)}`
-      : legacyPath);
+  // to exactly this file, expires after 24h); direct stream path as fallback.
+  const streamTarget = selectedVersion?.stream || movie?.stream || '';
+  const fallbackPath = streamTarget
+    ? `/api/dl/${encodeURIComponent(streamTarget)}`
+    : getDirectStreamUrl(movie?.id ?? '');
+  const launcherPath = currentSignedUrl ?? fallbackPath;
   const launcherStreamUrl = `${window.location.origin}${launcherPath}`;
+
+  const resolveCurrentStreamUrl = async (): Promise<string> => {
+    const version = selectedVersion ?? (movie?.versions && movie.versions[0]);
+    const vId = version?.id || 'default';
+    const vStream = version?.stream || movie?.stream;
+    let url = signedStreamUrls[vId];
+    if (!url && movie) {
+      const fetched = await fetchSignedStreamUrl(movie.id, version?.id, vStream);
+      if (fetched) {
+        url = fetched;
+        setSignedStreamUrls((prev) => ({ ...prev, [vId]: fetched }));
+      }
+    }
+    const target = url || (vStream ? `/api/dl/${encodeURIComponent(vStream)}` : getDirectStreamUrl(movie?.id ?? ''));
+    return target.startsWith('http') ? target : `${window.location.origin}${target}`;
+  };
+
+  const handleLaunchPlayer = async (scheme: 'vlc' | 'iina' | 'mpv') => {
+    const fullUrl = await resolveCurrentStreamUrl();
+    if (scheme === 'iina') {
+      window.location.href = `iina://weblink?url=${encodeURIComponent(fullUrl)}`;
+    } else {
+      window.location.href = `${scheme}://${fullUrl}`;
+    }
+  };
 
   const handleToggleSound = () => {
     // The user explicitly chose — stop auto-unmute from overriding this.
@@ -338,18 +371,18 @@ export default function MovieDetail() {
     }
   };
 
-  const handleCopyStreamUrl = () => {
-    navigator.clipboard.writeText(launcherStreamUrl);
+  const handleCopyStreamUrl = async () => {
+    const fullUrl = await resolveCurrentStreamUrl();
+    navigator.clipboard.writeText(fullUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Download a tiny playlist file the user opens in VLC/MPV. This is the
-  // reliable path when a player doesn't register a deep-link URL scheme
-  // (VLC and MPV register none on macOS; VLC only registers vlc:// on Windows).
-  const downloadPlaylist = (streamUrl: string) => {
-    const title = movie?.title ?? 'stream';
-    const blob = new Blob([`#EXTM3U\n#EXTINF:-1,${title}\n${streamUrl}`], { type: 'application/vnd.apple.mpegurl' });
+  // Download a tiny playlist file the user opens in VLC/MPV.
+  const downloadPlaylist = async () => {
+    const fullUrl = await resolveCurrentStreamUrl();
+    const title = selectedVersion ? `${movie?.title ?? 'stream'} (${selectedVersion.label})` : (movie?.title ?? 'stream');
+    const blob = new Blob([`#EXTM3U\n#EXTINF:-1,${title}\n${fullUrl}`], { type: 'application/vnd.apple.mpegurl' });
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobUrl;
@@ -803,23 +836,59 @@ export default function MovieDetail() {
               </div>
 
               {/* Watch in Browser */}
-              <div className="flex flex-wrap gap-3">
-                <button
-                  onClick={() => setShowWebPlayer(true)}
-                  className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
-                >
-                  <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#cfa76e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span className="flex flex-col items-start">
-                    <span className="font-bold tracking-tight text-white">Watch in Browser</span>
-                    <span className="text-[10px] font-medium uppercase tracking-widest text-white/50">
-                      {movie.vidmoly?.canplay || selectedVersion?.vidmoly?.canplay ? 'Encoded Preview' : 'Preview'}
-                    </span>
-                  </span>
-                </button>
-              </div>
+              {(() => {
+                const currentVer = selectedVersion || (movie.versions && movie.versions[0]) || null;
+                const byseEmbed = currentVer?.byse?.embed_url ?? currentVer?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url ?? null;
+                const vidaraEmbed = currentVer?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null;
+                const hasByse = Boolean(byseEmbed);
+                const hasVidara = Boolean(vidaraEmbed);
+
+                const handleWatchClick = () => {
+                  if (hasVidara && hasByse) {
+                    setShowServerChoiceModal(true);
+                  } else if (hasVidara) {
+                    setWebPlayerSource('vidara');
+                    setShowWebPlayer(true);
+                  } else if (hasByse) {
+                    setWebPlayerSource('byse');
+                    setShowWebPlayer(true);
+                  } else {
+                    setWebPlayerSource(null);
+                    setShowWebPlayer(true);
+                  }
+                };
+
+                return (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      onClick={handleWatchClick}
+                      className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
+                    >
+                      <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#cfa76e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <span className="flex flex-col items-start">
+                        <span className="font-bold tracking-tight text-white">Watch in Browser</span>
+                        <span className="text-[10px] font-medium uppercase tracking-widest text-white/50">
+                          {hasVidara && hasByse
+                            ? 'Vidara & Byse Available'
+                            : (hasVidara || hasByse)
+                            ? 'Encoded Preview'
+                            : 'Preview'}
+                        </span>
+                      </span>
+                    </button>
+                    {hasVidara && hasByse && (
+                      <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-[#f0ede8]/70 font-mono">
+                        <span className="text-amber-300 font-semibold">⚡ Vidara</span>
+                        <span className="text-white/30">•</span>
+                        <span className="text-cyan-300 font-semibold">🚀 Byse</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Desktop players — full quality in VLC / IINA / MPV */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -829,31 +898,43 @@ export default function MovieDetail() {
 
                 <a
                   href={`vlc://${launcherStreamUrl}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleLaunchPlayer('vlc');
+                  }}
                   title="Open in VLC — the browser will ask to launch the app on first use"
-                  className="apple-glass-capsule text-xs font-semibold text-white/80"
+                  className="apple-glass-capsule text-xs font-semibold text-white/80 cursor-pointer"
                 >
                   VLC
                 </a>
 
                 <a
                   href={`iina://weblink?url=${encodeURIComponent(launcherStreamUrl)}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleLaunchPlayer('iina');
+                  }}
                   title="Open in IINA"
-                  className="apple-glass-capsule text-xs font-semibold text-white/80"
+                  className="apple-glass-capsule text-xs font-semibold text-white/80 cursor-pointer"
                 >
                   IINA
                 </a>
 
                 <a
                   href={`mpv://${launcherStreamUrl}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleLaunchPlayer('mpv');
+                  }}
                   title="Open in MPV — the browser will ask to launch the app on first use"
-                  className="apple-glass-capsule text-xs font-semibold text-white/80"
+                  className="apple-glass-capsule text-xs font-semibold text-white/80 cursor-pointer"
                 >
                   MPV
                 </a>
 
                 {/* Playlist — explicit download for players without a deep link */}
                 <button
-                  onClick={() => downloadPlaylist(launcherStreamUrl)}
+                  onClick={() => downloadPlaylist()}
                   className="px-3 py-2 rounded-xl text-xs font-semibold transition-colors duration-200 flex items-center gap-1.5"
                   style={{
                     backgroundColor: 'transparent',
@@ -1146,10 +1227,31 @@ export default function MovieDetail() {
         <WebPlayer
           movie={movie}
           version={movie.versions.find(v => v.id === selectedVersionId) || movie.versions.find(v => v.id === movie.defaultVersionId) || null}
-          vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
-          streamUrl={signedStreamUrl}
+          byseEmbedUrl={selectedVersion?.byse?.embed_url ?? selectedVersion?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url ?? null}
+          vidaraEmbedUrl={selectedVersion?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null}
+          streamUrl={currentSignedUrl}
           posterUrl={backdropUrl || undefined}
-          onClose={() => setShowWebPlayer(false)}
+          initialSource={webPlayerSource}
+          onClose={() => {
+            setShowWebPlayer(false);
+            setWebPlayerSource(null);
+          }}
+        />
+      )}
+
+      {movie && (
+        <ServerChoiceModal
+          isOpen={showServerChoiceModal}
+          onClose={() => setShowServerChoiceModal(false)}
+          onSelect={(source) => {
+            setShowServerChoiceModal(false);
+            setWebPlayerSource(source);
+            setShowWebPlayer(true);
+          }}
+          title={`${movie.title} (${(selectedVersion || movie.versions?.[0])?.resolution || movie.resolution})`}
+          hasVidara={Boolean(selectedVersion?.vidara?.embed_url ?? movie.vidara?.embed_url)}
+          hasByse={Boolean(selectedVersion?.byse?.embed_url ?? selectedVersion?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url)}
+          activeSource={webPlayerSource}
         />
       )}
     </motion.div>

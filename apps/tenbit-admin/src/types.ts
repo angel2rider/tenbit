@@ -231,6 +231,7 @@ export interface VidmolyVersion {
   label: string;
   resolution: string;
   stream: string;
+  fileSize?: number;
   vidmoly?: VidmolyEntry | null;
 }
 
@@ -238,12 +239,24 @@ export interface VidmolyMovie {
   id: string;
   title: string;
   year: number;
+  fileSize?: number;
   poster?: string | null;
   backdrop?: string | null;
   tmdbPosterUrl?: string | null;
   tmdbBackdropUrl?: string | null;
   versions: VidmolyVersion[];
 }
+
+export type EncodeEntry = VidmolyEntry;
+export type EncodeVersion = VidmolyVersion;
+export type EncodeMovie = VidmolyMovie;
+export type EncodeEpisode = VidmolyEpisode;
+export type EncodeSeason = VidmolySeason;
+export type EncodeShow = VidmolyShow;
+export type EncodeOverview = VidmolyOverview;
+export type EncodeSummary = VidmolySummary;
+export type EncodeActionResponse = VidmolyActionResponse;
+export type EncodeBulkUploadResponse = VidmolyBulkUploadResponse;
 
 export interface VidmolyAccount {
   login: string;

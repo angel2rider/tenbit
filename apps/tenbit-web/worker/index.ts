@@ -54,7 +54,7 @@ const TRAILER_EXT_RE = /\.(mp4|mkv|mov|webm|m4v)$/i;
 // mid-download. A short TTL (5s) keeps admin edits near-instant while making
 // stream requests cheap.
 let manifestCache: { at: number; data: unknown } | null = null;
-const MANIFEST_CACHE_TTL_MS = 5_000;
+const MANIFEST_CACHE_TTL_MS = 60_000;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -125,10 +125,12 @@ export default {
       return handleTrailerResolve(slug, env);
     }
 
-    // GET /api/vidmoly - Return the vidmoly encode map (which movies have
-    // ready in-browser encodes on vidmoly's CDN)
-    if (path === "/api/vidmoly") {
+    // GET /api/vidmoly or /api/byse or /api/vidara - Return the encode map
+    if (path === "/api/vidmoly" || path === "/api/byse") {
       return handleVidmoly(env);
+    }
+    if (path === "/api/vidara") {
+      return handleVidara(env);
     }
 
     // GET /api/speedtest - Stream generated payload for speed measurement and latency check
@@ -162,7 +164,7 @@ export default {
     if (path.startsWith("/api/stream/") || path.startsWith("/api/dl/")) {
       const prefix = path.startsWith("/api/stream/") ? "/api/stream/" : "/api/dl/";
       const rawSlug = path.replace(prefix, "");
-      const slug = decodeURIComponent(rawSlug);
+      let slug = decodeURIComponent(rawSlug);
       const versionId = url.searchParams.get("version");
 
       // Per-IP throttle on stream endpoints. NOTE: in-memory counters are
@@ -176,21 +178,35 @@ export default {
       }
 
       // Signature gate — applies to every form (real filename, movie id, slug).
-      const sigOk = await verifySignature(
+      let sigOk = await verifySignature(
         slug,
         url.searchParams.get("expires"),
         url.searchParams.get("sig"),
         env
       );
+      if (!sigOk && rawSlug !== slug) {
+        // Handle files whose literal bucket key contains percent-encoded tokens (e.g. "%2B")
+        if (
+          await verifySignature(
+            rawSlug,
+            url.searchParams.get("expires"),
+            url.searchParams.get("sig"),
+            env
+          )
+        ) {
+          sigOk = true;
+          slug = rawSlug;
+        }
+      }
       if (!sigOk) {
         return jsonResponse({ success: false, error: "Forbidden" }, 403);
       }
 
-      // A real filename (extension present) needs NO manifest lookup — skip
+      // A real filename (extension present) with no version parameter needs NO manifest lookup — skip
       // the expensive D1 rebuild entirely. This is the path vidmoly's remote
       // downloader uses (the real filename in the URL), and it keeps stream
       // requests off the 10ms CPU budget that caused intermittent 1102s.
-      if (/\.[a-z0-9]{2,5}$/i.test(rawSlug) || rawSlug.includes("/")) {
+      if (!versionId && (/\.[a-z0-9]{2,5}$/i.test(rawSlug) || rawSlug.includes("/"))) {
         return handleStream(slug, request, env);
       }
 
@@ -270,12 +286,11 @@ export default {
       [
         "default-src 'self'",
         "script-src 'self'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data:",
+        "img-src 'self' data: https://image.tmdb.org https://videothumbs.me https://*.videothumbs.me https://*.s1q2105.com https://vidara.so https://*.vidara.so https://vidara.to https://*.vidara.to",
         "font-src 'self'",
         "media-src 'self' blob:",
-        "frame-src https://vidmoly.biz https://vidmoly.me",
-        "connect-src 'self'",
+        "frame-src https://byse.sx https://*.byse.sx https://bysefujedu.com https://*.bysefujedu.com https://n1mwq.org https://*.n1mwq.org https://filemoon.to https://*.filemoon.to https://vidmoly.biz https://vidmoly.me https://vidara.to https://*.vidara.to https://vidara.so https://*.vidara.so",
+        "connect-src 'self' https://api.byse.sx https://bysefujedu.com https://api.vidara.so https://vidara.to https://vidara.so",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -585,6 +600,10 @@ async function fetchManifestFromD1(db: any): Promise<any> {
   const versionRows = versionRes.results || [];
   const audioRows = audioRes.results || [];
   const subRows = subRes.results || [];
+  const showRows = showRes?.results || [];
+  const seasonRows = seasonRes?.results || [];
+  const episodeRows = episodeRes?.results || [];
+  const epVersionRows = epVersionRes?.results || [];
 
   const toAudio = (r: any) => ({
     index: r.idx,
@@ -603,156 +622,166 @@ async function fetchManifestFromD1(db: any): Promise<any> {
     ...(r.vtt_url ? { vttUrl: r.vtt_url } : {}),
   });
 
-  const movies = (movieRes.results || []).map((r: any) => {
-    const versions = versionRows
-      .filter((v: any) => v.movie_id === r.id)
-      .map((v: any) => ({
-        id: v.id,
-        label: v.label,
-        stream: v.stream,
-        resolution: v.resolution,
-        codec: v.codec,
-        bitrate: v.bitrate,
-        fps: v.fps,
-        hdr: !!v.hdr,
-        dolbyVision: !!v.dolby_vision,
-        container: v.container,
-        fileSize: v.file_size,
-        audioTracks: audioRows
-          .filter((a: any) => a.owner_type === "version" && a.owner_id === v.id)
-          .map(toAudio),
-        subtitleTracks: subRows
-          .filter((s: any) => s.owner_type === "version" && s.owner_id === v.id)
-          .map(toSub),
-        badges: JSON.parse(v.badges || "[]"),
-      }));
-    return {
-      id: r.id,
-      title: r.title,
-      year: r.year,
-      duration: r.duration,
-      resolution: r.resolution,
-      codec: r.codec,
-      bitrate: r.bitrate,
-      fps: r.fps,
-      hdr: !!r.hdr,
-      dolbyVision: !!r.dolby_vision,
-      container: r.container,
-      fileSize: r.file_size,
-      audioTracks: audioRows
-        .filter((a: any) => a.owner_type === "movie" && a.owner_id === r.id)
-        .map(toAudio),
-      subtitleTracks: subRows
-        .filter((s: any) => s.owner_type === "movie" && s.owner_id === r.id)
-        .map(toSub),
-      stream: r.stream,
-      trailer: r.trailer,
-      poster: r.poster,
-      backdrop: r.backdrop,
-      tmdbId: r.tmdb_id,
-      overview: r.overview,
-      genres: r.genres ? JSON.parse(r.genres) : null,
-      rating: r.rating,
-      tmdbPosterUrl: r.tmdb_poster_url,
-      tmdbBackdropUrl: r.tmdb_backdrop_url,
-      badges: JSON.parse(r.badges || "[]"),
-      versions,
+  // Pre-index audio & sub tracks by "owner_type:owner_id"
+  const audioByOwner = new Map<string, any[]>();
+  for (const a of audioRows) {
+    const key = `${a.owner_type}:${a.owner_id}`;
+    const list = audioByOwner.get(key);
+    if (list) list.push(toAudio(a));
+    else audioByOwner.set(key, [toAudio(a)]);
+  }
+
+  const subByOwner = new Map<string, any[]>();
+  for (const s of subRows) {
+    const key = `${s.owner_type}:${s.owner_id}`;
+    const list = subByOwner.get(key);
+    if (list) list.push(toSub(s));
+    else subByOwner.set(key, [toSub(s)]);
+  }
+
+  // Pre-index versions by movie_id
+  const versionsByMovie = new Map<string, any[]>();
+  for (const v of versionRows) {
+    const item = {
+      id: v.id,
+      label: v.label,
+      stream: v.stream,
+      resolution: v.resolution,
+      codec: v.codec,
+      bitrate: v.bitrate,
+      fps: v.fps,
+      hdr: !!v.hdr,
+      dolbyVision: !!v.dolby_vision,
+      container: v.container,
+      fileSize: v.file_size,
+      audioTracks: audioByOwner.get(`version:${v.id}`) || [],
+      subtitleTracks: subByOwner.get(`version:${v.id}`) || [],
+      badges: v.badges ? JSON.parse(v.badges) : [],
     };
-  });
+    const list = versionsByMovie.get(v.movie_id);
+    if (list) list.push(item);
+    else versionsByMovie.set(v.movie_id, [item]);
+  }
 
-  const showRows = showRes?.results || [];
-  const seasonRows = seasonRes?.results || [];
-  const episodeRows = episodeRes?.results || [];
-  const epVersionRows = epVersionRes?.results || [];
+  const movies = (movieRes.results || []).map((r: any) => ({
+    id: r.id,
+    title: r.title,
+    year: r.year,
+    duration: r.duration,
+    resolution: r.resolution,
+    codec: r.codec,
+    bitrate: r.bitrate,
+    fps: r.fps,
+    hdr: !!r.hdr,
+    dolbyVision: !!r.dolby_vision,
+    container: r.container,
+    fileSize: r.file_size,
+    audioTracks: audioByOwner.get(`movie:${r.id}`) || [],
+    subtitleTracks: subByOwner.get(`movie:${r.id}`) || [],
+    stream: r.stream,
+    trailer: r.trailer,
+    poster: r.poster,
+    backdrop: r.backdrop,
+    tmdbId: r.tmdb_id,
+    overview: r.overview,
+    genres: r.genres ? JSON.parse(r.genres) : null,
+    rating: r.rating,
+    tmdbPosterUrl: r.tmdb_poster_url,
+    tmdbBackdropUrl: r.tmdb_backdrop_url,
+    badges: r.badges ? JSON.parse(r.badges) : [],
+    versions: versionsByMovie.get(r.id) || [],
+  }));
 
-  const shows = showRows.map((s: any) => {
-    const seasons = seasonRows
-      .filter((sn: any) => sn.show_id === s.id)
-      .map((sn: any) => {
-        const episodes = episodeRows
-          .filter((e: any) => e.show_id === s.id && e.season_number === sn.season_number)
-          .map((e: any) => {
-            const versions = epVersionRows
-              .filter((ev: any) => ev.episode_id === e.id)
-              .map((ev: any) => ({
-                id: ev.id,
-                label: ev.label,
-                stream: ev.stream,
-                resolution: ev.resolution,
-                codec: ev.codec,
-                bitrate: ev.bitrate,
-                fps: ev.fps,
-                hdr: !!ev.hdr,
-                dolbyVision: !!ev.dolby_vision,
-                container: ev.container,
-                fileSize: ev.file_size,
-                audioTracks: audioRows
-                  .filter((a: any) => a.owner_type === "episode_version" && a.owner_id === ev.id)
-                  .map(toAudio),
-                subtitleTracks: subRows
-                  .filter((sub: any) => sub.owner_type === "episode_version" && sub.owner_id === ev.id)
-                  .map(toSub),
-                badges: JSON.parse(ev.badges || "[]"),
-              }));
-
-            return {
-              id: e.id,
-              episodeNumber: e.episode_number,
-              seasonNumber: e.season_number,
-              title: e.title,
-              overview: e.overview,
-              airDate: e.air_date,
-              stillPath: e.still_path,
-              tmdbStillUrl: e.tmdb_still_url,
-              rating: e.rating,
-              duration: e.duration,
-              resolution: e.resolution,
-              codec: e.codec,
-              bitrate: e.bitrate,
-              fps: e.fps,
-              hdr: !!e.hdr,
-              dolbyVision: !!e.dolby_vision,
-              container: e.container,
-              fileSize: e.file_size,
-              stream: e.stream,
-              audioTracks: audioRows
-                .filter((a: any) => a.owner_type === "episode" && a.owner_id === e.id)
-                .map(toAudio),
-              subtitleTracks: subRows
-                .filter((sub: any) => sub.owner_type === "episode" && sub.owner_id === e.id)
-                .map(toSub),
-              badges: JSON.parse(e.badges || "[]"),
-              versions,
-            };
-          });
-
-        return {
-          seasonNumber: sn.season_number,
-          title: sn.title || `Season ${sn.season_number}`,
-          overview: sn.overview,
-          poster: sn.poster,
-          tmdbPosterUrl: sn.tmdb_poster_url,
-          episodes,
-        };
-      });
-
-    return {
-      id: s.id,
-      title: s.title,
-      firstAirYear: s.first_air_year,
-      overview: s.overview,
-      poster: s.poster,
-      backdrop: s.backdrop,
-      tmdbId: s.tmdb_id,
-      genres: s.genres ? JSON.parse(s.genres) : null,
-      rating: s.rating,
-      tmdbPosterUrl: s.tmdb_poster_url,
-      tmdbBackdropUrl: s.tmdb_backdrop_url,
-      trailer: s.trailer,
-      badges: JSON.parse(s.badges || "[]"),
-      seasons,
+  // Pre-index episode versions by episode_id
+  const epVersionsByEp = new Map<string, any[]>();
+  for (const ev of epVersionRows) {
+    const item = {
+      id: ev.id,
+      label: ev.label,
+      stream: ev.stream,
+      resolution: ev.resolution,
+      codec: ev.codec,
+      bitrate: ev.bitrate,
+      fps: ev.fps,
+      hdr: !!ev.hdr,
+      dolbyVision: !!ev.dolby_vision,
+      container: ev.container,
+      fileSize: ev.file_size,
+      audioTracks: audioByOwner.get(`episode_version:${ev.id}`) || [],
+      subtitleTracks: subByOwner.get(`episode_version:${ev.id}`) || [],
+      badges: ev.badges ? JSON.parse(ev.badges) : [],
     };
-  });
+    const list = epVersionsByEp.get(ev.episode_id);
+    if (list) list.push(item);
+    else epVersionsByEp.set(ev.episode_id, [item]);
+  }
+
+  // Pre-index episodes by "show_id:season_number"
+  const episodesBySeason = new Map<string, any[]>();
+  for (const e of episodeRows) {
+    const key = `${e.show_id}:${e.season_number}`;
+    const item = {
+      id: e.id,
+      episodeNumber: e.episode_number,
+      seasonNumber: e.season_number,
+      title: e.title,
+      overview: e.overview,
+      airDate: e.air_date,
+      stillPath: e.still_path,
+      tmdbStillUrl: e.tmdb_still_url,
+      rating: e.rating,
+      duration: e.duration,
+      resolution: e.resolution,
+      codec: e.codec,
+      bitrate: e.bitrate,
+      fps: e.fps,
+      hdr: !!e.hdr,
+      dolbyVision: !!e.dolby_vision,
+      container: e.container,
+      fileSize: e.file_size,
+      stream: e.stream,
+      audioTracks: audioByOwner.get(`episode:${e.id}`) || [],
+      subtitleTracks: subByOwner.get(`episode:${e.id}`) || [],
+      badges: e.badges ? JSON.parse(e.badges) : [],
+      versions: epVersionsByEp.get(e.id) || [],
+    };
+    const list = episodesBySeason.get(key);
+    if (list) list.push(item);
+    else episodesBySeason.set(key, [item]);
+  }
+
+  // Pre-index seasons by show_id
+  const seasonsByShow = new Map<string, any[]>();
+  for (const sn of seasonRows) {
+    const item = {
+      seasonNumber: sn.season_number,
+      title: sn.title || `Season ${sn.season_number}`,
+      overview: sn.overview,
+      poster: sn.poster,
+      tmdbPosterUrl: sn.tmdb_poster_url,
+      episodes: episodesBySeason.get(`${sn.show_id}:${sn.season_number}`) || [],
+    };
+    const list = seasonsByShow.get(sn.show_id);
+    if (list) list.push(item);
+    else seasonsByShow.set(sn.show_id, [item]);
+  }
+
+  const shows = showRows.map((s: any) => ({
+    id: s.id,
+    title: s.title,
+    firstAirYear: s.first_air_year,
+    overview: s.overview,
+    poster: s.poster,
+    backdrop: s.backdrop,
+    tmdbId: s.tmdb_id,
+    genres: s.genres ? JSON.parse(s.genres) : null,
+    rating: s.rating,
+    tmdbPosterUrl: s.tmdb_poster_url,
+    tmdbBackdropUrl: s.tmdb_backdrop_url,
+    trailer: s.trailer,
+    badges: s.badges ? JSON.parse(s.badges) : [],
+    seasons: seasonsByShow.get(s.id) || [],
+  }));
 
   const totalEpisodes = shows.reduce((sum: number, s: any) => sum + (s.seasons || []).reduce((sSum: number, sn: any) => sSum + (sn.episodes || []).length, 0), 0);
 
@@ -783,8 +812,12 @@ async function handleManifest(env: Env): Promise<Response> {
 async function handleMovies(env: Env): Promise<Response> {
   try {
     const manifest = await fetchManifestData(env) as { movies: any[] };
-    const vidmoly = await fetchVidmolyData(env);
+    const [vidmoly, vidara] = await Promise.all([
+      fetchVidmolyData(env),
+      fetchVidaraData(env),
+    ]);
     mergeVidmoly(manifest.movies, vidmoly);
+    mergeVidara(manifest.movies, vidara);
     return jsonResponse({
       success: true,
       data: { movies: manifest.movies, total: manifest.movies.length },
@@ -806,8 +839,12 @@ async function handleMovieDetail(id: string, env: Env): Promise<Response> {
     if (!movie) {
       return jsonResponse({ success: false, error: `Movie '${id}' not found` }, 404);
     }
-    const vidmoly = await fetchVidmolyData(env);
+    const [vidmoly, vidara] = await Promise.all([
+      fetchVidmolyData(env),
+      fetchVidaraData(env),
+    ]);
     mergeVidmoly([movie], vidmoly);
+    mergeVidara([movie], vidara);
     return jsonResponse({ success: true, data: { movie } });
   } catch (error) {
     return jsonResponse(
@@ -821,8 +858,12 @@ async function handleShows(env: Env): Promise<Response> {
   try {
     const manifest = (await fetchManifestData(env)) as { shows?: any[] };
     const shows = manifest.shows || [];
-    const vidmoly = await fetchVidmolyData(env);
+    const [vidmoly, vidara] = await Promise.all([
+      fetchVidmolyData(env),
+      fetchVidaraData(env),
+    ]);
     mergeVidmolyShows(shows, vidmoly);
+    mergeVidaraShows(shows, vidara);
     return jsonResponse({
       success: true,
       data: { shows, total: shows.length },
@@ -844,8 +885,12 @@ async function handleShowDetail(id: string, env: Env): Promise<Response> {
     if (!show) {
       return jsonResponse({ success: false, error: `TV Show '${id}' not found` }, 404);
     }
-    const vidmoly = await fetchVidmolyData(env);
+    const [vidmoly, vidara] = await Promise.all([
+      fetchVidmolyData(env),
+      fetchVidaraData(env),
+    ]);
     mergeVidmolyShows([show], vidmoly);
+    mergeVidaraShows([show], vidara);
     return jsonResponse({ success: true, data: { show } });
   } catch (error) {
     return jsonResponse(
@@ -864,8 +909,12 @@ async function handleSeasonDetail(showId: string, seasonNum: number, env: Env): 
     if (!show) {
       return jsonResponse({ success: false, error: `TV Show '${showId}' not found` }, 404);
     }
-    const vidmoly = await fetchVidmolyData(env);
+    const [vidmoly, vidara] = await Promise.all([
+      fetchVidmolyData(env),
+      fetchVidaraData(env),
+    ]);
     mergeVidmolyShows([show], vidmoly);
+    mergeVidaraShows([show], vidara);
     const season = (show.seasons || []).find((s: any) => s.seasonNumber === seasonNum);
     if (!season) {
       return jsonResponse({ success: false, error: `Season ${seasonNum} not found` }, 404);
@@ -1215,6 +1264,11 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+function normalizeEmbedUrl(url: string | undefined): string {
+  if (!url) return "";
+  return url.replace(/^https?:\/\/byse\.sx\/e\//i, "https://bysefujedu.com/e/");
+}
+
 /** Fetch the vidmoly encode map (published by the CLI after every
  *  upload/link/refresh). D1 first (strongly consistent), then KV, then an
  *  empty map. */
@@ -1229,7 +1283,7 @@ async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>>
       for (const r of res.results || []) {
         entries[r.stream_path] = {
           file_code: r.file_code,
-          embed_url: r.embed_url,
+          embed_url: normalizeEmbedUrl(r.embed_url),
           status: r.status,
           canplay: !!r.canplay,
         };
@@ -1245,7 +1299,13 @@ async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>>
     const kvData = await env.MANIFEST.get("vidmoly");
     if (kvData) {
       const parsed = JSON.parse(kvData) as VidmolyState;
-      return parsed.entries || {};
+      const raw = parsed.entries || {};
+      for (const k of Object.keys(raw)) {
+        if (raw[k]?.embed_url) {
+          raw[k].embed_url = normalizeEmbedUrl(raw[k].embed_url);
+        }
+      }
+      return raw;
     }
   } catch (e) {
     // KV failed silently
@@ -1261,23 +1321,31 @@ function mergeVidmoly(movies: any[], vidmoly: Record<string, VidmolyEntry>): voi
     let best: VidmolyEntry | null = null;
     for (const version of versions) {
       const entry = version?.stream ? vidmoly[version.stream] : undefined;
-      if (entry) version.vidmoly = entry;
+      if (entry) {
+        version.vidmoly = entry;
+        version.byse = entry;
+      }
       if (entry && entry.canplay && !best) best = entry;
     }
     // Movie-level: prefer the primary stream's entry, else the best ready one
     const primary = movie.stream ? vidmoly[movie.stream] : undefined;
-    movie.vidmoly = primary || best || null;
+    const finalEntry = primary || best || null;
+    movie.vidmoly = finalEntry;
+    movie.byse = finalEntry;
   }
 }
 
-/** Attach `vidmoly` info to every show, season, and episode. */
+/** Attach `vidmoly` and `byse` info to every show, season, and episode. */
 function mergeVidmolyShows(shows: any[], vidmoly: Record<string, VidmolyEntry>): void {
   for (const show of shows) {
     for (const season of show.seasons || []) {
       for (const ep of season.episodes || []) {
         for (const version of ep.versions || []) {
           const entry = version?.stream ? vidmoly[version.stream] : undefined;
-          if (entry) version.vidmoly = entry;
+          if (entry) {
+            version.vidmoly = entry;
+            version.byse = entry;
+          }
         }
         const primary = ep.stream ? vidmoly[ep.stream] : undefined;
         let best = primary;
@@ -1289,7 +1357,9 @@ function mergeVidmolyShows(shows: any[], vidmoly: Record<string, VidmolyEntry>):
             }
           }
         }
-        ep.vidmoly = best || primary || null;
+        const finalEntry = best || primary || null;
+        ep.vidmoly = finalEntry;
+        ep.byse = finalEntry;
       }
     }
   }
@@ -1300,6 +1370,97 @@ async function handleVidmoly(env: Env): Promise<Response> {
   try {
     const vidmoly = await fetchVidmolyData(env);
     return jsonResponse({ success: true, data: vidmoly });
+  } catch (error) {
+    return jsonResponse({ success: false, error: String(error) }, 500);
+  }
+}
+
+/** Fetch the vidara encode map. D1 first (strongly consistent), then KV, then an empty map. */
+async function fetchVidaraData(env: Env): Promise<Record<string, VidmolyEntry>> {
+  // 1. D1
+  if (env.DB) {
+    try {
+      const res = await env.DB.prepare(
+        "SELECT stream_path, file_code, embed_url, status, canplay FROM vidara_links"
+      ).all();
+      const entries: Record<string, VidmolyEntry> = {};
+      for (const r of res.results || []) {
+        entries[r.stream_path as string] = {
+          file_code: r.file_code as string,
+          embed_url: r.embed_url as string,
+          status: r.status as string,
+          canplay: !!r.canplay,
+        };
+      }
+      return entries;
+    } catch (e) {
+      // D1 failed — fall through to KV
+    }
+  }
+
+  // 2. KV
+  try {
+    const kvData = await env.MANIFEST.get("vidara");
+    if (kvData) {
+      const parsed = JSON.parse(kvData);
+      return parsed.entries || {};
+    }
+  } catch (e) {
+    // KV failed silently
+  }
+  return {};
+}
+
+/** Attach `vidara` info to every movie (movie-level = best ready entry)
+ *  and to each version (entry keyed by that version's stream path). */
+function mergeVidara(movies: any[], vidara: Record<string, VidmolyEntry>): void {
+  for (const movie of movies) {
+    const versions = movie.versions || [];
+    let best: VidmolyEntry | null = null;
+    for (const version of versions) {
+      const entry = version?.stream ? vidara[version.stream] : undefined;
+      if (entry) {
+        version.vidara = entry;
+      }
+      if (entry && entry.canplay && !best) best = entry;
+    }
+    const primary = movie.stream ? vidara[movie.stream] : undefined;
+    movie.vidara = primary || best || null;
+  }
+}
+
+/** Attach `vidara` info to every show, season, and episode. */
+function mergeVidaraShows(shows: any[], vidara: Record<string, VidmolyEntry>): void {
+  for (const show of shows) {
+    for (const season of show.seasons || []) {
+      for (const ep of season.episodes || []) {
+        for (const version of ep.versions || []) {
+          const entry = version?.stream ? vidara[version.stream] : undefined;
+          if (entry) {
+            version.vidara = entry;
+          }
+        }
+        const primary = ep.stream ? vidara[ep.stream] : undefined;
+        let best = primary;
+        if (!best || !best.canplay) {
+          for (const v of ep.versions || []) {
+            if (v.vidara && v.vidara.canplay) {
+              best = v.vidara;
+              break;
+            }
+          }
+        }
+        ep.vidara = best || primary || null;
+      }
+    }
+  }
+}
+
+/// GET /api/vidara — raw vidara state (all entries keyed by stream path).
+async function handleVidara(env: Env): Promise<Response> {
+  try {
+    const vidara = await fetchVidaraData(env);
+    return jsonResponse({ success: true, data: vidara });
   } catch (error) {
     return jsonResponse({ success: false, error: String(error) }, 500);
   }

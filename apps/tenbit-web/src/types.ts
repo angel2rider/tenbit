@@ -8,6 +8,9 @@ export interface VidmolyInfo {
   canplay: boolean;
 }
 
+export type ByseInfo = VidmolyInfo;
+export type VidaraInfo = VidmolyInfo;
+
 export interface Movie {
   id: string;
   title: string;
@@ -37,6 +40,8 @@ export interface Movie {
   badges: string[];
   versions: MovieVersion[];
   vidmoly?: VidmolyInfo | null;
+  byse?: ByseInfo | null;
+  vidara?: VidaraInfo | null;
 }
 
 export interface MovieVersion {
@@ -55,6 +60,8 @@ export interface MovieVersion {
   subtitleTracks: SubtitleTrack[];
   badges: string[];
   vidmoly?: VidmolyInfo | null;
+  byse?: ByseInfo | null;
+  vidara?: VidaraInfo | null;
 }
 
 export interface AudioTrack {
@@ -126,6 +133,8 @@ export interface TvEpisode {
   badges: string[];
   versions: EpisodeVersion[];
   vidmoly?: VidmolyInfo | null;
+  byse?: ByseInfo | null;
+  vidara?: VidaraInfo | null;
 }
 
 export interface EpisodeVersion {
@@ -144,4 +153,6 @@ export interface EpisodeVersion {
   subtitleTracks: SubtitleTrack[];
   badges: string[];
   vidmoly?: VidmolyInfo | null;
+  byse?: ByseInfo | null;
+  vidara?: VidaraInfo | null;
 }

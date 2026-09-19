@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Movie, MovieVersion, EpisodeVersion } from '../types';
+import ServerChoiceModal from './ServerChoiceModal';
 
 export interface TvShowPlayerContext {
   showTitle: string;
@@ -23,36 +24,105 @@ interface WebPlayerProps {
   movie?: Movie;
   version?: MovieVersion | EpisodeVersion | null;
   onClose: () => void;
+  byseEmbedUrl?: string | null;
+  vidaraEmbedUrl?: string | null;
   vidmolyEmbedUrl?: string | null;
   streamUrl?: string | null;
   posterUrl?: string | null;
   tvShow?: TvShowPlayerContext | null;
+  initialSource?: 'vidara' | 'byse' | null;
 }
 
 export default function WebPlayer({
   movie,
   version,
   onClose,
+  byseEmbedUrl,
+  vidaraEmbedUrl,
   vidmolyEmbedUrl,
   streamUrl,
   posterUrl,
   tvShow,
+  initialSource = null,
 }: WebPlayerProps) {
   const [showEpisodeDrawer, setShowEpisodeDrawer] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [selectedSource, setSelectedSource] = useState<'vidara' | 'byse' | null>(initialSource ?? null);
+  const [showServerModal, setShowServerModal] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const title = tvShow
     ? `${tvShow.showTitle} - S${String(tvShow.seasonNumber).padStart(2, '0')}E${String(tvShow.episodeNumber).padStart(2, '0')} - ${tvShow.episodeTitle}`
     : movie?.title || 'TenBit Player';
 
-  const embedUrl =
+  const rawByseUrl =
+    byseEmbedUrl ??
     vidmolyEmbedUrl ??
+    (version as any)?.byse?.embed_url ??
     (version as any)?.vidmoly?.embed_url ??
+    movie?.byse?.embed_url ??
     movie?.vidmoly?.embed_url ??
     null;
 
+  const byseUrl = rawByseUrl?.replace(/^https?:\/\/byse\.sx\/e\//i, 'https://bysefujedu.com/e/') || null;
+
+  const vidaraUrl =
+    vidaraEmbedUrl ??
+    (version as any)?.vidara?.embed_url ??
+    movie?.vidara?.embed_url ??
+    null;
+
+  const sources: Array<{ id: 'vidara' | 'byse'; label: string; url: string }> = [];
+  if (vidaraUrl) {
+    sources.push({ id: 'vidara', label: 'Server 1 (Vidara)', url: vidaraUrl });
+  }
+  if (byseUrl) {
+    sources.push({ id: 'byse', label: sources.length === 0 ? 'Server 1 (Byse)' : 'Server 2 (Byse)', url: byseUrl });
+  }
+
+  // If initialSource updates from props, sync state
+  useEffect(() => {
+    if (initialSource) {
+      setSelectedSource(initialSource);
+    }
+  }, [initialSource]);
+
+  // When sources exist:
+  // - If user has explicitly chosen a source, use it
+  // - If only 1 source exists, default to it
+  // - If multiple sources exist and user has not chosen, keep null so modal shows
+  const activeSource = (selectedSource && sources.some((s) => s.id === selectedSource))
+    ? selectedSource
+    : (sources.length === 1 ? sources[0]?.id ?? null : null);
+
+  const activeEmbedUrl = sources.find((s) => s.id === activeSource)?.url ?? null;
+
   const currentStreamUrl = streamUrl || (version ? `/api/dl/${encodeURIComponent(version.stream)}` : null);
+
+  const isModalOpen = showServerModal || (sources.length > 1 && !activeSource);
+
+  const handleModalClose = () => {
+    setShowServerModal(false);
+    if (!activeSource && sources.length > 1) {
+      onClose();
+    }
+  };
+
+  const handleModalSelect = (source: 'vidara' | 'byse') => {
+    setSelectedSource(source);
+    setShowServerModal(false);
+  };
+
+  // Listen to Byse iframe playback progress
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'byse-progress') {
+        // Byse progress event: { type: 'byse-progress', file_code, progress, timestamp, duration }
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
 
   // Lock body scroll while player is active
   useEffect(() => {
@@ -66,7 +136,9 @@ export default function WebPlayer({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showEpisodeDrawer) {
+        if (isModalOpen) {
+          handleModalClose();
+        } else if (showEpisodeDrawer) {
           setShowEpisodeDrawer(false);
         } else {
           onClose();
@@ -89,7 +161,7 @@ export default function WebPlayer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, showEpisodeDrawer, tvShow, isPlaying]);
+  }, [onClose, showEpisodeDrawer, tvShow, isPlaying, isModalOpen, activeSource, sources.length]);
 
   return createPortal(
     <motion.div
@@ -99,6 +171,14 @@ export default function WebPlayer({
       className="fixed inset-0 z-[99999] bg-black select-none font-sans overflow-hidden"
     >
       <div className="relative w-full h-full flex items-center justify-center bg-black">
+        {/* Ambient poster blur background */}
+        {posterUrl && (
+          <div
+            className="absolute inset-0 bg-cover bg-center filter blur-3xl opacity-25 pointer-events-none scale-110"
+            style={{ backgroundImage: `url(${posterUrl})` }}
+          />
+        )}
+
         {/* Persistent Top Header Bar */}
         <div className="absolute top-0 left-0 right-0 z-40 flex justify-between items-center p-4 sm:p-6 bg-gradient-to-b from-black/95 via-black/60 to-transparent pointer-events-none">
           <div className="flex items-center gap-3 pointer-events-auto">
@@ -126,6 +206,35 @@ export default function WebPlayer({
                 </svg>
                 <span>Episodes</span>
               </button>
+            )}
+
+            {sources.length > 1 && (
+              <div className="flex items-center bg-black/60 backdrop-blur-xl border border-white/15 rounded-xl p-1 gap-1">
+                {sources.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => setSelectedSource(s.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                      activeSource === s.id
+                        ? 'bg-[#c8945c] text-black shadow-md font-bold'
+                        : 'text-[#f0ede8]/70 hover:text-[#f0ede8] hover:bg-white/10'
+                    }`}
+                  >
+                    <span>{s.id === 'vidara' ? '⚡' : '🚀'}</span>
+                    <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : 'Server 2 (Byse)'}</span>
+                  </button>
+                ))}
+                <button
+                  onClick={() => setShowServerModal(true)}
+                  title="Compare Servers"
+                  className="px-2 py-1.5 rounded-lg text-xs text-white/50 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span className="hidden md:inline">Compare</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -169,15 +278,16 @@ export default function WebPlayer({
         </div>
 
         {/* Video Player */}
-        {embedUrl ? (
+        {activeEmbedUrl ? (
           <iframe
-            src={embedUrl}
-            className="w-full h-full border-0"
+            key={activeEmbedUrl}
+            src={activeEmbedUrl}
+            className="w-full h-full border-0 relative z-10"
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             allowFullScreen
             title={title}
           />
-        ) : currentStreamUrl ? (
+        ) : currentStreamUrl && sources.length === 0 ? (
           <video
             ref={videoRef}
             src={currentStreamUrl}
@@ -193,17 +303,36 @@ export default function WebPlayer({
             }}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
-            className="w-full h-full object-contain"
+            className="w-full h-full object-contain relative z-10"
           />
         ) : (
-          <div className="text-center px-6">
+          <div className="text-center px-6 relative z-10">
             <div className="text-6xl mb-4 opacity-30">🎬</div>
-            <h3 className="text-xl font-bold text-[#f0ede8] mb-2">Ready to Play</h3>
-            <p className="text-sm text-gray-400 max-w-md mx-auto leading-relaxed">
-              Playback is starting or please choose an episode to play.
+            <h3 className="text-xl font-bold text-[#f0ede8] mb-2">Select Streaming Server</h3>
+            <p className="text-sm text-gray-400 max-w-md mx-auto leading-relaxed mb-6">
+              Choose Server 1 (Vidara) or Server 2 (Byse) to begin playback.
             </p>
+            {sources.length > 1 && (
+              <button
+                onClick={() => setShowServerModal(true)}
+                className="px-6 py-3 rounded-2xl bg-[#c8945c] text-black font-bold text-sm hover:scale-105 transition-all shadow-lg"
+              >
+                Choose Server
+              </button>
+            )}
           </div>
         )}
+
+        {/* Server Choice Modal */}
+        <ServerChoiceModal
+          isOpen={isModalOpen}
+          onClose={handleModalClose}
+          onSelect={handleModalSelect}
+          title={title}
+          hasVidara={Boolean(vidaraUrl)}
+          hasByse={Boolean(byseUrl)}
+          activeSource={activeSource}
+        />
 
         {/* Episode Sidebar Drawer */}
         <AnimatePresence>

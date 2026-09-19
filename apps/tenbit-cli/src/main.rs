@@ -8,6 +8,8 @@ mod overrides;
 mod log;
 mod server;
 mod vidmoly;
+mod byse;
+mod vidara;
 mod analyze;
 mod trailer;
 mod d1;
@@ -96,11 +98,125 @@ enum Commands {
         #[arg(long)]
         ui_dir: Option<String>,
     },
-    /// Manage vidmoly in-browser encodes (status / sync / upload / link / unlink)
+    /// Manage Byse (byse.sx) in-browser encodes (status / sync / upload / link / unlink / publish)
+    Byse {
+        #[command(subcommand)]
+        command: ByseCommand,
+    },
+    /// Manage Vidara (vidara.to) in-browser encodes (status / sync / upload / queue / link / unlink / publish)
+    Vidara {
+        #[command(subcommand)]
+        command: VidaraCommand,
+    },
+    /// Manage legacy vidmoly in-browser encodes (status / sync / upload / link / unlink)
     Vidmoly {
         #[command(subcommand)]
         command: VidmolyCommand,
     },
+}
+
+#[derive(Subcommand)]
+enum ByseCommand {
+    /// Show account info + per-movie Byse status
+    Status,
+    /// Fetch the Byse file list, auto-link movies, refresh statuses, push to KV + D1
+    Sync {
+        /// Bypass caches and force a full refresh
+        #[arg(short, long)]
+        force: bool,
+    },
+    /// Queue a remote upload of a movie's stream to Byse
+    Upload {
+        /// Movie ID or title
+        movie: String,
+    },
+    /// Manually link a movie to an existing Byse file code
+    Link {
+        /// Movie ID or title
+        movie: String,
+        /// Byse file code (e.g. fxor14dxow1s)
+        file_code: String,
+    },
+    /// Remove the Byse link for a movie
+    Unlink {
+        /// Movie ID or title
+        movie: String,
+    },
+    /// Republish the persisted state to KV + D1
+    Publish,
+    /// Force-mark entries as ready
+    MarkReady {
+        /// Optional movie ID or title — when omitted, marks ALL entries ready
+        movie: Option<String>,
+    },
+    /// Queue multiple movies for remote upload to Byse
+    Queue {
+        /// Specific movie titles or IDs (if empty, queues unuploaded movies)
+        #[arg(value_name = "MOVIES")]
+        movies: Vec<String>,
+
+        /// Maximum number of movies to queue (default: 10)
+        #[arg(short, long, default_value = "10")]
+        limit: usize,
+
+        /// Maximum file size in GB to consider (default: 15.0)
+        #[arg(long, default_value = "15.0")]
+        max_size: f64,
+    },
+    /// Remove failed Byse entries so they can be re-queued
+    RemoveFailed,
+}
+
+#[derive(Subcommand)]
+enum VidaraCommand {
+    /// Show account info + per-movie Vidara status
+    Status,
+    /// Fetch the Vidara file list, auto-link movies, refresh statuses, push to KV + D1
+    Sync {
+        /// Bypass caches and force a full refresh
+        #[arg(short, long)]
+        force: bool,
+    },
+    /// Queue a remote upload of a movie's stream to Vidara
+    Upload {
+        /// Movie ID or title
+        movie: String,
+    },
+    /// Manually link a movie to an existing Vidara file code
+    Link {
+        /// Movie ID or title
+        movie: String,
+        /// Vidara file code (e.g. e5927ab12eff)
+        file_code: String,
+    },
+    /// Remove the Vidara link for a movie
+    Unlink {
+        /// Movie ID or title
+        movie: String,
+    },
+    /// Republish the persisted state to KV + D1
+    Publish,
+    /// Force-mark entries as ready
+    MarkReady {
+        /// Optional movie ID or title — when omitted, marks ALL entries ready
+        movie: Option<String>,
+    },
+    /// Queue multiple movies for remote upload to Vidara
+    Queue {
+        /// Specific movie titles or IDs (if empty, queues unuploaded movies)
+        #[arg(value_name = "MOVIES")]
+        movies: Vec<String>,
+
+        /// Maximum number of movies to queue (default: 10)
+        #[arg(short, long, default_value = "10")]
+        limit: usize,
+
+        /// Maximum file size in GB to consider (default: 15.0)
+        #[arg(long, default_value = "15.0")]
+        max_size: f64,
+    },
+    /// Remove failed Vidara entries so they can be re-queued
+    RemoveFailed,
 }
 
 #[derive(Subcommand)]
@@ -144,8 +260,37 @@ enum VidmolyCommand {
     },
 }
 
+fn load_env_if_present() {
+    let candidates = [".env", "/opt/tenbit/.env"];
+    for path in &candidates {
+        if let Ok(content) = std::fs::read_to_string(path) {
+            for line in content.lines() {
+                let trimmed = line.trim();
+                if trimmed.is_empty() || trimmed.starts_with('#') {
+                    continue;
+                }
+                if let Some((k, v)) = trimmed.split_once('=') {
+                    let key = k.trim();
+                    let mut val = v.trim();
+                    if (val.starts_with('"') && val.ends_with('"'))
+                        || (val.starts_with('\'') && val.ends_with('\''))
+                    {
+                        val = &val[1..val.len() - 1];
+                    }
+                    if std::env::var(key).is_err() {
+                        std::env::set_var(key, val);
+                    }
+                }
+            }
+            break;
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    load_env_if_present();
+
     let cli = Cli::parse();
 
     // Print banner
@@ -194,6 +339,32 @@ async fn main() -> Result<()> {
         Commands::Serve { host, port, ui_dir } => {
             server::run(&host, port, ui_dir).await?;
         }
+        Commands::Byse { command } => match command {
+            ByseCommand::Status => byse::run_status().await?,
+            ByseCommand::Sync { force } => byse::run_sync(force).await?,
+            ByseCommand::Upload { movie } => byse::run_upload(&movie).await?,
+            ByseCommand::Link { movie, file_code } => byse::run_link(&movie, &file_code).await?,
+            ByseCommand::Unlink { movie } => byse::run_unlink(&movie).await?,
+            ByseCommand::Publish => byse::run_publish().await?,
+            ByseCommand::MarkReady { movie } => byse::run_mark_ready(movie.as_deref()).await?,
+            ByseCommand::Queue { movies, limit, max_size } => {
+                byse::run_queue(movies, limit, max_size).await?;
+            }
+            ByseCommand::RemoveFailed => byse::run_remove_failed().await?,
+        },
+        Commands::Vidara { command } => match command {
+            VidaraCommand::Status => vidara::run_status().await?,
+            VidaraCommand::Sync { force } => vidara::run_sync(force).await?,
+            VidaraCommand::Upload { movie } => vidara::run_upload(&movie).await?,
+            VidaraCommand::Link { movie, file_code } => vidara::run_link(&movie, &file_code).await?,
+            VidaraCommand::Unlink { movie } => vidara::run_unlink(&movie).await?,
+            VidaraCommand::Publish => vidara::run_publish().await?,
+            VidaraCommand::MarkReady { movie } => vidara::run_mark_ready(movie.as_deref()).await?,
+            VidaraCommand::Queue { movies, limit, max_size } => {
+                vidara::run_queue(movies, limit, max_size).await?;
+            }
+            VidaraCommand::RemoveFailed => vidara::run_remove_failed().await?,
+        },
         Commands::Vidmoly { command } => match command {
             VidmolyCommand::Status => vidmoly::run_status().await?,
             VidmolyCommand::Sync { force } => vidmoly::run_sync(force).await?,

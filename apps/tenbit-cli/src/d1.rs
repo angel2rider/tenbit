@@ -366,7 +366,7 @@ fn movie_fingerprint(m: &Movie) -> String {
 // Transport
 // ---------------------------------------------------------------------------
 
-async fn run_in_chunks(stmts: &[Stmt]) -> Result<()> {
+pub(crate) async fn run_in_chunks(stmts: &[Stmt]) -> Result<()> {
     for chunk in stmts.chunks(MAX_BATCH) {
         execute_batch(chunk).await?;
     }

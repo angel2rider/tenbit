@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { api, ApiError } from '../api';
 import type { TvShowView, TmdbSearchHit, ShowOverride, TrailersResponse } from '../api';
 import { bustArtwork, formatBytes, formatDuration, formatResolution } from '../lib/format';
+import { parseHash, updateUrlQueryParam } from '../lib/router';
 
 function slug(s: string): string {
   return s
@@ -35,7 +36,15 @@ export default function ShowEditor({
 }) {
   const [show, setShow] = useState<TvShowView | null>(null);
   const [draft, setDraft] = useState<LocalDraft | null>(null);
-  const [selectedSeasonNum, setSelectedSeasonNum] = useState<number>(1);
+  const [selectedSeasonNum, setSelectedSeasonNum] = useState<number>(() => {
+    const s = parseInt(parseHash().params.season || '', 10);
+    return !isNaN(s) && s > 0 ? s : 1;
+  });
+
+  const handleSeasonSelect = (sn: number) => {
+    setSelectedSeasonNum(sn);
+    updateUrlQueryParam('season', sn > 1 ? String(sn) : null);
+  };
   const [overridden, setOverridden] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -85,7 +94,9 @@ export default function ShowEditor({
         trailer: s.trailer ?? '',
       });
       if (s.seasons && s.seasons.length > 0) {
-        setSelectedSeasonNum(s.seasons[0].seasonNumber);
+        const urlSeason = parseInt(parseHash().params.season || '', 10);
+        const match = !isNaN(urlSeason) && s.seasons.some((x) => x.seasonNumber === urlSeason);
+        setSelectedSeasonNum(match ? urlSeason : s.seasons[0].seasonNumber);
       }
       setArtVersion(Date.now().toString());
     } catch (e) {
@@ -468,7 +479,7 @@ export default function ShowEditor({
               return (
                 <button
                   key={sn.seasonNumber}
-                  onClick={() => setSelectedSeasonNum(sn.seasonNumber)}
+                  onClick={() => handleSeasonSelect(sn.seasonNumber)}
                   className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
                     active
                       ? 'bg-accent text-black shadow-lg shadow-accent/20'

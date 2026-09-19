@@ -29,6 +29,20 @@ import type {
   VidmolyBulkUploadResponse,
   VidmolyQuota,
   VidmolyMovie,
+  VidmolyVersion,
+  VidmolyEpisode,
+  VidmolySeason,
+  VidmolyShow,
+  EncodeEntry,
+  EncodeVersion,
+  EncodeMovie,
+  EncodeEpisode,
+  EncodeSeason,
+  EncodeShow,
+  EncodeOverview,
+  EncodeSummary,
+  EncodeActionResponse,
+  EncodeBulkUploadResponse,
   AnalyzeResult,
 } from './types';
 
@@ -56,8 +70,23 @@ export type {
   VidmolyOverview,
   VidmolySummary,
   VidmolyActionResponse,
+  VidmolyBulkUploadResponse,
   VidmolyQuota,
   VidmolyMovie,
+  VidmolyVersion,
+  VidmolyEpisode,
+  VidmolySeason,
+  VidmolyShow,
+  EncodeEntry,
+  EncodeVersion,
+  EncodeMovie,
+  EncodeEpisode,
+  EncodeSeason,
+  EncodeShow,
+  EncodeOverview,
+  EncodeSummary,
+  EncodeActionResponse,
+  EncodeBulkUploadResponse,
   AnalyzeResult,
 };
 
@@ -244,18 +273,16 @@ export const api = {
   assignShowTrailer: (showId: string, trailer: string) =>
     api.patchShow(showId, { trailer }),
 
-  vidmoly: () => request<VidmolyOverview>('/api/vidmoly'),
-  /** Lightweight counts for the Dashboard strip — never spends API budget. */
-  vidmolySummary: () => request<VidmolySummary>('/api/vidmoly/summary'),
-
+  // Vidmoly (legacy alias for Byse)
+  vidmoly: () => request<VidmolyOverview>('/api/byse'),
+  vidmolySummary: () => request<VidmolySummary>('/api/byse/summary'),
   vidmolyUpload: (movieId: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/vidmoly/upload', {
+    request<VidmolyActionResponse>('/api/byse/upload', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
     }),
-
   vidmolyBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
-    request<VidmolyBulkUploadResponse>('/api/vidmoly/bulk-upload', {
+    request<VidmolyBulkUploadResponse>('/api/byse/bulk-upload', {
       method: 'POST',
       body: JSON.stringify({
         show_id: body.showId,
@@ -263,33 +290,114 @@ export const api = {
         items: body.items,
       }),
     }),
-
   vidmolyRefresh: (force = false) =>
     request<VidmolyActionResponse>(
-      `/api/vidmoly/refresh${force ? '?force=1' : ''}`,
+      `/api/byse/refresh${force ? '?force=1' : ''}`,
       { method: 'POST' }
     ),
-
   vidmolyMarkReady: (movieId?: string) =>
-    request<VidmolyActionResponse>('/api/vidmoly/mark-ready', {
+    request<VidmolyActionResponse>('/api/byse/mark-ready', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId ?? '' }),
     }),
-
   vidmolyLink: (movieId: string, fileCode: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/vidmoly/link', {
+    request<VidmolyActionResponse>('/api/byse/link', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
     }),
-
   vidmolyUnlink: (movieId: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/vidmoly/unlink', {
+    request<VidmolyActionResponse>('/api/byse/unlink', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
     }),
-
   vidmolyRemoveFailed: () =>
-    request<VidmolyActionResponse>('/api/vidmoly/remove-failed', {
+    request<VidmolyActionResponse>('/api/byse/remove-failed', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  // Byse (byse.sx / bysefujedu.com)
+  byse: () => request<VidmolyOverview>('/api/byse'),
+  byseSummary: () => request<VidmolySummary>('/api/byse/summary'),
+  byseUpload: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/byse/upload', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+  byseBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
+    request<VidmolyBulkUploadResponse>('/api/byse/bulk-upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        show_id: body.showId,
+        season_number: body.seasonNumber,
+        items: body.items,
+      }),
+    }),
+  byseRefresh: (force = false) =>
+    request<VidmolyActionResponse>(
+      `/api/byse/refresh${force ? '?force=1' : ''}`,
+      { method: 'POST' }
+    ),
+  byseMarkReady: (movieId?: string) =>
+    request<VidmolyActionResponse>('/api/byse/mark-ready', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId ?? '' }),
+    }),
+  byseLink: (movieId: string, fileCode: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/byse/link', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
+    }),
+  byseUnlink: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/byse/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+  byseRemoveFailed: () =>
+    request<VidmolyActionResponse>('/api/byse/remove-failed', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  // Vidara (vidara.to - Multi-Audio Support)
+  vidara: () => request<VidmolyOverview>('/api/vidara'),
+  vidaraSummary: () => request<VidmolySummary>('/api/vidara/summary'),
+  vidaraUpload: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/vidara/upload', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+  vidaraBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
+    request<VidmolyBulkUploadResponse>('/api/vidara/bulk-upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        show_id: body.showId,
+        season_number: body.seasonNumber,
+        items: body.items,
+      }),
+    }),
+  vidaraRefresh: (force = false) =>
+    request<VidmolyActionResponse>(
+      `/api/vidara/refresh${force ? '?force=1' : ''}`,
+      { method: 'POST' }
+    ),
+  vidaraMarkReady: (movieId?: string) =>
+    request<VidmolyActionResponse>('/api/vidara/mark-ready', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId ?? '' }),
+    }),
+  vidaraLink: (movieId: string, fileCode: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/vidara/link', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
+    }),
+  vidaraUnlink: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/vidara/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+  vidaraRemoveFailed: () =>
+    request<VidmolyActionResponse>('/api/vidara/remove-failed', {
       method: 'POST',
       body: JSON.stringify({}),
     }),

@@ -7,19 +7,96 @@ import Dashboard from './components/Dashboard';
 import Movies from './components/Movies';
 import MovieEditor from './components/MovieEditor';
 import ShowEditor from './components/ShowEditor';
-import VidmolyView from './components/Vidmoly';
+import { ByseView, VidaraView } from './components/EncodeProviderView';
 import Analyze from './components/Analyze';
 import { formatBytes } from './lib/format';
-
-type View = 'dashboard' | 'movies' | 'vidmoly' | 'analyze' | 'editor' | 'show-editor';
+import { parseHash, buildHash, getSavedRoute, setUrlHash, type View } from './lib/router';
 
 export default function App() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
-  const [view, setView] = useState<View>('dashboard');
-  const [selectedMovieId, setSelectedMovieId] = useState<string | null>(null);
-  const [selectedShowId, setSelectedShowId] = useState<string | null>(null);
+
+  // Initialize view and selected IDs directly from URL hash or persistent localStorage
+  const [view, setView] = useState<View>(() => {
+    const currentHash = typeof window !== 'undefined' ? window.location.hash : '';
+    const target = (!currentHash || currentHash === '#' || currentHash === '#/')
+      ? (getSavedRoute() || '')
+      : currentHash;
+    if (target) {
+      return parseHash(target).view;
+    }
+    return 'dashboard';
+  });
+
+  const [selectedMovieId, setSelectedMovieId] = useState<string | null>(() => {
+    const currentHash = typeof window !== 'undefined' ? window.location.hash : '';
+    const target = (!currentHash || currentHash === '#' || currentHash === '#/')
+      ? (getSavedRoute() || '')
+      : currentHash;
+    const { view: v, id } = parseHash(target);
+    return v === 'editor' ? id : null;
+  });
+
+  const [selectedShowId, setSelectedShowId] = useState<string | null>(() => {
+    const currentHash = typeof window !== 'undefined' ? window.location.hash : '';
+    const target = (!currentHash || currentHash === '#' || currentHash === '#/')
+      ? (getSavedRoute() || '')
+      : currentHash;
+    const { view: v, id } = parseHash(target);
+    return v === 'show-editor' ? id : null;
+  });
+
+  const navigateTo = useCallback((newView: View, id?: string | null, params?: Record<string, string>) => {
+    const newHash = buildHash(newView, id, params);
+    setUrlHash(newHash);
+    setView(newView);
+    if (newView === 'editor') {
+      setSelectedMovieId(id || null);
+      setSelectedShowId(null);
+    } else if (newView === 'show-editor') {
+      setSelectedShowId(id || null);
+      setSelectedMovieId(null);
+    } else {
+      setSelectedMovieId(null);
+      setSelectedShowId(null);
+    }
+  }, []);
+
+  // Listen to browser forward/back buttons and hash changes
+  useEffect(() => {
+    const handleHashChange = () => {
+      const { view: nextView, id } = parseHash();
+      setView(nextView);
+      if (nextView === 'editor') {
+        setSelectedMovieId(id);
+        setSelectedShowId(null);
+      } else if (nextView === 'show-editor') {
+        setSelectedShowId(id);
+        setSelectedMovieId(null);
+      } else {
+        setSelectedMovieId(null);
+        setSelectedShowId(null);
+      }
+    };
+
+    // Ensure the browser URL hash reflects current state on mount
+    const currentHash = window.location.hash;
+    if (!currentHash || currentHash === '#' || currentHash === '#/') {
+      const saved = getSavedRoute();
+      if (saved && saved !== '#' && saved !== '#/') {
+        setUrlHash(saved, true);
+        handleHashChange();
+      } else {
+        setUrlHash(buildHash(view, selectedMovieId || selectedShowId), true);
+      }
+    } else {
+      setUrlHash(currentHash, true);
+    }
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [view, selectedMovieId, selectedShowId]);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -56,13 +133,11 @@ export default function App() {
   };
 
   const openMovie = (id: string) => {
-    setSelectedMovieId(id);
-    setView('editor');
+    navigateTo('editor', id);
   };
 
   const openShow = (id: string) => {
-    setSelectedShowId(id);
-    setView('show-editor');
+    navigateTo('show-editor', id);
   };
 
   if (checking) {
@@ -106,12 +181,13 @@ export default function App() {
             {([
               ['dashboard', 'Dashboard'],
               ['movies', 'Library'],
+              ['vidara', 'Vidara'],
+              ['byse', 'Byse'],
               ['analyze', 'Analyze'],
-              ['vidmoly', 'Vidmoly'],
             ] as const).map(([v, label]) => (
               <button
                 key={v}
-                onClick={() => setView(v)}
+                onClick={() => navigateTo(v)}
                 className={`rounded-xl px-4 py-2 text-sm font-medium transition-all duration-300 ${
                   view === v
                     ? 'bg-accent/15 text-accent-light'
@@ -149,19 +225,20 @@ export default function App() {
           >
             {view === 'dashboard' && <Dashboard status={status} onRefresh={refreshStatus} />}
             {view === 'movies' && <Movies onOpen={openMovie} onOpenShow={openShow} />}
+            {view === 'vidara' && <VidaraView />}
+            {(view === 'byse' || view === 'vidmoly') && <ByseView />}
             {view === 'analyze' && <Analyze />}
-            {view === 'vidmoly' && <VidmolyView />}
             {view === 'editor' && selectedMovieId && (
               <MovieEditor
                 movieId={selectedMovieId}
-                onBack={() => setView('movies')}
+                onBack={() => navigateTo('movies')}
                 onSaved={refreshStatus}
               />
             )}
             {view === 'show-editor' && selectedShowId && (
               <ShowEditor
                 showId={selectedShowId}
-                onBack={() => setView('movies')}
+                onBack={() => navigateTo('movies')}
                 onSaved={refreshStatus}
               />
             )}

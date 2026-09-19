@@ -178,11 +178,17 @@ export function getDirectStreamUrl(movieId: string): string {
  */
 export async function fetchSignedStreamUrl(
   movieId: string,
-  versionId?: string | null
+  versionId?: string | null,
+  streamPath?: string | null
 ): Promise<string | null> {
   try {
-    const params = new URLSearchParams({ movie: movieId });
-    if (versionId) params.set('version', versionId);
+    const params = new URLSearchParams();
+    if (streamPath) {
+      params.set('stream', streamPath);
+    } else {
+      params.set('movie', movieId);
+      if (versionId) params.set('version', versionId);
+    }
     const response = await fetch(`${API_BASE}/stream-url?${params.toString()}`);
     if (response.ok) {
       const data = await response.json();

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { api, ApiError, LogLine } from '../api';
 import type { CommandSpec, StatusResponse, VidmolySummary } from '../api';
 import { formatBytes, timeAgo } from '../lib/format';
+import { parseHash, updateUrlQueryParam } from '../lib/router';
 
 /**
  * Common tasks mapped to catalog commands. These are the plain-language
@@ -61,36 +62,50 @@ const SCENARIOS: Scenario[] = [
     command: 'trailer fetch',
   },
   {
-    id: 'watch',
-    icon: '🌐',
-    title: 'Watch in browser',
-    sub: 'Ask vidmoly to download & encode a movie for the site',
-    command: 'vidmoly upload',
+    id: 'vidara-status',
+    icon: '⚡',
+    title: 'Vidara encodes',
+    sub: 'Multi-audio in-browser encodes on vidara.to (JWPlayer)',
+    command: 'vidara status',
   },
   {
-    id: 'encodes',
-    icon: '📊',
-    title: 'Check encodes',
-    sub: 'See the in-browser encode status of every movie',
-    command: 'vidmoly status',
+    id: 'byse-status',
+    icon: '🎞',
+    title: 'Byse encodes',
+    sub: 'Fast CDN in-browser encodes on Byse (bysefujedu.com)',
+    command: 'byse status',
   },
   {
-    id: 'recheck',
+    id: 'vidara-sync',
+    icon: '🔄',
+    title: 'Sync Vidara',
+    sub: 'Auto-link & refresh encode statuses on Vidara',
+    command: 'vidara sync',
+  },
+  {
+    id: 'byse-sync',
     icon: '♻️',
-    title: 'Re-check encodes',
-    sub: 'Fetch latest statuses and auto-link new encodes',
-    command: 'vidmoly sync',
+    title: 'Sync Byse',
+    sub: 'Auto-link & refresh encode statuses on Byse',
+    command: 'byse sync',
   },
   {
-    id: 'vidmoly-publish',
+    id: 'vidara-publish',
     icon: '📡',
-    title: 'Republish vidmoly state',
-    sub: 'Push the cached encode status to the live site — zero API calls',
-    command: 'vidmoly publish',
+    title: 'Publish Vidara',
+    sub: 'Push cached Vidara status to live site — zero API calls',
+    command: 'vidara publish',
+  },
+  {
+    id: 'byse-publish',
+    icon: '🚀',
+    title: 'Publish Byse',
+    sub: 'Push cached Byse status to live site — zero API calls',
+    command: 'byse publish',
   },
 ];
 
-const GROUP_ORDER = ['Library', 'Diagnostics', 'Trailers', 'Vidmoly'];
+const GROUP_ORDER = ['Library', 'Vidara', 'Byse', 'Diagnostics', 'Trailers', 'Vidmoly'];
 
 export default function Dashboard({
   status,
@@ -109,7 +124,16 @@ export default function Dashboard({
   const [commands, setCommands] = useState<CommandSpec[]>([]);
   const [commandId, setCommandId] = useState('sync');
   const [args, setArgs] = useState<Record<string, string>>({});
-  const [mode, setMode] = useState<'tasks' | 'all'>('tasks');
+  const [mode, setMode] = useState<'tasks' | 'all'>(() => {
+    const m = parseHash().params.mode;
+    return m === 'all' ? 'all' : 'tasks';
+  });
+
+  const handleModeChange = (m: 'tasks' | 'all') => {
+    setMode(m);
+    disarm();
+    updateUrlQueryParam('mode', m === 'tasks' ? null : m);
+  };
   const [scenarioId, setScenarioId] = useState<string | null>(null);
   // Arm-to-confirm: destructive commands need a second tap within 5s.
   const [armed, setArmed] = useState(false);
@@ -119,21 +143,20 @@ export default function Dashboard({
   );
   const armedTimer = useRef<number | null>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
-  const [vidmoly, setVidmoly] = useState<VidmolySummary | null>(null);
+  const [byse, setByse] = useState<VidmolySummary | null>(null);
+  const [vidara, setVidara] = useState<VidmolySummary | null>(null);
 
   // Load the command catalog (every CLI command exposed by the server)
   useEffect(() => {
     api.commands().then(setCommands).catch(() => setCommands([]));
   }, []);
 
-  // Vidmoly status strip — free to poll (never touches the vidmoly API)
+  // Vidara & Byse status strips — free to poll (served from local cache)
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      api
-        .vidmolySummary()
-        .then((s) => { if (!cancelled) setVidmoly(s); })
-        .catch(() => {});
+      api.vidaraSummary().then((s) => { if (!cancelled) setVidara(s); }).catch(() => {});
+      api.byseSummary().then((s) => { if (!cancelled) setByse(s); }).catch(() => {});
     };
     load();
     const t = window.setInterval(load, 30_000);
@@ -365,7 +388,7 @@ export default function Dashboard({
             {(['tasks', 'all'] as const).map((m) => (
               <button
                 key={m}
-                onClick={() => { setMode(m); disarm(); }}
+                onClick={() => handleModeChange(m)}
                 className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
                   mode === m ? 'bg-accent/20 text-accent-light' : 'text-warm-subtle hover:text-warm'
                 }`}
@@ -376,54 +399,102 @@ export default function Dashboard({
           </div>
         </div>
 
-        {/* ---------- Vidmoly status strip (free — no API calls) ---------- */}
-        {vidmoly && (
-          <div className="border-b border-warm-faint bg-white/[0.02] px-5 py-3">
+        {/* ---------- Vidara status strip ---------- */}
+        {vidara && (
+          <div className="border-b border-warm-faint bg-sky-950/10 px-5 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-accent/80">
-                <span>🎞</span> Vidmoly encodes
+              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-sky-400">
+                <span>⚡</span> Vidara (vidara.to)
               </span>
               <span className="text-xs text-warm">
-                <b className="text-accent-light">{vidmoly.ready}</b>
+                <b className="text-emerald-300">{vidara.ready}</b>
                 <span className="text-warm-subtle"> ready</span>
               </span>
-              {vidmoly.uploading > 0 && (
+              {vidara.uploading > 0 && (
                 <span className="text-xs text-warm">
-                  <b className="text-yellow-300/90">{vidmoly.uploading}</b>
+                  <b className="text-cyan-300/90">{vidara.uploading}</b>
                   <span className="text-warm-subtle"> uploading</span>
                 </span>
               )}
-              {vidmoly.processing > 0 && (
+              {vidara.processing > 0 && (
                 <span className="text-xs text-warm">
-                  <b className="text-sky-300/90">{vidmoly.processing}</b>
+                  <b className="text-yellow-300/90">{vidara.processing}</b>
                   <span className="text-warm-subtle"> processing</span>
                 </span>
               )}
-              {vidmoly.failed > 0 && (
+              {vidara.failed > 0 && (
                 <span className="text-xs text-warm">
-                  <b className="text-red-400/90">{vidmoly.failed}</b>
+                  <b className="text-red-400/90">{vidara.failed}</b>
                   <span className="text-warm-subtle"> failed</span>
                 </span>
               )}
               <span className="text-xs text-warm-subtle">
-                {vidmoly.total} slots · {formatBytes(vidmoly.storage_used || 0)} used
-              </span>
-              <span className="text-xs text-warm-subtle">
-                API left today:{' '}
-                <b className={vidmoly.quota_exhausted ? 'text-red-400' : 'text-accent-light'}>
-                  {vidmoly.quota_remaining}
-                </b>
-                {vidmoly.quota_date ? ` (${vidmoly.quota_date})` : ''}
+                {vidara.total} slots · {formatBytes(vidara.storage_used || 0)} used · max 15 GB
               </span>
               <button
                 onClick={() => {
-                  pickCommand('vidmoly publish', 'vidmoly-publish');
-                  runCommand('vidmoly publish');
+                  pickCommand('vidara publish', 'vidara-publish');
+                  runCommand('vidara publish');
                 }}
-                className="ml-auto rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent-light transition-colors hover:bg-accent/20"
-                title="Re-push the cached vidmoly status to the live site — zero API calls"
+                className="ml-auto rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/20"
+                title="Re-push cached Vidara status to live site — zero API calls"
               >
-                📡 Republish
+                📡 Republish Vidara
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ---------- Byse status strip ---------- */}
+        {byse && (
+          <div className="border-b border-warm-faint bg-emerald-950/10 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400">
+                <span>🎞</span> Byse (bysefujedu.com)
+              </span>
+              <span className="text-xs text-warm">
+                <b className="text-emerald-300">{byse.ready}</b>
+                <span className="text-warm-subtle"> ready</span>
+              </span>
+              {byse.uploading > 0 && (
+                <span className="text-xs text-warm">
+                  <b className="text-cyan-300/90">{byse.uploading}</b>
+                  <span className="text-warm-subtle"> uploading</span>
+                </span>
+              )}
+              {byse.processing > 0 && (
+                <span className="text-xs text-warm">
+                  <b className="text-yellow-300/90">{byse.processing}</b>
+                  <span className="text-warm-subtle"> processing</span>
+                </span>
+              )}
+              {byse.failed > 0 && (
+                <span className="text-xs text-warm">
+                  <b className="text-red-400/90">{byse.failed}</b>
+                  <span className="text-warm-subtle"> failed</span>
+                </span>
+              )}
+              <span className="text-xs text-warm-subtle">
+                {byse.total} slots · {formatBytes(byse.storage_used || 0)} used · max 15 GB
+              </span>
+              {byse.quota_remaining !== undefined && byse.quota_remaining !== null && (
+                <span className="text-xs text-warm-subtle">
+                  API left today:{' '}
+                  <b className={byse.quota_exhausted ? 'text-red-400' : 'text-emerald-300'}>
+                    {byse.quota_remaining}
+                  </b>
+                  {byse.quota_date ? ` (${byse.quota_date})` : ''}
+                </span>
+              )}
+              <button
+                onClick={() => {
+                  pickCommand('byse publish', 'byse-publish');
+                  runCommand('byse publish');
+                }}
+                className="ml-auto rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                title="Re-push cached Byse status to live site — zero API calls"
+              >
+                🚀 Republish Byse
               </button>
             </div>
           </div>

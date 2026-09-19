@@ -45,10 +45,16 @@ manifest.json
 # The canonical backups live in state/ (see TENBIT_GIT_BACKUP_DIR).
 apps/tenbit-cli/overrides.json
 apps/tenbit-cli/vidmoly.json
+apps/tenbit-cli/vidara.json
+apps/tenbit-cli/byse.json
 apps/tenbit-cli/sessions.json
+apps/tenbit-cli/*.old.json
 
 # Freebuff / agent tool state (contains session dumps & local DBs)
 .freebuff/
 
-# Stale backups
+# Stale backups & scratch
 apps/tenbit-web.zip
+temp.py
+youtube-cookies.txt
+

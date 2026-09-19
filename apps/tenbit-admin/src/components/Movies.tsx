@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { api } from '../api';
 import type { MovieView, TvShowView } from '../types';
 import { bustArtwork, formatBytes, formatResolution } from '../lib/format';
+import { parseHash, updateUrlQueryParam } from '../lib/router';
 
 export default function Movies({
   onOpen,
@@ -13,7 +14,16 @@ export default function Movies({
 }) {
   const [movies, setMovies] = useState<MovieView[]>([]);
   const [shows, setShows] = useState<TvShowView[]>([]);
-  const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'shows'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'shows'>(() => {
+    const t = parseHash().params.tab;
+    if (t === 'movies' || t === 'shows') return t;
+    return 'all';
+  });
+
+  const handleTabChange = (t: 'all' | 'movies' | 'shows') => {
+    setActiveTab(t);
+    updateUrlQueryParam('tab', t === 'all' ? null : t);
+  };
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -150,7 +160,7 @@ export default function Movies({
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex rounded-xl border border-warm-faint bg-black/30 p-1">
             <button
-              onClick={() => setActiveTab('all')}
+              onClick={() => handleTabChange('all')}
               className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                 activeTab === 'all' ? 'bg-accent/20 text-accent-light' : 'text-warm-subtle hover:text-warm'
               }`}
@@ -158,7 +168,7 @@ export default function Movies({
               All ({movies.length + shows.length})
             </button>
             <button
-              onClick={() => setActiveTab('movies')}
+              onClick={() => handleTabChange('movies')}
               className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                 activeTab === 'movies' ? 'bg-accent/20 text-accent-light' : 'text-warm-subtle hover:text-warm'
               }`}
@@ -166,7 +176,7 @@ export default function Movies({
               Movies ({movies.length})
             </button>
             <button
-              onClick={() => setActiveTab('shows')}
+              onClick={() => handleTabChange('shows')}
               className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                 activeTab === 'shows' ? 'bg-accent/20 text-accent-light' : 'text-warm-subtle hover:text-warm'
               }`}
