@@ -1,10 +1,18 @@
 {
   "version": 1,
+<<<<<<< Updated upstream
   "generated_at": "2026-09-18T09:47:56.250472321+00:00",
   "total_movies": 62,
   "total_shows": 5,
   "total_episodes": 536,
   "total_size": 1528457217352,
+=======
+  "generated_at": "2026-09-19T18:26:50.770285109+00:00",
+  "total_movies": 62,
+  "total_shows": 5,
+  "total_episodes": 536,
+  "total_size": 1635616081501,
+>>>>>>> Stashed changes
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -5602,7 +5610,7 @@
       "id": "Inception (2010) 2160p HDR 10bit Bluray  HEVC [DD 5.1 Hindi + DD 7.1 English] x265-UHDMovies.mkv",
       "title": "Inception",
       "year": 2010,
-      "duration": 8888,
+      "duration": 8887,
       "resolution": "3840x1600",
       "codec": "hevc",
       "bitrate": 16980224,
@@ -5649,11 +5657,12 @@
         "Science Fiction",
         "Adventure"
       ],
-      "rating": 8.373,
+      "rating": 8.374,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg",
       "badges": [
         "4K",
+        "720p",
         "HDR10",
         "HEVC"
       ],
@@ -5702,22 +5711,82 @@
             "HEVC",
             "HDR10"
           ]
+        },
+        {
+          "id": "1080p-127f",
+          "label": "1080p SDR",
+          "stream": "Inception 2010 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 2.0 + English AAC 5.1] x265 Tigole-XDMovies.mkv",
+          "resolution": "1920x800",
+          "codec": "hevc",
+          "bitrate": 7061777,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 7845614918,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": 224000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 2,
+              "bitrate": 224000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 2,
+              "bitrate": 224000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "dvd_subtitle",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
+            "HEVC"
+          ]
         }
       ]
     },
     {
-      "id": "Interstellar (2014) IMAX 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (Weasley HONE-XDMovies).mkv",
+      "id": "Interstellar (2014) IMAX 1080p 10bit BluRay HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (WiKi-XDMovies).mkv",
       "title": "Interstellar",
       "year": 2014,
       "duration": 10144,
-      "resolution": "3840x2160",
+      "resolution": "1920x1080",
       "codec": "hevc",
-      "bitrate": 19773184,
+      "bitrate": 11849581,
       "fps": 0.0,
-      "hdr": true,
+      "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 25074823203,
+      "fileSize": 15026722593,
       "audioTracks": [
         {
           "index": 0,
@@ -5760,7 +5829,7 @@
           "forced": false
         }
       ],
-      "stream": "Interstellar (2014) IMAX 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (Weasley HONE-XDMovies).mkv",
+      "stream": "Interstellar (2014) IMAX 1080p 10bit BluRay HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (WiKi-XDMovies).mkv",
       "trailer": "trailers/interstellar.mp4",
       "poster": null,
       "backdrop": null,
@@ -5771,16 +5840,77 @@
         "Drama",
         "Science Fiction"
       ],
-      "rating": 8.484,
+      "rating": 8.487,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
-      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/5XNQBqnBwPA9yT0jZ0p3s8bbLh0.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/8sNiAPPYU14PUepFNeSNGUTiHW.jpg",
       "badges": [
+        "1080p",
         "4K",
         "HDR10",
         "HEVC",
         "IMAX"
       ],
       "versions": [
+        {
+          "id": "1080p-90a6",
+          "label": "1080p SDR",
+          "stream": "Interstellar (2014) IMAX 1080p 10bit BluRay HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (WiKi-XDMovies).mkv",
+          "resolution": "1920x1080",
+          "codec": "hevc",
+          "bitrate": 11849581,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 15026722593,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": 224000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": 1024000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "1080p",
+            "HEVC",
+            "IMAX"
+          ]
+        },
         {
           "id": "2160p-hdr-828f",
           "label": "4K HDR",
@@ -6012,7 +6142,7 @@
       "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 20424225541,
+      "fileSize": 28703985915,
       "audioTracks": [
         {
           "index": 0,
@@ -6063,6 +6193,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/7I6VUdPj6tQECNHdviJkUHD2u89.jpg",
       "badges": [
         "4K",
+        "720p",
         "HEVC"
       ],
       "versions": [
@@ -6114,6 +6245,73 @@
           ],
           "badges": [
             "4K",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "1080p-2414",
+          "label": "1080p SDR",
+          "stream": "John Wick - Chapter 4 (2023) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DD 5.1 + English AAC 7.1] x265 (Vyndros-XDMovies).mkv",
+          "resolution": "1920x804",
+          "codec": "hevc",
+          "bitrate": 6520647,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 8279760374,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "eng",
+              "channels": 8,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 1,
+              "codec": "ac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 384000,
+              "isDefault": true
+            },
+            {
+              "index": 2,
+              "codec": "ac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 384000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "ac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 384000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
             "HEVC"
           ]
         }
@@ -6566,18 +6764,18 @@
       ]
     },
     {
-      "id": "Kantara.A.Legend.Chapter.1.2025.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
+      "id": "Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
       "title": "Kantara - A Legend: Chapter 1",
       "year": 2025,
       "duration": 10008,
-      "resolution": "3840x1600",
+      "resolution": "1920x800",
       "codec": "hevc",
-      "bitrate": 22431872,
+      "bitrate": 5741426,
       "fps": 0.0,
       "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 28062272666,
+      "fileSize": 7182524704,
       "audioTracks": [
         {
           "index": 0,
@@ -6656,7 +6854,7 @@
           "forced": false
         }
       ],
-      "stream": "Kantara.A.Legend.Chapter.1.2025.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
+      "stream": "Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
       "trailer": "trailers/kantara-a-legend-chapter-1.mp4",
       "poster": null,
       "backdrop": null,
@@ -6667,14 +6865,110 @@
         "Drama",
         "Fantasy"
       ],
-      "rating": 7.215,
+      "rating": 7.273,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/ehQPboTPaIMkMUOoNOh8e7pZ5Rp.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/w57nxiBIODAYHLRs1xmrCY9zEFe.jpg",
       "badges": [
         "4K",
+        "720p",
         "HEVC"
       ],
       "versions": [
+        {
+          "id": "1080p-9576",
+          "label": "1080p SDR",
+          "stream": "Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
+          "resolution": "1920x800",
+          "codec": "hevc",
+          "bitrate": 5741426,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 7182524704,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "kan",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "kan",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "kan",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 2,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 3,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 4,
+              "language": "spa",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 5,
+              "language": "fre",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
+            "HEVC"
+          ]
+        },
         {
           "id": "2160p-e968",
           "label": "4K SDR",
@@ -7399,7 +7693,7 @@
         "Thriller",
         "Drama"
       ],
-      "rating": 7.826,
+      "rating": 7.876,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/bswrtewwthpsh6nABiqKevU4UBI.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/zGsHpuMN412VyzJZZnQeq4lMdjF.jpg",
       "badges": [
@@ -7479,6 +7773,75 @@
             "HEVC",
             "HDR10",
             "Dolby Vision"
+          ]
+        },
+        {
+          "id": "2160p-d5d7",
+          "label": "4K SDR",
+          "stream": "Manjummel.Boys.2024.HQ.2160p.DSNP.WEB.DL.HEVC.Multi.DDP5.1.Atmos.768k-DDH.mkv",
+          "resolution": "3840x2160",
+          "codec": "hevc",
+          "bitrate": 14233024,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 14344782693,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 768000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "kan",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "Atmos",
+            "HEVC"
           ]
         }
       ]
@@ -7698,18 +8061,18 @@
       ]
     },
     {
-      "id": "Obsession (2026) 2160p MA WEB-DL SDR HEVC x265 [ AMZN Hindi DDP5.1 + English DDP5.1 Atmos ] ESub-(XDmovies-BYNDR).mkv",
+      "id": "Obsession (2026) 2160p 10bit HDR DV MA WEBRip HEVC x265 [ AMZN Hindi DDP5.1 + English AAC5.1 ] ESub ~ LUCi ~ PSA.mkv",
       "title": "Obsession",
       "year": 2026,
       "duration": 6623,
-      "resolution": "3840x2160",
+      "resolution": "3240x2160",
       "codec": "hevc",
-      "bitrate": 25863934,
+      "bitrate": 2711133,
       "fps": 0.0,
-      "hdr": false,
+      "hdr": true,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 21412686745,
+      "fileSize": 2244540301,
       "audioTracks": [
         {
           "index": 0,
@@ -7721,10 +8084,10 @@
         },
         {
           "index": 1,
-          "codec": "eac3",
+          "codec": "aac",
           "language": "eng",
           "channels": 6,
-          "bitrate": 768000,
+          "bitrate": null,
           "isDefault": false
         }
       ],
@@ -7733,7 +8096,7 @@
           "index": 0,
           "language": "eng",
           "codec": "subrip",
-          "isDefault": false,
+          "isDefault": true,
           "forced": false
         },
         {
@@ -7751,7 +8114,7 @@
           "forced": false
         }
       ],
-      "stream": "Obsession (2026) 2160p MA WEB-DL SDR HEVC x265 [ AMZN Hindi DDP5.1 + English DDP5.1 Atmos ] ESub-(XDmovies-BYNDR).mkv",
+      "stream": "Obsession (2026) 2160p 10bit HDR DV MA WEBRip HEVC x265 [ AMZN Hindi DDP5.1 + English AAC5.1 ] ESub ~ LUCi ~ PSA.mkv",
       "trailer": "trailers/obsession.mp4",
       "poster": null,
       "backdrop": null,
@@ -7761,14 +8124,74 @@
         "Horror",
         "Thriller"
       ],
-      "rating": 8.2,
+      "rating": 8.195,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/bRwnj8WEKBCvmfeUNOukJPwB43K.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/rZfmzpixLKLR3Hg2u0WgC7XLFl8.jpg",
       "badges": [
         "4K",
+        "HDR10",
         "HEVC"
       ],
       "versions": [
+        {
+          "id": "2160p-hdr-dc52",
+          "label": "4K HDR",
+          "stream": "Obsession (2026) 2160p 10bit HDR DV MA WEBRip HEVC x265 [ AMZN Hindi DDP5.1 + English AAC5.1 ] ESub ~ LUCi ~ PSA.mkv",
+          "resolution": "3240x2160",
+          "codec": "hevc",
+          "bitrate": 2711133,
+          "fps": 23.976023976023978,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 2244540301,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 2,
+              "language": "spa",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "HEVC",
+            "HDR10"
+          ]
+        },
         {
           "id": "2160p-5b0e",
           "label": "4K SDR",
@@ -8441,18 +8864,18 @@
       ]
     },
     {
-      "id": "Premalu.2024.2160p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
+      "id": "Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
       "title": "Premalu",
       "year": 2024,
       "duration": 9286,
-      "resolution": "3840x2160",
+      "resolution": "1920x1080",
       "codec": "hevc",
-      "bitrate": 13975467,
+      "bitrate": 5329309,
       "fps": 0.0,
       "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 16222443327,
+      "fileSize": 6186155643,
       "audioTracks": [
         {
           "index": 0,
@@ -8488,7 +8911,7 @@
           "forced": false
         }
       ],
-      "stream": "Premalu.2024.2160p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
+      "stream": "Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
       "trailer": "trailers/premalu.mp4",
       "poster": null,
       "backdrop": null,
@@ -8498,14 +8921,67 @@
         "Romance",
         "Comedy"
       ],
-      "rating": 7.713,
+      "rating": 7.781,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/uPpmBjY3znUqGY8kYwI5xvOrSc0.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/gDyLcjvmdAhmYqjCMwZ9PndnAVm.jpg",
       "badges": [
+        "1080p",
         "4K",
         "HEVC"
       ],
       "versions": [
+        {
+          "id": "1080p-6d8a",
+          "label": "1080p SDR",
+          "stream": "Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
+          "resolution": "1920x1080",
+          "codec": "hevc",
+          "bitrate": 5329309,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 6186155643,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 768000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "1080p",
+            "HEVC"
+          ]
+        },
         {
           "id": "2160p-70d0",
           "label": "4K SDR",
@@ -9332,7 +9808,7 @@
       "id": "Terrifier 3 (2024) 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 2.0 + English DDP 5.1] x265 (hallowed-UHDMovies).mkv",
       "title": "Terrifier 3",
       "year": 2024,
-      "duration": 7548,
+      "duration": 7545,
       "resolution": "3840x1608",
       "codec": "hevc",
       "bitrate": 19060474,
@@ -9419,11 +9895,12 @@
       "genres": [
         "Horror"
       ],
-      "rating": 6.8,
+      "rating": 6.758,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/ju10W5gl3PPK3b7TjEmVOZap51I.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/bHfGHipZ32Oec94FDJO4mWs3aZ5.jpg",
       "badges": [
         "4K",
+        "720p",
         "HDR10",
         "HEVC"
       ],
@@ -9513,6 +9990,57 @@
             "4K",
             "HEVC",
             "HDR10"
+          ]
+        },
+        {
+          "id": "1080p-4e57",
+          "label": "1080p SDR",
+          "stream": "Terrifier 3 (2024) DS4K 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ DarQ.mkv",
+          "resolution": "1920x800",
+          "codec": "hevc",
+          "bitrate": 8271935,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 7801533710,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": 224000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": 384000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
+            "HEVC"
           ]
         }
       ]
@@ -9626,7 +10154,7 @@
       "id": "The Dark Knight 2008 - 4K HDR - IMAX Bluray - Multi Audio - x265 [Tam-Tel-Hin DD+ 2.0 224Kbps] + [Eng DD 5.1 640Kbps] ESubs By ~ Vegamov.mkv",
       "title": "The Dark Knight",
       "year": 2008,
-      "duration": 9133,
+      "duration": 8754,
       "resolution": "3840x2160",
       "codec": "hevc",
       "bitrate": 15522983,
@@ -9693,12 +10221,12 @@
       "overview": "Batman raises the stakes in his war on crime. With the help of Lt. Jim Gordon and District Attorney Harvey Dent, Batman sets out to dismantle the remaining criminal organizations that plague the streets. The partnership proves to be effective, but they soon find themselves prey to a reign of chaos unleashed by a rising criminal mastermind known to the terrified citizens of Gotham as the Joker.",
       "genres": [
         "Action",
-        "Crime",
-        "Thriller"
+        "Thriller",
+        "Crime"
       ],
-      "rating": 8.534,
+      "rating": 8.535,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg",
-      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/x5f2uTfw0Pqc5QI4ch5AHICee2o.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/9FE5eD92WfVCiivM9Pq9GVSrlWk.jpg",
       "badges": [
         "4K",
         "HDR10",
@@ -9773,6 +10301,66 @@
             "HEVC",
             "IMAX",
             "HDR10"
+          ]
+        },
+        {
+          "id": "2160p-4585",
+          "label": "4K SDR",
+          "stream": "The.Dark.Knight.2008.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv",
+          "resolution": "3840x2160",
+          "codec": "hevc",
+          "bitrate": 12157724,
+          "fps": 25.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 13305024885,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "tam",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "aac",
+              "language": "tel",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "HEVC"
           ]
         }
       ]
@@ -10965,18 +11553,18 @@
       ]
     },
     {
-      "id": "The Shawshank Redemption (1994) 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 2.0 + English DDP 5.1] x265 (Hallowed-XDMovies).mkv",
+      "id": "The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv",
       "title": "The Shawshank Redemption",
       "year": 1994,
       "duration": 8552,
-      "resolution": "3840x2076",
-      "codec": "hevc",
-      "bitrate": 17008239,
+      "resolution": "1920x1036",
+      "codec": "h264",
+      "bitrate": 10948339,
       "fps": 0.0,
-      "hdr": true,
+      "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 18182965008,
+      "fileSize": 11704519668,
       "audioTracks": [
         {
           "index": 0,
@@ -11053,7 +11641,7 @@
           "forced": false
         }
       ],
-      "stream": "The Shawshank Redemption (1994) 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 2.0 + English DDP 5.1] x265 (Hallowed-XDMovies).mkv",
+      "stream": "The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv",
       "trailer": "trailers/the-shawshank-redemption.mp4",
       "poster": null,
       "backdrop": null,
@@ -11063,15 +11651,110 @@
         "Drama",
         "Crime"
       ],
-      "rating": 8.727,
+      "rating": 8.731,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg",
-      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/zfbjgQE1uSd9wiPTX4VzsLi0rGG.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/v8xVDqt8uCul3c3mgx4VpGCwxJC.jpg",
       "badges": [
         "4K",
+        "720p",
+        "H264",
         "HDR10",
         "HEVC"
       ],
       "versions": [
+        {
+          "id": "1080p-9e7b",
+          "label": "1080p SDR",
+          "stream": "The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv",
+          "resolution": "1920x1036",
+          "codec": "h264",
+          "bitrate": 10948339,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 11704519668,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": 128000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 2,
+              "language": "chi",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 3,
+              "language": "dut",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 4,
+              "language": "fre",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 5,
+              "language": "ger",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 6,
+              "language": "jpn",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 7,
+              "language": "spa",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        },
         {
           "id": "2160p-hdr-3c65",
           "label": "4K HDR",
@@ -11172,7 +11855,7 @@
       "id": "The Social Network 2010 UHD 2160p 10bit BluRay DV HDR HEVC [Hindi DDP 5.1 + English TrueHD 7.1] x265 W4NK3R-XDMovies.mkv",
       "title": "The Social Network",
       "year": 2010,
-      "duration": 7240,
+      "duration": 7241,
       "resolution": "3840x1600",
       "codec": "hevc",
       "bitrate": 18946066,
@@ -11553,11 +12236,13 @@
       "genres": [
         "Drama"
       ],
-      "rating": 7.375,
+      "rating": 7.377,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/n0ybibhJtQ5icDqTp8eRytcIHJx.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/1PXwh3nJzgRkkYnqfWInJNypeL4.jpg",
       "badges": [
         "4K",
+        "720p",
+        "H264",
         "HDR10",
         "HEVC",
         "TrueHD"
@@ -11943,6 +12628,50 @@
             "HEVC",
             "TrueHD",
             "HDR10"
+          ]
+        },
+        {
+          "id": "1080p-8a88",
+          "label": "1080p SDR",
+          "stream": "The.Social.Network.2010.1080p.BluRay.Hindi.English.ESubs.MoviesMod.com.mkv",
+          "resolution": "1920x798",
+          "codec": "h264",
+          "bitrate": 2859562,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 2588272954,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "ass",
+              "isDefault": true,
+              "forced": true
+            }
+          ],
+          "badges": [
+            "720p",
+            "H264"
           ]
         }
       ]
@@ -12438,22 +13167,22 @@
       ]
     },
     {
-      "id": "The Wolf of Wall Street 2013 2160p 4K UHD HDR10 BluRay x265 10bit HEVC [Org AMZN Hindi DD 5.1 ~ 640Kbps + English DTS-HD Master Audio 5.1] ESub ~ SW.mkv",
+      "id": "The Wolf of Wall Street (2013) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 5.1] x265 (afm72-XDMovies).mkv",
       "title": "The Wolf of Wall Street",
       "year": 2013,
-      "duration": 10793,
-      "resolution": "3840x1600",
+      "duration": 10792,
+      "resolution": "1920x800",
       "codec": "hevc",
-      "bitrate": 23192741,
+      "bitrate": 7893989,
       "fps": 0.0,
-      "hdr": true,
+      "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 31290255563,
+      "fileSize": 10649411706,
       "audioTracks": [
         {
           "index": 0,
-          "codec": "ac3",
+          "codec": "eac3",
           "language": "hin",
           "channels": 6,
           "bitrate": 640000,
@@ -12461,16 +13190,24 @@
         },
         {
           "index": 1,
-          "codec": "dts",
+          "codec": "aac",
           "language": "eng",
           "channels": 6,
           "bitrate": null,
-          "isDefault": true
+          "isDefault": false
         },
         {
           "index": 2,
-          "codec": "ac3",
-          "language": "eng",
+          "codec": "eac3",
+          "language": "tam",
+          "channels": 6,
+          "bitrate": 640000,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "eac3",
+          "language": "tel",
           "channels": 6,
           "bitrate": 640000,
           "isDefault": false
@@ -12480,47 +13217,19 @@
         {
           "index": 0,
           "language": "eng",
-          "codec": "subrip",
+          "codec": "hdmv_pgs_subtitle",
           "isDefault": true,
           "forced": false
         },
         {
           "index": 1,
           "language": "eng",
-          "codec": "subrip",
-          "isDefault": false,
-          "forced": false
-        },
-        {
-          "index": 2,
-          "language": "eng",
-          "codec": "hdmv_pgs_subtitle",
-          "isDefault": false,
-          "forced": false
-        },
-        {
-          "index": 3,
-          "language": "eng",
-          "codec": "hdmv_pgs_subtitle",
-          "isDefault": false,
-          "forced": false
-        },
-        {
-          "index": 4,
-          "language": "fre",
-          "codec": "hdmv_pgs_subtitle",
-          "isDefault": false,
-          "forced": false
-        },
-        {
-          "index": 5,
-          "language": "fre",
           "codec": "hdmv_pgs_subtitle",
           "isDefault": false,
           "forced": false
         }
       ],
-      "stream": "The Wolf of Wall Street 2013 2160p 4K UHD HDR10 BluRay x265 10bit HEVC [Org AMZN Hindi DD 5.1 ~ 640Kbps + English DTS-HD Master Audio 5.1] ESub ~ SW.mkv",
+      "stream": "The Wolf of Wall Street (2013) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 5.1] x265 (afm72-XDMovies).mkv",
       "trailer": "trailers/the-wolf-of-wall-street.mp4",
       "poster": null,
       "backdrop": null,
@@ -12531,17 +13240,85 @@
         "Drama",
         "Comedy"
       ],
-      "rating": 8.026,
+      "rating": 8.027,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/kW9LmvYHAaS9iA0tHmZVq8hQYoq.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/7Nwnmyzrtd0FkcRyPqmdzTPppQa.jpg",
       "badges": [
         "4K",
+        "720p",
         "DTS",
         "DTS-HD",
         "HDR10",
         "HEVC"
       ],
       "versions": [
+        {
+          "id": "1080p-6a55",
+          "label": "1080p SDR",
+          "stream": "The Wolf of Wall Street (2013) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 5.1] x265 (afm72-XDMovies).mkv",
+          "resolution": "1920x800",
+          "codec": "hevc",
+          "bitrate": 7893989,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 10649411706,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": true,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "hdmv_pgs_subtitle",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
+            "HEVC"
+          ]
+        },
         {
           "id": "2160p-hdr-8a4c",
           "label": "4K HDR",
