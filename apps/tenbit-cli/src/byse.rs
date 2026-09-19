@@ -762,8 +762,7 @@ pub async fn sync(force: bool) -> Result<String> {
         .collect();
 
     let mut updated_count = 0;
-    let mut still_uploading: Vec<(String, String)> = Vec::new();
-    let mut missing_codes: Vec<(String, String)> = Vec::new();
+    let mut check_remote_errors: Vec<(String, String)> = Vec::new();
 
     for (stream, entry) in state.entries.iter_mut() {
         if entry.status == status::READY && !force {
@@ -771,6 +770,7 @@ pub async fn sync(force: bool) -> Result<String> {
         }
 
         if let Some(f) = files_by_code.get(entry.file_code.as_str()) {
+            // File HAS been downloaded by Byse and is in Byse's library!
             let canplay = match &f.canplay {
                 Some(serde_json::Value::Number(n)) => n.as_i64().unwrap_or(0) == 1,
                 Some(serde_json::Value::Bool(b)) => *b,
@@ -791,16 +791,29 @@ pub async fn sync(force: bool) -> Result<String> {
                 entry.updated_at = Some(Utc::now().to_rfc3339());
                 updated_count += 1;
             }
-        } else if entry.status == status::UPLOADING {
-            still_uploading.push((stream.clone(), entry.file_code.clone()));
         } else {
-            missing_codes.push((stream.clone(), entry.file_code.clone()));
+            // File is NOT in Byse's file_list.
+            // It has NOT finished downloading to Byse yet, so it is in the remote queue or downloading.
+            // It CANNOT be 'ready' and CANNOT be 'processing' (encoding).
+            if entry.status != status::FAILED {
+                let new_status = status::UPLOADING.to_string();
+                let changed = entry.status != new_status || entry.canplay;
+                entry.status = new_status;
+                entry.canplay = false;
+                entry.checked_at = Some(Utc::now().to_rfc3339());
+                if changed {
+                    entry.updated_at = Some(Utc::now().to_rfc3339());
+                    updated_count += 1;
+                }
+                check_remote_errors.push((stream.clone(), entry.file_code.clone()));
+            }
         }
     }
 
-    // Concurrently check remote upload status for files still in UPLOADING state
-    if !still_uploading.is_empty() {
-        let futures = still_uploading.iter().map(|(stream, code)| {
+    // Check remote upload status for a bounded sample (up to 16 concurrent) to detect any errors/failures
+    let check_batch: Vec<_> = check_remote_errors.into_iter().take(16).collect();
+    if !check_batch.is_empty() {
+        let futures = check_batch.iter().map(|(stream, code)| {
             let client = &client;
             async move {
                 let status = client.remote_status(code).await.ok().flatten();
@@ -810,65 +823,15 @@ pub async fn sync(force: bool) -> Result<String> {
         let results = futures::future::join_all(futures).await;
         for (stream, rs_opt) in results {
             if let Some(rs) = rs_opt {
-                if let Some(err) = rs.error {
-                    if !err.is_empty() {
-                        if let Some(e) = state.entries.get_mut(&stream) {
-                            e.status = status::FAILED.to_string();
-                            e.canplay = false;
-                            e.updated_at = Some(Utc::now().to_rfc3339());
-                            e.checked_at = Some(Utc::now().to_rfc3339());
-                            updated_count += 1;
-                        }
-                        continue;
-                    }
-                }
-                if let Some(st) = rs.status {
-                    if st != "WORKING" {
-                        if let Some(e) = state.entries.get_mut(&stream) {
-                            e.status = status::PROCESSING.to_string();
-                            e.updated_at = Some(Utc::now().to_rfc3339());
-                            e.checked_at = Some(Utc::now().to_rfc3339());
-                            updated_count += 1;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // For any missing codes not found in file_list, batch fetch them using file_info in chunks of 50
-    if !missing_codes.is_empty() {
-        let codes: Vec<String> = missing_codes.iter().map(|(_, c)| c.clone()).collect();
-        for chunk in codes.chunks(50) {
-            if let Ok(infos) = client.file_info(chunk).await {
-                let info_map: HashMap<String, ByseFileInfoItem> = infos
-                    .into_iter()
-                    .map(|fi| (fi.file_code.clone(), fi))
-                    .collect();
-                for (stream, code) in &missing_codes {
-                    if let Some(fi) = info_map.get(code) {
-                        let canplay = match &fi.canplay {
-                            Some(serde_json::Value::Number(n)) => n.as_i64().unwrap_or(0) == 1,
-                            Some(serde_json::Value::Bool(b)) => *b,
-                            _ => false,
-                        };
-                        if let Some(e) = state.entries.get_mut(stream) {
-                            let new_status = if canplay {
-                                status::READY.to_string()
-                            } else if e.status != status::FAILED {
-                                status::PROCESSING.to_string()
-                            } else {
-                                status::FAILED.to_string()
-                            };
-                            let changed = e.status != new_status || e.canplay != canplay;
-                            e.status = new_status;
-                            e.canplay = canplay;
-                            e.checked_at = Some(Utc::now().to_rfc3339());
-                            if changed {
-                                e.updated_at = Some(Utc::now().to_rfc3339());
-                                updated_count += 1;
-                            }
-                        }
+                let is_err = rs.error.as_deref().map(|e| !e.trim().is_empty()).unwrap_or(false)
+                    || rs.status.as_deref().map(|s| s.eq_ignore_ascii_case("error") || s.eq_ignore_ascii_case("failed")).unwrap_or(false);
+                if is_err {
+                    if let Some(e) = state.entries.get_mut(&stream) {
+                        e.status = status::FAILED.to_string();
+                        e.canplay = false;
+                        e.updated_at = Some(Utc::now().to_rfc3339());
+                        e.checked_at = Some(Utc::now().to_rfc3339());
+                        updated_count += 1;
                     }
                 }
             }

@@ -638,10 +638,14 @@ pub async fn sync(force: bool) -> Result<String> {
             };
             let is_error = f.status.as_deref() == Some("error") || f.status.as_deref() == Some("blocked");
 
+            let st = f.status.as_deref().unwrap_or("");
+            let is_uploading = st == "pending" || st == "downloading" || st == "queued" || st == "uploading";
             let new_status = if canplay {
                 status::READY.to_string()
             } else if is_error {
                 status::FAILED.to_string()
+            } else if is_uploading {
+                status::UPLOADING.to_string()
             } else {
                 status::PROCESSING.to_string()
             };
@@ -678,10 +682,14 @@ pub async fn sync(force: bool) -> Result<String> {
                 };
                 let is_error = info.status.as_deref() == Some("error") || info.status.as_deref() == Some("blocked");
                 if let Some(e) = state.entries.get_mut(&stream) {
+                    let st = info.status.as_deref().unwrap_or("");
+                    let is_uploading = st == "pending" || st == "downloading" || st == "queued" || st == "uploading";
                     let new_status = if canplay {
                         status::READY.to_string()
                     } else if is_error {
                         status::FAILED.to_string()
+                    } else if is_uploading {
+                        status::UPLOADING.to_string()
                     } else {
                         status::PROCESSING.to_string()
                     };

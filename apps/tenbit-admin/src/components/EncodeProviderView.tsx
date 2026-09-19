@@ -53,7 +53,7 @@ function statusLabel(s?: string): { label: string; cls: string; dot: string } {
       };
     case 'uploading':
       return {
-        label: 'Uploading',
+        label: 'In Queue / Uploading',
         cls: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-300',
         dot: 'bg-cyan-400 animate-pulse',
       };
@@ -534,7 +534,7 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
           <p className="mt-2 font-display text-2xl text-warm">
             <span className="text-emerald-300" title="Ready">{stats.ready}</span>
             <span className="text-warm-subtle/50"> · </span>
-            <span className="text-cyan-300" title="Uploading">{stats.uploading}</span>
+            <span className="text-cyan-300" title="In Queue / Uploading">{stats.uploading}</span>
             <span className="text-warm-subtle/50"> · </span>
             <span className="text-yellow-300" title="Encoding">{stats.processing}</span>
             <span className="text-warm-subtle/50"> · </span>
@@ -542,7 +542,7 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
             <span className="text-warm-subtle/50"> · </span>
             <span className="text-warm-subtle" title="Unlinked">{stats.none}</span>
           </p>
-          <p className="mt-1 text-xs text-warm-subtle">ready · uploading · encoding · failed · unlinked</p>
+          <p className="mt-1 text-xs text-warm-subtle">ready · queued / uploading · encoding · failed · unlinked</p>
         </motion.div>
       </div>
 
