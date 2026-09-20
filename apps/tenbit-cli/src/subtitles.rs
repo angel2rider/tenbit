@@ -70,12 +70,25 @@ impl SubtitlesState {
         let json = serde_json::to_string_pretty(self)
             .context("Failed to serialize subtitles state")?;
 
-        let _ = std::fs::write(SUBTITLES_STATE_FILE, &json);
-        if Path::new("state").is_dir() {
-            let _ = std::fs::write("state/subtitles.json", &json);
+        let mut written = false;
+        let candidates = [
+            SUBTITLES_STATE_FILE,
+            "state/subtitles.json",
+            "/opt/tenbit/subtitles.json",
+        ];
+        for path in &candidates {
+            if let Some(parent) = Path::new(path).parent() {
+                if !parent.as_os_str().is_empty() && !parent.exists() {
+                    continue;
+                }
+            }
+            if let Ok(_) = std::fs::write(path, &json) {
+                written = true;
+            }
         }
-        if Path::new("/opt/tenbit").is_dir() {
-            let _ = std::fs::write("/opt/tenbit/subtitles.json", &json);
+        if !written {
+            std::fs::write(SUBTITLES_STATE_FILE, &json)
+                .with_context(|| format!("Failed to write {}", SUBTITLES_STATE_FILE))?;
         }
         Ok(())
     }
@@ -105,7 +118,7 @@ pub fn clean_byse_language(raw: &str) -> Option<&'static str> {
     } else if lower.starts_with("russian") || lower.starts_with("rus") {
         Some("Russian")
     } else if lower.starts_with("chinese") || lower.starts_with("zho") || lower.starts_with("chi") {
-        Some("Mandarin")
+        Some("Chinese")
     } else if lower.starts_with("japanese") || lower.starts_with("jpn") {
         Some("Japanese")
     } else if lower.starts_with("korean") || lower.starts_with("kor") {
