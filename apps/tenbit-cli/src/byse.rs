@@ -236,6 +236,7 @@ struct RawEncodingStatusResponse {
 // Byse API Client
 // ---------------------------------------------------------------------------
 
+#[derive(Clone)]
 pub struct ByseClient {
     client: reqwest::Client,
     key: String,

@@ -255,6 +255,7 @@ struct RawVidaraStreamResponse {
 // Vidara Client
 // ---------------------------------------------------------------------------
 
+#[derive(Clone)]
 pub struct VidaraClient {
     key: String,
     client: reqwest::Client,

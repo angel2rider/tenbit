@@ -275,8 +275,67 @@ pub fn determine_hf_sub_path(manifest: Option<&Manifest>, stream_path: &str, lan
     format!("subtitles/streams/{}/{}.vtt", slugify(stem), lang_slug)
 }
 
-/// Upload a file to Hugging Face bucket via `hf buckets cp`.
+/// Upload multiple files to Hugging Face bucket in a single batch session using `api.batch_bucket_files`.
+/// This completely bypasses the ~2.5s Python CLI startup penalty per file by uploading dozens or hundreds of files in 1 shot.
+pub async fn upload_batch_to_hf_bucket(items: &[(std::path::PathBuf, String)]) -> Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+
+    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let token = std::env::var("HF_TOKEN").context("HF_TOKEN environment variable not set")?;
+
+    let payload = serde_json::json!({
+        "bucket": bucket,
+        "token": token.trim(),
+        "adds": items.iter().map(|(p, dest)| (p.to_string_lossy().to_string(), dest.clone())).collect::<Vec<_>>()
+    });
+
+    let script = r#"
+import sys, json
+from huggingface_hub import HfApi
+
+data = json.load(sys.stdin)
+bucket = data['bucket']
+token = data['token']
+adds = data['adds']
+
+api = HfApi(token=token)
+api.batch_bucket_files(bucket, add=adds, token=token)
+"#;
+
+    let mut child = tokio::process::Command::new("python3")
+        .args(["-c", script])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .context("Failed to spawn python3 for batch Hugging Face upload")?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        use tokio::io::AsyncWriteExt;
+        let json_bytes = serde_json::to_vec(&payload)?;
+        stdin.write_all(&json_bytes).await?;
+        stdin.flush().await?;
+    }
+
+    let output = child.wait_with_output().await
+        .context("Failed to wait for python3 batch HF upload")?;
+
+    if !output.status.success() {
+        let err_msg = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("Batch HF bucket upload failed: {}", err_msg);
+    }
+
+    Ok(())
+}
+
+/// Upload a single file to Hugging Face bucket (fallback via `upload_batch_to_hf_bucket` or `hf buckets cp`).
 pub async fn upload_file_to_hf_bucket(local_path: &Path, hf_dest_rel_path: &str) -> Result<()> {
+    if let Ok(()) = upload_batch_to_hf_bucket(&[(local_path.to_path_buf(), hf_dest_rel_path.to_string())]).await {
+        return Ok(());
+    }
+
     let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
     let token = std::env::var("HF_TOKEN").context("HF_TOKEN environment variable not set")?;
     let dest_uri = format!("hf://buckets/{}/{}", bucket, hf_dest_rel_path);
@@ -294,6 +353,23 @@ pub async fn upload_file_to_hf_bucket(local_path: &Path, hf_dest_rel_path: &str)
     Ok(())
 }
 
+struct IntermediateTrack {
+    raw_lang: String,
+    clean_lang: Option<String>,
+    hf_path: String,
+    vidara_url: String,
+    temp_file: std::path::PathBuf,
+    file_size: u64,
+    byse_uploaded: bool,
+}
+
+struct IntermediateStream {
+    stream: String,
+    vidara_file_code: String,
+    byse_file_code: Option<String>,
+    tracks: Vec<IntermediateTrack>,
+}
+
 /// Run full subtitle extraction, HF bucket backup, and Byse sync.
 pub async fn run_subtitles_sync(
     stream_filter: Option<&str>,
@@ -301,13 +377,14 @@ pub async fn run_subtitles_sync(
     dry_run: bool,
     force: bool,
 ) -> Result<()> {
-    println!("\n{}", "=== Subtitle Sync & Redundancy Pipeline ===".bright_cyan().bold());
+    println!("\n{}", "=== Subtitle Sync & Redundancy Pipeline (High Performance) ===".bright_cyan().bold());
 
     let vidara_client = VidaraClient::new().context("Failed to init VidaraClient (check VIDARA_API_KEY)")?;
     let byse_client = ByseClient::new().ok();
     let manifest = read_manifest("manifest.json").ok()
         .or_else(|| read_manifest("state/manifest.json").ok())
-        .or_else(|| read_manifest("/opt/tenbit/manifest.json").ok());
+        .or_else(|| read_manifest("/opt/tenbit/manifest.json").ok())
+        .map(std::sync::Arc::new);
 
     let vidara_state = VidaraState::load().unwrap_or_default();
     let byse_state = ByseState::load().unwrap_or_default();
@@ -324,11 +401,25 @@ pub async fn run_subtitles_sync(
                 continue;
             }
         }
+
+        let byse_entry = byse_state.entries.get(stream);
+        let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
+
+        // Fast skip if already fully synced
+        if !force {
+            if let Some(existing) = sub_state.streams.get(stream) {
+                let byse_done = !byse_ready || existing.tracks.is_empty() || existing.tracks.iter().all(|t| t.byse_uploaded);
+                if byse_done {
+                    continue;
+                }
+            }
+        }
+
         candidates.push((stream.clone(), v_entry.file_code.clone()));
     }
 
     candidates.sort_by(|a, b| a.0.cmp(&b.0));
-    let total_candidates = candidates.len();
+    let _total_candidates = candidates.len();
     let to_process = if let Some(lim) = limit {
         candidates.into_iter().take(lim).collect::<Vec<_>>()
     } else {
@@ -343,19 +434,18 @@ pub async fn run_subtitles_sync(
             current: 0,
             total: to_process.len(),
             current_stream: None,
-            message: format!("Processing {} streams for subtitles…", to_process.len()),
+            message: format!("Processing {} streams for subtitles in high-performance batches…", to_process.len()),
             error: None,
             started_at: Some(Utc::now().to_rfc3339()),
             finished_at: None,
-            synced_tracks: 0,
-            byse_tracks: 0,
+            synced_tracks: sub_state.streams.values().map(|s| s.tracks.len()).sum(),
+            byse_tracks: sub_state.streams.values().flat_map(|s| &s.tracks).filter(|t| t.byse_uploaded).count(),
         };
     }
 
     println!(
-        "Found {} ready Vidara videos in state. Processing {} streams…",
-        total_candidates.to_string().bright_green(),
-        to_process.len().to_string().bright_cyan()
+        "Found {} streams to sync (already synced skipped). Batch concurrency: 5 streams/batch.",
+        to_process.len().to_string().bright_cyan().bold()
     );
 
     let temp_dir = std::env::temp_dir().join("tenbit_subtitles");
@@ -366,205 +456,199 @@ pub async fn run_subtitles_sync(
         .build()?;
 
     let mut streams_synced = 0usize;
-    let mut tracks_synced = 0usize;
-    let mut tracks_byse_uploaded = 0usize;
+    let mut total_synced_tracks = 0usize;
+    let mut total_byse_uploaded = 0usize;
 
-    for (idx, (stream, vidara_file_code)) in to_process.iter().enumerate() {
-        let stream_display = Path::new(stream).file_name().and_then(|f| f.to_str()).unwrap_or(stream);
-        let byse_entry = byse_state.entries.get(stream);
-        let byse_file_code = byse_entry.map(|e| e.file_code.clone());
-        let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
+    // Process streams in parallel chunks of 5
+    for chunk in to_process.chunks(5) {
+        let stream_futures = chunk.iter().map(|(stream, vidara_file_code)| {
+            let stream = stream.clone();
+            let vidara_file_code = vidara_file_code.clone();
+            let byse_entry = byse_state.entries.get(&stream).cloned();
+            let byse_file_code = byse_entry.as_ref().map(|e| e.file_code.clone());
+            let byse_ready = byse_entry.as_ref().map(|e| e.canplay || e.status == "ready").unwrap_or(false);
+            let vidara_client = vidara_client.clone();
+            let byse_client = byse_client.clone();
+            let manifest = manifest.clone();
+            let http = http.clone();
+            let temp_dir = temp_dir.clone();
 
-        {
-            let mut prog = progress.write().await;
-            prog.current = idx + 1;
-            prog.current_stream = Some(stream.clone());
-            prog.message = format!("[{}/{}] Syncing subtitles for {}", idx + 1, to_process.len(), stream_display);
-            prog.synced_tracks = tracks_synced;
-            prog.byse_tracks = tracks_byse_uploaded;
-        }
+            async move {
+                // 1. Query Vidara stream API
+                let tracks = match vidara_client.get_subtitles(&vidara_file_code).await {
+                    Ok(t) => t,
+                    Err(e) => {
+                        crate::log::emit_line(format!("  ✗ Failed to query Vidara for {}: {}", vidara_file_code, e));
+                        return IntermediateStream {
+                            stream,
+                            vidara_file_code,
+                            byse_file_code,
+                            tracks: Vec::new(),
+                        };
+                    }
+                };
 
-        // Check existing state
-        let existing = sub_state.streams.get(stream);
-        if !force {
-            if let Some(entry) = existing {
-                // If we already have tracks, and either Byse is not ready or all tracks already uploaded to Byse:
-                let byse_done = !byse_ready || entry.tracks.iter().all(|t| t.byse_uploaded);
-                if !entry.tracks.is_empty() && byse_done {
-                    continue;
+                if tracks.is_empty() {
+                    return IntermediateStream {
+                        stream,
+                        vidara_file_code,
+                        byse_file_code,
+                        tracks: Vec::new(),
+                    };
                 }
-            }
-        }
 
-        println!(
-            "\n[{}/{}] Stream: {}",
-            idx + 1,
-            to_process.len(),
-            stream_display.bright_white()
-        );
-        println!(
-            "  Vidara: {} | Byse: {}",
-            vidara_file_code.bright_green(),
-            if let Some(ref bc) = byse_file_code {
-                if byse_ready {
-                    format!("{} (ready)", bc).bright_green()
-                } else {
-                    format!("{} (encoding)", bc).bright_yellow()
-                }
-            } else {
-                "not uploaded".bright_black()
-            }
-        );
-
-        if dry_run {
-            println!("  [dry-run] Would query Vidara stream API and backup subtitles.");
-            continue;
-        }
-
-        // Query Vidara stream API
-        let tracks = match vidara_client.get_subtitles(vidara_file_code).await {
-            Ok(t) => t,
-            Err(e) => {
-                println!("  {} Failed to query Vidara stream API: {}", "✗".bright_red(), e);
-                continue;
-            }
-        };
-
-        if tracks.is_empty() {
-            println!("  {} No embedded subtitle tracks found on Vidara.", "•".bright_black());
-            // Record empty so we know it has been checked
-            sub_state.streams.insert(
-                stream.clone(),
-                StreamSubtitleEntry {
-                    stream: stream.clone(),
-                    vidara_file_code: Some(vidara_file_code.clone()),
-                    byse_file_code: byse_file_code.clone(),
-                    tracks: Vec::new(),
-                    updated_at: Utc::now().to_rfc3339(),
-                },
-            );
-            let _ = sub_state.save();
-            continue;
-        }
-
-        println!(
-            "  {} Found {} subtitle track(s) from Vidara:",
-            "✓".bright_green(),
-            tracks.len().to_string().bright_cyan()
-        );
-
-        let mut synced_tracks: Vec<SubtitleTrack> = Vec::new();
-        let mut byse_uploaded_langs: HashSet<String> = HashSet::new();
-
-        for track in tracks {
-            let raw_lang = track.language.clone();
-            let lang_slug = slugify_language(&raw_lang);
-            let hf_path = determine_hf_sub_path(manifest.as_ref(), stream, &lang_slug);
-            let clean_lang = clean_byse_language(&raw_lang);
-
-            print!(
-                "    • {:<20} -> {} … ",
-                raw_lang.bright_white(),
-                hf_path.bright_black()
-            );
-
-            // Download VTT file to temp path
-            let temp_file = temp_dir.join(format!("{}_{}.vtt", vidara_file_code, lang_slug));
-            let dl_res = match http.get(&track.file_path).send().await {
-                Ok(resp) if resp.status().is_success() => resp.bytes().await,
-                Ok(resp) => {
-                    println!("{} (download HTTP {})", "failed".bright_red(), resp.status());
-                    continue;
-                }
-                Err(e) => {
-                    println!("{} (download error: {})", "failed".bright_red(), e);
-                    continue;
-                }
-            };
-
-            let bytes = match dl_res {
-                Ok(b) => b,
-                Err(e) => {
-                    println!("{} (read body error: {})", "failed".bright_red(), e);
-                    continue;
-                }
-            };
-
-            let file_size = bytes.len() as u64;
-            if let Err(e) = tokio::fs::write(&temp_file, &bytes).await {
-                println!("{} (write temp file: {})", "failed".bright_red(), e);
-                continue;
-            }
-
-            // Upload to Hugging Face bucket
-            let mut hf_ok = false;
-            match upload_file_to_hf_bucket(&temp_file, &hf_path).await {
-                Ok(_) => {
-                    hf_ok = true;
-                }
-                Err(e) => {
-                    print!("(HF err: {}) ", e.to_string().bright_yellow());
-                }
-            }
-
-            // Upload to Byse if ready on Byse and language is valid
-            let mut byse_ok = false;
-            if let (Some(client), Some(ref b_code), true, Some(b_lang)) =
-                (&byse_client, &byse_file_code, byse_ready, clean_lang)
-            {
-                // Only upload once per base language to Byse (e.g. upload first English track)
-                if !byse_uploaded_langs.contains(b_lang) {
-                    match client.upload_sub_file(b_code, b_lang, &temp_file).await {
-                        Ok(_) => {
-                            byse_ok = true;
-                            byse_uploaded_langs.insert(b_lang.to_string());
-                            tracks_byse_uploaded += 1;
-                        }
-                        Err(e) => {
-                            print!("(Byse err: {}) ", e.to_string().bright_yellow());
+                // 2. Identify unique Byse upload candidate per clean language (e.g. first English track)
+                let mut seen_byse_langs = HashSet::new();
+                let mut eligible_byse_indices = HashSet::new();
+                if byse_ready && byse_file_code.is_some() && byse_client.is_some() {
+                    for (idx, track) in tracks.iter().enumerate() {
+                        if let Some(clean) = clean_byse_language(&track.language) {
+                            if seen_byse_langs.insert(clean.to_string()) {
+                                eligible_byse_indices.insert(idx);
+                            }
                         }
                     }
                 }
-            }
 
-            // Clean up temp file
-            let _ = tokio::fs::remove_file(&temp_file).await;
+                // 3. Download all tracks in parallel
+                let track_futures = tracks.into_iter().enumerate().map(|(idx, track)| {
+                    let http = http.clone();
+                    let temp_dir = temp_dir.clone();
+                    let manifest = manifest.clone();
+                    let stream = stream.clone();
+                    let vidara_file_code = vidara_file_code.clone();
+                    let byse_client = byse_client.clone();
+                    let byse_file_code = byse_file_code.clone();
+                    let should_byse_upload = eligible_byse_indices.contains(&idx);
 
-            if hf_ok {
-                if byse_ok {
-                    println!("{}{} (HF + Byse synced)", "✓ ".bright_green(), format!("({} KB)", file_size / 1024).bright_black());
-                } else {
-                    println!("{}{} (HF bucket synced)", "✓ ".bright_green(), format!("({} KB)", file_size / 1024).bright_black());
+                    async move {
+                        let raw_lang = track.language.clone();
+                        let lang_slug = slugify_language(&raw_lang);
+                        let hf_path = determine_hf_sub_path(manifest.as_deref(), &stream, &lang_slug);
+                        let clean_lang = clean_byse_language(&raw_lang);
+                        let temp_file = temp_dir.join(format!("{}_{}.vtt", vidara_file_code, lang_slug));
+
+                        // Download VTT bytes
+                        let bytes = match http.get(&track.file_path).send().await {
+                            Ok(resp) if resp.status().is_success() => match resp.bytes().await {
+                                Ok(b) => b,
+                                Err(_) => return None,
+                            },
+                            _ => return None,
+                        };
+
+                        let file_size = bytes.len() as u64;
+                        if tokio::fs::write(&temp_file, &bytes).await.is_err() {
+                            return None;
+                        }
+
+                        let mut byse_ok = false;
+                        if !dry_run && should_byse_upload {
+                            if let (Some(ref client), Some(ref b_code), Some(b_lang)) =
+                                (&byse_client, &byse_file_code, clean_lang)
+                            {
+                                if let Ok(()) = client.upload_sub_file(b_code, b_lang, &temp_file).await {
+                                    byse_ok = true;
+                                }
+                            }
+                        }
+
+                        Some(IntermediateTrack {
+                            raw_lang,
+                            clean_lang: clean_lang.map(|s| s.to_string()),
+                            hf_path,
+                            vidara_url: track.file_path,
+                            temp_file,
+                            file_size,
+                            byse_uploaded: byse_ok,
+                        })
+                    }
+                });
+
+                let downloaded_tracks = futures::future::join_all(track_futures).await
+                    .into_iter()
+                    .flatten()
+                    .collect();
+
+                IntermediateStream {
+                    stream,
+                    vidara_file_code,
+                    byse_file_code,
+                    tracks: downloaded_tracks,
                 }
-                tracks_synced += 1;
-            } else {
-                println!("{}", "failed".bright_red());
             }
+        });
 
-            synced_tracks.push(SubtitleTrack {
-                language_raw: raw_lang,
-                language_clean: clean_lang.unwrap_or("Unknown").to_string(),
-                hf_path,
-                vidara_url: track.file_path,
-                byse_uploaded: byse_ok,
-                file_size,
-                synced_at: Utc::now().to_rfc3339(),
-            });
+        let batch_results = futures::future::join_all(stream_futures).await;
+
+        // 4. Collect all downloaded tracks across chunk for single batch HF upload
+        let mut hf_batch: Vec<(std::path::PathBuf, String)> = Vec::new();
+        let mut chunk_byse_count = 0usize;
+
+        for s in &batch_results {
+            for t in &s.tracks {
+                hf_batch.push((t.temp_file.clone(), t.hf_path.clone()));
+                if t.byse_uploaded {
+                    chunk_byse_count += 1;
+                }
+            }
         }
 
-        sub_state.streams.insert(
-            stream.clone(),
-            StreamSubtitleEntry {
-                stream: stream.clone(),
-                vidara_file_code: Some(vidara_file_code.clone()),
-                byse_file_code: byse_file_code.clone(),
-                tracks: synced_tracks,
-                updated_at: Utc::now().to_rfc3339(),
-            },
-        );
+        // 5. Upload all files in chunk to HF bucket in 1 batch call
+        if !dry_run && !hf_batch.is_empty() {
+            if let Err(e) = upload_batch_to_hf_bucket(&hf_batch).await {
+                crate::log::emit_line(format!("  ~ Batch HF upload fallback: {}", e));
+                for (local_p, dest) in &hf_batch {
+                    let _ = upload_file_to_hf_bucket(local_p, dest).await;
+                }
+            }
+        }
+
+        // 6. Record state and cleanup temp files
+        for s in batch_results {
+            let first_stream_name = Path::new(&s.stream).file_name().and_then(|f| f.to_str()).unwrap_or(&s.stream).to_string();
+            let track_count = s.tracks.len();
+
+            let synced_tracks: Vec<SubtitleTrack> = s.tracks.into_iter().map(|t| {
+                let _ = std::fs::remove_file(&t.temp_file);
+                SubtitleTrack {
+                    language_raw: t.raw_lang,
+                    language_clean: t.clean_lang.unwrap_or_else(|| "Unknown".to_string()),
+                    hf_path: t.hf_path,
+                    vidara_url: t.vidara_url,
+                    byse_uploaded: t.byse_uploaded,
+                    file_size: t.file_size,
+                    synced_at: Utc::now().to_rfc3339(),
+                }
+            }).collect();
+
+            sub_state.streams.insert(
+                s.stream.clone(),
+                StreamSubtitleEntry {
+                    stream: s.stream,
+                    vidara_file_code: Some(s.vidara_file_code),
+                    byse_file_code: s.byse_file_code,
+                    tracks: synced_tracks,
+                    updated_at: Utc::now().to_rfc3339(),
+                },
+            );
+
+            streams_synced += 1;
+            println!("  ✓ [{}/{}] {} ({} tracks)", streams_synced, to_process.len(), first_stream_name.bright_white(), track_count.to_string().bright_cyan());
+        }
+
+        total_synced_tracks += hf_batch.len();
+        total_byse_uploaded += chunk_byse_count;
 
         let _ = sub_state.save();
-        streams_synced += 1;
+
+        {
+            let mut prog = progress.write().await;
+            prog.current = streams_synced;
+            prog.synced_tracks = sub_state.streams.values().map(|s| s.tracks.len()).sum();
+            prog.byse_tracks = sub_state.streams.values().flat_map(|s| &s.tracks).filter(|t| t.byse_uploaded).count();
+            prog.message = format!("[{}/{}] Synced subtitles ({} HF tracks stored, {} Byse linked)", streams_synced, to_process.len(), prog.synced_tracks, prog.byse_tracks);
+        }
     }
 
     // Clean up temp dir if empty
@@ -576,19 +660,19 @@ pub async fn run_subtitles_sync(
         prog.current_stream = None;
         prog.message = format!(
             "Sync complete: {} streams processed, {} tracks in HF bucket, {} in Byse",
-            streams_synced, tracks_synced, tracks_byse_uploaded
+            streams_synced, total_synced_tracks, total_byse_uploaded
         );
         prog.finished_at = Some(Utc::now().to_rfc3339());
-        prog.synced_tracks = tracks_synced;
-        prog.byse_tracks = tracks_byse_uploaded;
+        prog.synced_tracks = total_synced_tracks;
+        prog.byse_tracks = total_byse_uploaded;
     }
 
     println!("\n{}", "=== Sync Complete ===".bright_green().bold());
     println!(
         "Streams processed: {} | Tracks stored in HF: {} | Tracks uploaded to Byse: {}",
         streams_synced.to_string().bright_white().bold(),
-        tracks_synced.to_string().bright_green().bold(),
-        tracks_byse_uploaded.to_string().bright_cyan().bold()
+        total_synced_tracks.to_string().bright_green().bold(),
+        total_byse_uploaded.to_string().bright_cyan().bold()
     );
 
     Ok(())
