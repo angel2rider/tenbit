@@ -502,11 +502,12 @@ pub async fn run_subtitles_sync(
         let byse_entry = byse_state.entries.get(stream);
         let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
 
-        // Fast skip if already fully synced
+        // Skip only if already fully synced with valid tracks and English (if available)
         if !force {
             if let Some(existing) = sub_state.streams.get(stream) {
-                let byse_done = !byse_ready || existing.tracks.is_empty() || existing.tracks.iter().all(|t| t.byse_uploaded);
-                if byse_done {
+                let has_eng = existing.tracks.iter().any(|t| t.language_clean == "English");
+                // Only skip if it actually has tracks and English is present (or non-Byse), and Byse uploads completed
+                if !existing.tracks.is_empty() && has_eng && (!byse_ready || existing.tracks.iter().all(|t| t.byse_uploaded)) {
                     continue;
                 }
             }
@@ -627,15 +628,26 @@ pub async fn run_subtitles_sync(
                         let lang_slug = slugify_language(&raw_lang);
                         let hf_path = determine_hf_sub_path(manifest.as_deref(), &stream, &lang_slug);
                         let clean_lang = clean_byse_language(&raw_lang);
-                        let temp_file = temp_dir.join(format!("{}_{}.vtt", vidara_file_code, lang_slug));
+                        let temp_file = temp_dir.join(format!("{}_{}_{}.vtt", vidara_file_code, idx, lang_slug));
 
-                        // Download VTT bytes
-                        let bytes = match http.get(&track.file_path).send().await {
-                            Ok(resp) if resp.status().is_success() => match resp.bytes().await {
-                                Ok(b) => b,
-                                Err(_) => return None,
-                            },
-                            _ => return None,
+                        // Download VTT bytes with retry (up to 3 attempts)
+                        let mut bytes_opt = None;
+                        for attempt in 0..3 {
+                            if attempt > 0 {
+                                tokio::time::sleep(std::time::Duration::from_millis(300 * attempt as u64)).await;
+                            }
+                            if let Ok(resp) = http.get(&track.file_path).send().await {
+                                if resp.status().is_success() {
+                                    if let Ok(b) = resp.bytes().await {
+                                        bytes_opt = Some(b);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        let bytes = match bytes_opt {
+                            Some(b) => b,
+                            None => return None,
                         };
 
                         let file_size = bytes.len() as u64;
