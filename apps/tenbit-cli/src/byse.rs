@@ -982,11 +982,17 @@ pub async fn sync(force: bool) -> Result<String> {
         }
     }
 
-    // Normalize existing embed URLs to use the current embed domain
+    // Normalize existing embed URLs to use the current embed domain while preserving any query parameters
     for entry in state.entries.values_mut() {
-        let expected = embed_url_for(&entry.file_code);
-        if entry.embed_url != expected {
-            entry.embed_url = expected;
+        let expected_base = embed_url_for(&entry.file_code);
+        if let Some(pos) = entry.embed_url.find('?') {
+            let query = &entry.embed_url[pos..];
+            let current_base = &entry.embed_url[..pos];
+            if current_base != expected_base {
+                entry.embed_url = format!("{}{}", expected_base, query);
+            }
+        } else if entry.embed_url != expected_base {
+            entry.embed_url = expected_base;
         }
     }
 

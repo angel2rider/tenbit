@@ -221,6 +221,103 @@ pub fn clean_byse_language(raw: &str) -> Option<&'static str> {
     }
 }
 
+/// Score a subtitle track's quality/preference based on its raw name.
+/// Higher is better.
+/// Full English/SDH/Default tracks get high scores; regional (e.g. ME) and forced tracks get low scores.
+pub fn track_priority(raw: &str) -> i32 {
+    let lower = raw.trim().to_lowercase();
+    if lower.contains("forced") {
+        return 10;
+    }
+    if lower.contains("(me)") || lower.contains("middle east") {
+        return 20;
+    }
+    let mut score = 50;
+    if lower.contains("[default]") || lower.contains("(default)") {
+        score += 50;
+    } else if lower.contains("(sdh)") {
+        score += 45;
+    } else if lower.contains("(org)") || lower.contains("[org]") {
+        score += 40;
+    } else if lower.contains("(cc)") {
+        score += 35;
+    } else if lower == "english" || lower == "hindi" || lower == "tamil" || lower == "telugu" || lower == "spanish" || lower == "french" || lower == "german" {
+        score += 35;
+    }
+    score
+}
+
+/// Construct a Byse embed URL with external subtitle tracks as query parameters:
+/// `https://bysefujedu.com/e/{file_code}?c1_file={url}&c1_label={label}&c2_file=...`
+/// Sorts English as c1 if available, followed by other selected tracks.
+pub fn build_byse_embed_url(base_embed_url_or_code: &str, tracks: &[SubtitleTrack]) -> String {
+    let base = if base_embed_url_or_code.starts_with("http://") || base_embed_url_or_code.starts_with("https://") {
+        base_embed_url_or_code.split('?').next().unwrap_or(base_embed_url_or_code).to_string()
+    } else {
+        format!("{}/{}", crate::byse::embed_base(), base_embed_url_or_code)
+    };
+
+    if tracks.is_empty() {
+        return base;
+    }
+
+    // Deduplicate by clean language, picking the highest priority track per language
+    let mut best_by_lang: HashMap<String, &SubtitleTrack> = HashMap::new();
+    for track in tracks {
+        let lang = if !track.language_clean.is_empty() && track.language_clean != "Unknown" {
+            track.language_clean.clone()
+        } else {
+            clean_byse_language(&track.language_raw)
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| track.language_raw.clone())
+        };
+
+        match best_by_lang.get(&lang) {
+            Some(existing) => {
+                if track_priority(&track.language_raw) > track_priority(&existing.language_raw) {
+                    best_by_lang.insert(lang, track);
+                }
+            }
+            None => {
+                best_by_lang.insert(lang, track);
+            }
+        }
+    }
+
+    let mut selected_tracks: Vec<&SubtitleTrack> = best_by_lang.into_values().collect();
+
+    // Sort tracks: English always first (c1), then alphabetical by language
+    selected_tracks.sort_by(|a, b| {
+        let a_is_eng = a.language_clean.eq_ignore_ascii_case("English");
+        let b_is_eng = b.language_clean.eq_ignore_ascii_case("English");
+        b_is_eng.cmp(&a_is_eng).then_with(|| a.language_clean.cmp(&b.language_clean))
+    });
+
+    let mut query_params = Vec::new();
+    for (idx, track) in selected_tracks.iter().enumerate() {
+        let n = idx + 1;
+        let sub_url = if !track.vidara_url.is_empty() {
+            &track.vidara_url
+        } else {
+            continue;
+        };
+        let label = &track.language_clean;
+        query_params.push(format!(
+            "c{}_file={}&c{}_label={}",
+            n,
+            crate::byse::url_encode(sub_url),
+            n,
+            crate::byse::url_encode(label)
+        ));
+    }
+
+    if query_params.is_empty() {
+        base
+    } else {
+        format!("{}?{}", base, query_params.join("&"))
+    }
+}
+
 /// Convert raw language name to a safe slug for filenames.
 /// "English (SDH)" -> "english-sdh", "English [Default]" -> "english", "Hindi" -> "hindi"
 pub fn slugify_language(raw: &str) -> String {
@@ -387,7 +484,7 @@ pub async fn run_subtitles_sync(
         .map(std::sync::Arc::new);
 
     let vidara_state = VidaraState::load().unwrap_or_default();
-    let byse_state = ByseState::load().unwrap_or_default();
+    let mut byse_state = ByseState::load().unwrap_or_default();
     let mut sub_state = SubtitlesState::load().unwrap_or_default();
 
     let mut candidates: Vec<(String, String)> = Vec::new();
@@ -497,18 +594,22 @@ pub async fn run_subtitles_sync(
                     };
                 }
 
-                // 2. Identify unique Byse upload candidate per clean language (e.g. first English track)
-                let mut seen_byse_langs = HashSet::new();
-                let mut eligible_byse_indices = HashSet::new();
+                // 2. Identify highest-priority Byse upload candidate per clean language
+                let mut best_by_lang: HashMap<String, (usize, i32)> = HashMap::new();
                 if byse_ready && byse_file_code.is_some() && byse_client.is_some() {
                     for (idx, track) in tracks.iter().enumerate() {
                         if let Some(clean) = clean_byse_language(&track.language) {
-                            if seen_byse_langs.insert(clean.to_string()) {
-                                eligible_byse_indices.insert(idx);
+                            let prio = track_priority(&track.language);
+                            match best_by_lang.get(clean) {
+                                Some(&(_, best_prio)) if prio <= best_prio => {}
+                                _ => {
+                                    best_by_lang.insert(clean.to_string(), (idx, prio));
+                                }
                             }
                         }
                     }
                 }
+                let eligible_byse_indices: HashSet<usize> = best_by_lang.values().map(|(idx, _)| *idx).collect();
 
                 // 3. Download all tracks in parallel
                 let track_futures = tracks.into_iter().enumerate().map(|(idx, track)| {
@@ -625,13 +726,21 @@ pub async fn run_subtitles_sync(
             sub_state.streams.insert(
                 s.stream.clone(),
                 StreamSubtitleEntry {
-                    stream: s.stream,
+                    stream: s.stream.clone(),
                     vidara_file_code: Some(s.vidara_file_code),
                     byse_file_code: s.byse_file_code,
-                    tracks: synced_tracks,
+                    tracks: synced_tracks.clone(),
                     updated_at: Utc::now().to_rfc3339(),
                 },
             );
+
+            // Enrich corresponding Byse entry's embed_url with subtitle query parameters
+            if let Some(byse_entry) = byse_state.entries.get_mut(&s.stream) {
+                if byse_entry.canplay || byse_entry.status == "ready" {
+                    byse_entry.embed_url = build_byse_embed_url(&byse_entry.file_code, &synced_tracks);
+                    byse_entry.updated_at = Some(Utc::now().to_rfc3339());
+                }
+            }
 
             streams_synced += 1;
             println!("  ✓ [{}/{}] {} ({} tracks)", streams_synced, to_process.len(), first_stream_name.bright_white(), track_count.to_string().bright_cyan());
@@ -641,6 +750,7 @@ pub async fn run_subtitles_sync(
         total_byse_uploaded += chunk_byse_count;
 
         let _ = sub_state.save();
+        let _ = byse_state.save();
 
         {
             let mut prog = progress.write().await;
@@ -653,6 +763,11 @@ pub async fn run_subtitles_sync(
 
     // Clean up temp dir if empty
     let _ = std::fs::remove_dir_all(&temp_dir);
+
+    // Publish enriched Byse links to Cloudflare KV & D1
+    if !dry_run {
+        let _ = crate::byse::publish_state(&byse_state).await;
+    }
 
     {
         let mut prog = progress.write().await;
@@ -674,6 +789,55 @@ pub async fn run_subtitles_sync(
         total_synced_tracks.to_string().bright_green().bold(),
         total_byse_uploaded.to_string().bright_cyan().bold()
     );
+
+    Ok(())
+}
+
+/// Iterate through all ready entries in `byse.json`, enrich their `embed_url` with
+/// subtitle tracks from `subtitles.json`, save `byse.json`, and publish to Cloudflare KV and D1.
+pub async fn run_enrich_byse_subtitles(dry_run: bool) -> Result<()> {
+    println!("\n{}", "=== Enriching Byse Embed URLs with Subtitles ===".bright_cyan().bold());
+
+    let mut byse_state = ByseState::load().context("Failed to load Byse state")?;
+    let sub_state = SubtitlesState::load().context("Failed to load Subtitles state")?;
+
+    let mut updated_count = 0usize;
+    let mut total_with_subs = 0usize;
+
+    for (stream, byse_entry) in byse_state.entries.iter_mut() {
+        if !byse_entry.canplay && byse_entry.status != "ready" {
+            continue;
+        }
+
+        if let Some(sub_entry) = sub_state.streams.get(stream) {
+            if sub_entry.tracks.is_empty() {
+                continue;
+            }
+            total_with_subs += 1;
+            let enriched_url = build_byse_embed_url(&byse_entry.file_code, &sub_entry.tracks);
+            if byse_entry.embed_url != enriched_url {
+                byse_entry.embed_url = enriched_url;
+                byse_entry.updated_at = Some(Utc::now().to_rfc3339());
+                updated_count += 1;
+            }
+        }
+    }
+
+    println!(
+        "Found {} streams with subtitles. {} Byse embed URLs updated.",
+        total_with_subs.to_string().bright_cyan().bold(),
+        updated_count.to_string().bright_green().bold()
+    );
+
+    if !dry_run {
+        byse_state.save()?;
+        println!("Saved updated {}", crate::byse::BYSE_STATE_FILE.bright_white());
+        println!("Publishing updated Byse links to Cloudflare KV & D1…");
+        crate::byse::publish_state(&byse_state).await?;
+        println!("{}", "✓ Successfully published enriched Byse URLs to KV & D1!".bright_green().bold());
+    } else {
+        println!("{}", "[Dry run] No changes saved or published.".yellow());
+    }
 
     Ok(())
 }

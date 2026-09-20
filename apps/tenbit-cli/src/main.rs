@@ -140,6 +140,12 @@ enum SubtitlesCommand {
     },
     /// Show subtitle redundancy coverage & status across catalog
     Status,
+    /// Enrich Byse embed URLs with subtitle query parameters from subtitles.json and push to KV & D1
+    EnrichByse {
+        /// Dry run: show changes without saving or publishing
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -430,6 +436,9 @@ async fn main() -> Result<()> {
             }
             SubtitlesCommand::Status => {
                 subtitles::run_subtitles_status()?;
+            }
+            SubtitlesCommand::EnrichByse { dry_run } => {
+                subtitles::run_enrich_byse_subtitles(dry_run).await?;
             }
         },
     }

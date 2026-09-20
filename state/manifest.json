@@ -1,18 +1,10 @@
 {
   "version": 1,
-<<<<<<< Updated upstream
-  "generated_at": "2026-09-18T09:47:56.250472321+00:00",
-  "total_movies": 62,
-  "total_shows": 5,
-  "total_episodes": 536,
-  "total_size": 1528457217352,
-=======
   "generated_at": "2026-09-19T18:26:50.770285109+00:00",
   "total_movies": 62,
   "total_shows": 5,
   "total_episodes": 536,
   "total_size": 1635616081501,
->>>>>>> Stashed changes
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
