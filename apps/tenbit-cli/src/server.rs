@@ -527,6 +527,37 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             args: vec![],
         },
         CommandSpec {
+            id: "subtitles status",
+            label: "Subtitle redundancy status",
+            description: "Show coverage stats for subtitles across Hugging Face bucket & Byse.",
+            group: "Subtitles",
+            why: "Check which streams have multi-language subtitles backed up.",
+            effects: "Summarizes subtitle counts, storage bytes in HF, and Byse native tracks.",
+            cost: "Free — served from local state, no API calls.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "subtitles sync",
+            label: "Subtitle sync",
+            description: "Extract WebVTT tracks from Vidara, backup to HF bucket, and upload to Byse.",
+            group: "Subtitles",
+            why: "Ensure all streams have subtitles backed up and available on Byse.",
+            effects: "Queries Vidara stream API, stores VTT files into Hugging Face bucket, and uploads to Byse.",
+            cost: "Spends Byse and Vidara API calls.",
+            force: false,
+            confirm: false,
+            args: vec![
+                CommandArgSpec {
+                    key: "target",
+                    label: "Stream or movie title (optional)",
+                    placeholder: "Leave empty for all",
+                    required: false,
+                },
+            ],
+        },
+        CommandSpec {
             id: "vidmoly status",
             label: "Vidmoly status (legacy)",
             description: "Show account info + per-movie encode status.",
@@ -1001,6 +1032,9 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/vidara/link", post(vidara_link_handler))
         .route("/vidara/unlink", post(vidara_unlink_handler))
         .route("/vidara/remove-failed", post(vidara_remove_failed_handler))
+        .route("/subtitles/overview", get(subtitles_overview_handler))
+        .route("/subtitles/sync", post(subtitles_sync_handler))
+        .route("/subtitles/progress", get(subtitles_progress_handler))
         .with_state(state.clone());
 
     // Protect the API only if some auth method is configured.
@@ -2617,6 +2651,36 @@ fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOvervi
 
 fn build_byse_overview(state: &byse::ByseState) -> Result<VidmolyOverview> {
     let manifest = load_manifest()?;
+
+    // Invariant check: ensure no file_code is assigned to multiple streams in the overview.
+    // If state contains duplicate links, we only present each file_code on its single best matching stream.
+    let mut code_to_streams: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
+    for (stream, entry) in &state.entries {
+        code_to_streams
+            .entry(entry.file_code.as_str())
+            .or_default()
+            .push(stream.as_str());
+    }
+    let mut best_stream_for_code: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    let slot_tiers = byse::catalog_slot_tiers(&manifest);
+    for (code, streams) in code_to_streams {
+        if streams.len() == 1 {
+            best_stream_for_code.insert(code, streams[0]);
+        } else {
+            let mut ranked: Vec<&str> = streams.clone();
+            ranked.sort_by_key(|s| {
+                let s_tier = slot_tiers.get(*s).copied().unwrap_or(0);
+                let entry = state.entries.get(*s);
+                let has_iso = entry
+                    .and_then(|e| e.requested_at.as_ref())
+                    .map(|r| r.contains('T'))
+                    .unwrap_or(false);
+                (-(s_tier as i32), if has_iso { 0 } else { 1 })
+            });
+            best_stream_for_code.insert(code, ranked[0]);
+        }
+    }
+
     let movies = manifest
         .movies
         .iter()
@@ -2624,13 +2688,20 @@ fn build_byse_overview(state: &byse::ByseState) -> Result<VidmolyOverview> {
             let versions = m
                 .versions
                 .iter()
-                .map(|v| VidmolyVersionView {
-                    id: v.id.clone(),
-                    label: v.label.clone(),
-                    resolution: v.resolution.clone(),
-                    stream: v.stream.clone(),
-                    fileSize: v.fileSize,
-                    vidmoly: state.entry_for(&v.stream).cloned().map(Into::into),
+                .map(|v| {
+                    let vidmoly = state
+                        .entry_for(&v.stream)
+                        .filter(|e| best_stream_for_code.get(e.file_code.as_str()) == Some(&v.stream.as_str()))
+                        .cloned()
+                        .map(Into::into);
+                    VidmolyVersionView {
+                        id: v.id.clone(),
+                        label: v.label.clone(),
+                        resolution: v.resolution.clone(),
+                        stream: v.stream.clone(),
+                        fileSize: v.fileSize,
+                        vidmoly,
+                    }
                 })
                 .collect();
             VidmolyMovieView {
@@ -2662,15 +2733,27 @@ fn build_byse_overview(state: &byse::ByseState) -> Result<VidmolyOverview> {
                             let versions = ep
                                 .versions
                                 .iter()
-                                .map(|v| VidmolyVersionView {
-                                    id: v.id.clone(),
-                                    label: v.label.clone(),
-                                    resolution: v.resolution.clone(),
-                                    stream: v.stream.clone(),
-                                    fileSize: v.fileSize,
-                                    vidmoly: state.entry_for(&v.stream).cloned().map(Into::into),
+                                .map(|v| {
+                                    let vidmoly = state
+                                        .entry_for(&v.stream)
+                                        .filter(|e| best_stream_for_code.get(e.file_code.as_str()) == Some(&v.stream.as_str()))
+                                        .cloned()
+                                        .map(Into::into);
+                                    VidmolyVersionView {
+                                        id: v.id.clone(),
+                                        label: v.label.clone(),
+                                        resolution: v.resolution.clone(),
+                                        stream: v.stream.clone(),
+                                        fileSize: v.fileSize,
+                                        vidmoly,
+                                    }
                                 })
                                 .collect();
+                            let ep_vidmoly = state
+                                .entry_for(&ep.stream)
+                                .filter(|e| best_stream_for_code.get(e.file_code.as_str()) == Some(&ep.stream.as_str()))
+                                .cloned()
+                                .map(Into::into);
                             VidmolyEpisodeView {
                                 id: ep.id.clone(),
                                 episodeNumber: ep.episodeNumber,
@@ -2679,7 +2762,7 @@ fn build_byse_overview(state: &byse::ByseState) -> Result<VidmolyOverview> {
                                 stream: ep.stream.clone(),
                                 resolution: ep.resolution.clone(),
                                 fileSize: ep.fileSize,
-                                vidmoly: state.entry_for(&ep.stream).cloned().map(Into::into),
+                                vidmoly: ep_vidmoly,
                                 versions,
                             }
                         })
@@ -4195,6 +4278,71 @@ async fn vidara_remove_failed_handler() -> Response {
         )
             .into_response(),
     }
+}
+
+// ---------------------------------------------------------------------------
+// Subtitles
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+pub struct SubtitlesSyncRequest {
+    pub limit: Option<usize>,
+    pub stream: Option<String>,
+    pub force: Option<bool>,
+}
+
+async fn subtitles_overview_handler() -> Response {
+    match crate::subtitles::get_subtitles_overview().await {
+        Ok(overview) => Json(overview).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn subtitles_progress_handler() -> Response {
+    let prog = crate::subtitles::get_sync_progress().await;
+    Json(prog).into_response()
+}
+
+async fn subtitles_sync_handler(Json(req): Json<SubtitlesSyncRequest>) -> Response {
+    let progress = crate::subtitles::progress_handle();
+    let is_running = progress.read().await.running;
+    if is_running {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "Subtitle sync is already running" })),
+        )
+            .into_response();
+    }
+
+    let stream = req.stream.clone();
+    let limit = req.limit;
+    let force = req.force.unwrap_or(false);
+
+    tokio::spawn(async move {
+        log::emit_line(format!(
+            "▶ Subtitle sync task started (limit: {:?}, stream: {:?}, force: {})",
+            limit, stream, force
+        ));
+        if let Err(e) = crate::subtitles::run_subtitles_sync(stream.as_deref(), limit, false, force).await {
+            log::emit_line(format!("✗ Subtitle sync error: {}", e));
+            let p = crate::subtitles::progress_handle();
+            let mut prog = p.write().await;
+            prog.running = false;
+            prog.error = Some(e.to_string());
+        } else {
+            log::emit_line("✅ Subtitle sync task finished successfully".to_string());
+        }
+    });
+
+    Json(serde_json::json!({
+        "ok": true,
+        "message": "Subtitle sync started in background"
+    }))
+    .into_response()
 }
 
 // ---------------------------------------------------------------------------

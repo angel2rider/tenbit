@@ -44,6 +44,11 @@ import type {
   EncodeActionResponse,
   EncodeBulkUploadResponse,
   AnalyzeResult,
+  SubtitlesOverview,
+  SubtitleStreamItem,
+  SubtitleTrackDetail,
+  SubtitleStats,
+  SubtitleSyncProgress,
 } from './types';
 
 export type {
@@ -88,6 +93,11 @@ export type {
   EncodeActionResponse,
   EncodeBulkUploadResponse,
   AnalyzeResult,
+  SubtitlesOverview,
+  SubtitleStreamItem,
+  SubtitleTrackDetail,
+  SubtitleStats,
+  SubtitleSyncProgress,
 };
 
 export interface LogLine {
@@ -412,6 +422,15 @@ export const api = {
     request<AnalyzeResult>('/api/analyze', {
       method: 'POST',
       body: JSON.stringify(input),
+    }),
+
+  // Subtitles
+  subtitlesOverview: () => request<SubtitlesOverview>('/api/subtitles/overview'),
+  subtitlesProgress: () => request<SubtitleSyncProgress>('/api/subtitles/progress'),
+  subtitlesSync: (opts?: { limit?: number; stream?: string; force?: boolean }) =>
+    request<{ ok: boolean; message: string }>('/api/subtitles/sync', {
+      method: 'POST',
+      body: JSON.stringify(opts || {}),
     }),
 };
 

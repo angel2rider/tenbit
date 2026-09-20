@@ -122,6 +122,8 @@ impl ByseState {
     }
 
     pub fn set(&mut self, stream: String, entry: ByseEntry) {
+        // Enforce 1:1 invariant: a file_code can only belong to one stream
+        self.entries.retain(|s, e| s == &stream || e.file_code != entry.file_code);
         self.entries.insert(stream, entry);
         self.updated_at = Some(Utc::now().to_rfc3339());
     }
@@ -627,27 +629,26 @@ pub fn plan_auto_links(
     files: &[ByseFileItem],
     manifest: &Manifest,
     already_linked: &HashSet<String>,
+    already_used_codes: &HashSet<String>,
 ) -> HashMap<String, String> {
     let mut out: HashMap<String, String> = HashMap::new();
-    let mut claimed_by_movie: HashMap<String, String> = HashMap::new();
+    let mut claimed_codes: HashSet<String> = already_used_codes.clone();
 
     for file in files {
+        // Enforce 1:1 bijection: a Byse file code can only ever match one stream
+        if claimed_codes.contains(&file.file_code) {
+            continue;
+        }
         let file_tokens = normalize_tokens(&file.title);
         if file_tokens.is_empty() {
             continue;
         }
         let file_tier = resolution_tier(&file.title);
 
+        let mut matched = false;
         for movie in &manifest.movies {
-            // A file already claimed by a different movie must not be reused.
-            if let Some(owner) = claimed_by_movie.get(&file.file_code) {
-                if owner != &movie.id {
-                    continue;
-                }
-            }
-
-            // All slots for this movie, lowest resolution tier first so a
-            // 1080p encode lands on the 1080p slot instead of a 4K one.
+            // All slots for this movie, exact resolution tier match first,
+            // then closest lower resolution tier.
             let mut slots: Vec<(String, u32)> = Vec::new();
             let mut seen: HashSet<String> = HashSet::new();
             let mut push = |stream: &str, tier: u32| {
@@ -659,7 +660,15 @@ pub fn plan_auto_links(
             for v in &movie.versions {
                 push(&v.stream, resolution_tier(&v.resolution));
             }
-            slots.sort_by_key(|(_, tier)| *tier);
+            slots.sort_by_key(|(_, tier)| {
+                if file_tier == *tier {
+                    0
+                } else if file_tier > *tier {
+                    file_tier - *tier + 10
+                } else {
+                    1000 + (*tier - file_tier)
+                }
+            });
 
             for (s, slot_tier) in &slots {
                 if already_linked.contains(s) || out.contains_key(s) {
@@ -674,7 +683,11 @@ pub fn plan_auto_links(
                     continue;
                 }
                 out.insert(s.clone(), file.file_code.clone());
-                claimed_by_movie.insert(file.file_code.clone(), movie.id.clone());
+                claimed_codes.insert(file.file_code.clone());
+                matched = true;
+                break;
+            }
+            if matched {
                 break;
             }
         }
@@ -729,6 +742,89 @@ pub fn heal_wrong_resolution_links(
     healed
 }
 
+/// Remove duplicate links: each Byse file_code can only belong to ONE catalog stream.
+/// When multiple streams in state share the same file_code, rank them and keep only
+/// the single best match:
+/// 1. Resolution tier match (file tier == slot tier)
+/// 2. Title token overlap between file title and stream filename
+/// 3. Prefer explicit ISO uploads (`requested_at` with 'T') over auto-link dates
+pub fn heal_duplicate_links(
+    state: &mut ByseState,
+    manifest: &Manifest,
+    files: &[ByseFileItem],
+) -> usize {
+    let mut code_to_streams: HashMap<String, Vec<String>> = HashMap::new();
+    for (stream, entry) in &state.entries {
+        code_to_streams
+            .entry(entry.file_code.clone())
+            .or_default()
+            .push(stream.clone());
+    }
+
+    let files_by_code: HashMap<&str, &ByseFileItem> = files
+        .iter()
+        .map(|f| (f.file_code.as_str(), f))
+        .collect();
+
+    let slot_tiers = catalog_slot_tiers(manifest);
+    let mut healed = 0usize;
+
+    for (file_code, streams) in code_to_streams {
+        if streams.len() <= 1 {
+            continue;
+        }
+
+        let file_item = files_by_code.get(file_code.as_str());
+        let file_title = file_item.map(|f| f.title.as_str()).unwrap_or("");
+        let file_tokens = normalize_tokens(file_title);
+        let file_tier = resolution_tier(file_title);
+
+        let mut ranked = streams.clone();
+        ranked.sort_by_key(|s| {
+            let s_tier = slot_tiers.get(s.as_str()).copied().unwrap_or(0);
+            let tier_diff = if file_tier > 0 && s_tier > 0 {
+                (file_tier as i32 - s_tier as i32).abs()
+            } else {
+                10
+            };
+
+            let s_tokens = normalize_tokens(s);
+            let token_overlap = if !file_tokens.is_empty() {
+                file_tokens.iter().filter(|t| s_tokens.contains(t)).count() as i32
+            } else {
+                0
+            };
+
+            let entry = state.entries.get(s);
+            let has_iso = entry
+                .and_then(|e| e.requested_at.as_ref())
+                .map(|r| r.contains('T'))
+                .unwrap_or(false);
+
+            (
+                tier_diff,
+                -token_overlap,
+                if has_iso { 0 } else { 1 },
+            )
+        });
+
+        let winner = ranked[0].clone();
+        for s in &ranked[1..] {
+            println!(
+                "  heal: unlink duplicate stream {} (file_code {}) in favor of {}",
+                s, file_code, winner
+            );
+            state.entries.remove(s);
+            healed += 1;
+        }
+    }
+
+    if healed > 0 {
+        state.updated_at = Some(Utc::now().to_rfc3339());
+    }
+    healed
+}
+
 pub async fn sync(force: bool) -> Result<String> {
     let client = ByseClient::new()?;
     let mut state = ByseState::load().unwrap_or_default();
@@ -756,11 +852,13 @@ pub async fn sync(force: bool) -> Result<String> {
 
     // Heal links left behind by the old matcher (a 1080p encode sitting on a
     // 4K slot) before re-matching.
-    let healed = heal_wrong_resolution_links(&mut state, &manifest, &files);
+    let healed_res = heal_wrong_resolution_links(&mut state, &manifest, &files);
+    let healed_dupes = heal_duplicate_links(&mut state, &manifest, &files);
+    let healed = healed_res + healed_dupes;
     if healed > 0 {
         println!(
             "{}",
-            format!("Unlinked {} resolution-mismatched entr{}.", healed, if healed == 1 { "y" } else { "ies" }).bright_yellow()
+            format!("Unlinked {} mismatched/duplicate entr{}.", healed, if healed == 1 { "y" } else { "ies" }).bright_yellow()
         );
     }
 
@@ -768,7 +866,8 @@ pub async fn sync(force: bool) -> Result<String> {
     // the single source of truth for the matching rules — the heal pass above
     // and this linker therefore can never disagree about a link.
     let already_linked: HashSet<String> = state.entries.keys().cloned().collect();
-    let plan = plan_auto_links(&files, &manifest, &already_linked);
+    let already_used_codes: HashSet<String> = state.entries.values().map(|e| e.file_code.clone()).collect();
+    let plan = plan_auto_links(&files, &manifest, &already_linked, &already_used_codes);
 
     let mut auto_linked = 0;
     for (stream, file_code) in &plan {
@@ -1478,7 +1577,8 @@ mod tests {
         .map(|s| s.to_string())
         .collect();
 
-        let plan = plan_auto_links(&files, &manifest, &linked);
+        let used_codes: HashSet<String> = HashSet::new();
+        let plan = plan_auto_links(&files, &manifest, &linked, &used_codes);
         println!("PLAN ({} new links):", plan.len());
         for (s, c) in &plan {
             println!("   {} -> {}", c, &s[..s.len().min(70)]);
@@ -1494,6 +1594,112 @@ mod tests {
             "Drishyam 3",
             "Drishyam.3.2026.2160p.mkv"
         ));
+    }
+
+    #[test]
+    fn heal_duplicate_links_removes_mismatched_slot() {
+        let mut state = ByseState::default();
+        let s_4k = "Avengers Endgame 2019 2160p HDR BluRay 10Bit DDP5.1 Hindi - AAC7.1 English x265 ESUBS Tigole.mkv";
+        let s_1080p = "Avengers-Endgame (2019) IMAX 1080p 10bit DSNP WEB-DL Org DDP 5.1 Hindi-English Atmos H.265-TombDoc.mkv";
+
+        state.entries.insert(
+            s_4k.to_string(),
+            ByseEntry {
+                file_code: "vsw9g7ebyjnh".to_string(),
+                embed_url: "https://bysefujedu.com/e/vsw9g7ebyjnh".to_string(),
+                status: "ready".to_string(),
+                canplay: true,
+                requested_at: Some("2026-09-18T12:45:44.018836855+00:00".to_string()),
+                updated_at: None,
+                checked_at: None,
+            },
+        );
+        state.entries.insert(
+            s_1080p.to_string(),
+            ByseEntry {
+                file_code: "vsw9g7ebyjnh".to_string(),
+                embed_url: "https://bysefujedu.com/e/vsw9g7ebyjnh".to_string(),
+                status: "ready".to_string(),
+                canplay: true,
+                requested_at: Some("2026-09-18 13:14:46".to_string()),
+                updated_at: None,
+                checked_at: None,
+            },
+        );
+
+        let manifest: Manifest = serde_json::from_value(serde_json::json!({
+            "version": 1,
+            "generated_at": "2026-09-20T00:00:00Z",
+            "total_movies": 1,
+            "total_size": 0,
+            "movies": [{
+                "id": "Avengers.Endgame.2019",
+                "title": "Avengers: Endgame",
+                "year": 2019,
+                "duration": 10800,
+                "resolution": "3840x1608",
+                "codec": "hevc",
+                "bitrate": 5000000,
+                "fps": 24.0,
+                "hdr": true,
+                "dolbyVision": false,
+                "container": "mkv",
+                "fileSize": 10000000000u64,
+                "stream": s_4k,
+                "audioTracks": [],
+                "subtitleTracks": [],
+                "badges": [],
+                "versions": [
+                    {
+                        "id": "2160p",
+                        "label": "4K HDR",
+                        "resolution": "3840x1608",
+                        "stream": s_4k,
+                        "fileSize": 10000000000u64,
+                        "codec": "hevc",
+                        "container": "mkv",
+                        "bitrate": 5000000,
+                        "fps": 24.0,
+                        "hdr": true,
+                        "dolbyVision": false,
+                        "audioTracks": [],
+                        "subtitleTracks": [],
+                        "badges": []
+                    },
+                    {
+                        "id": "1080p",
+                        "label": "1080p",
+                        "resolution": "1920x1080",
+                        "stream": s_1080p,
+                        "fileSize": 5000000000u64,
+                        "codec": "hevc",
+                        "container": "mkv",
+                        "bitrate": 2500000,
+                        "fps": 24.0,
+                        "hdr": false,
+                        "dolbyVision": false,
+                        "audioTracks": [],
+                        "subtitleTracks": [],
+                        "badges": []
+                    }
+                ]
+            }],
+            "shows": []
+        })).unwrap();
+
+        let files = vec![ByseFileItem {
+            file_code: "vsw9g7ebyjnh".to_string(),
+            title: "Avengers Endgame 2019 2160p HDR BluRay 10Bit DDP5 1 Hindi - AAC7 1 English x265 ESUBS Tigole".to_string(),
+            canplay: Some(serde_json::json!(1)),
+            length: None,
+            uploaded: Some("2026-09-18 13:14:46".to_string()),
+        }];
+
+        let healed = heal_duplicate_links(&mut state, &manifest, &files);
+        assert_eq!(healed, 1);
+        assert_eq!(state.entries.len(), 1);
+        assert!(state.entries.contains_key(s_4k));
+        assert!(!state.entries.contains_key(s_1080p));
     }
 }
 

@@ -103,9 +103,23 @@ const SCENARIOS: Scenario[] = [
     sub: 'Push cached Byse status to live site — zero API calls',
     command: 'byse publish',
   },
+  {
+    id: 'subtitles-status',
+    icon: '💬',
+    title: 'Subtitle Coverage',
+    sub: 'Check multi-language subtitle tracks backed up to HF & Byse',
+    command: 'subtitles status',
+  },
+  {
+    id: 'subtitles-sync',
+    icon: '⚡',
+    title: 'Sync Subtitles',
+    sub: 'Extract from Vidara, backup to HF bucket, and upload to Byse',
+    command: 'subtitles sync',
+  },
 ];
 
-const GROUP_ORDER = ['Library', 'Vidara', 'Byse', 'Diagnostics', 'Trailers', 'Vidmoly'];
+const GROUP_ORDER = ['Library', 'Vidara', 'Byse', 'Subtitles', 'Diagnostics', 'Trailers', 'Vidmoly'];
 
 export default function Dashboard({
   status,

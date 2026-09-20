@@ -9,6 +9,7 @@ import MovieEditor from './components/MovieEditor';
 import ShowEditor from './components/ShowEditor';
 import { ByseView, VidaraView } from './components/EncodeProviderView';
 import Analyze from './components/Analyze';
+import SubtitlesView from './components/SubtitlesView';
 import { formatBytes } from './lib/format';
 import { parseHash, buildHash, getSavedRoute, setUrlHash, type View } from './lib/router';
 
@@ -183,6 +184,7 @@ export default function App() {
               ['movies', 'Library'],
               ['vidara', 'Vidara'],
               ['byse', 'Byse'],
+              ['subtitles', 'Subtitles'],
               ['analyze', 'Analyze'],
             ] as const).map(([v, label]) => (
               <button
@@ -227,6 +229,7 @@ export default function App() {
             {view === 'movies' && <Movies onOpen={openMovie} onOpenShow={openShow} />}
             {view === 'vidara' && <VidaraView />}
             {(view === 'byse' || view === 'vidmoly') && <ByseView />}
+            {view === 'subtitles' && <SubtitlesView />}
             {view === 'analyze' && <Analyze />}
             {view === 'editor' && selectedMovieId && (
               <MovieEditor

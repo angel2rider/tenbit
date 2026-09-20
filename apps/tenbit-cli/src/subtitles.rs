@@ -94,6 +94,73 @@ impl SubtitlesState {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SubtitleSyncProgress {
+    pub running: bool,
+    pub current: usize,
+    pub total: usize,
+    pub current_stream: Option<String>,
+    pub message: String,
+    pub error: Option<String>,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+    pub synced_tracks: usize,
+    pub byse_tracks: usize,
+}
+
+static SUBTITLE_PROGRESS: std::sync::OnceLock<std::sync::Arc<tokio::sync::RwLock<SubtitleSyncProgress>>> = std::sync::OnceLock::new();
+
+pub fn progress_handle() -> std::sync::Arc<tokio::sync::RwLock<SubtitleSyncProgress>> {
+    SUBTITLE_PROGRESS.get_or_init(|| std::sync::Arc::new(tokio::sync::RwLock::new(SubtitleSyncProgress::default()))).clone()
+}
+
+pub async fn get_sync_progress() -> SubtitleSyncProgress {
+    let p = progress_handle();
+    let res = p.read().await.clone();
+    res
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubtitleLanguageCount {
+    pub language: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubtitleStats {
+    pub total_streams_probed: usize,
+    pub streams_with_subtitles: usize,
+    pub total_hf_tracks: usize,
+    pub total_byse_tracks: usize,
+    pub total_bytes: u64,
+    pub last_updated: Option<String>,
+    pub top_languages: Vec<SubtitleLanguageCount>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubtitleStreamItem {
+    pub stream: String,
+    pub title: String,
+    pub media_type: String, // "movie" | "show"
+    pub resolution: String,
+    pub file_size: u64,
+    pub vidara_file_code: Option<String>,
+    pub byse_file_code: Option<String>,
+    pub byse_ready: bool,
+    pub tracks_count: usize,
+    pub byse_tracks_count: usize,
+    pub languages: Vec<String>,
+    pub tracks: Vec<SubtitleTrack>,
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubtitlesOverview {
+    pub stats: SubtitleStats,
+    pub streams: Vec<SubtitleStreamItem>,
+    pub progress: SubtitleSyncProgress,
+}
+
 /// Normalize language name to standard Byse-accepted language label.
 pub fn clean_byse_language(raw: &str) -> Option<&'static str> {
     let lower = raw.trim().to_lowercase();
@@ -268,6 +335,23 @@ pub async fn run_subtitles_sync(
         candidates
     };
 
+    let progress = progress_handle();
+    {
+        let mut prog = progress.write().await;
+        *prog = SubtitleSyncProgress {
+            running: true,
+            current: 0,
+            total: to_process.len(),
+            current_stream: None,
+            message: format!("Processing {} streams for subtitles…", to_process.len()),
+            error: None,
+            started_at: Some(Utc::now().to_rfc3339()),
+            finished_at: None,
+            synced_tracks: 0,
+            byse_tracks: 0,
+        };
+    }
+
     println!(
         "Found {} ready Vidara videos in state. Processing {} streams…",
         total_candidates.to_string().bright_green(),
@@ -290,6 +374,15 @@ pub async fn run_subtitles_sync(
         let byse_entry = byse_state.entries.get(stream);
         let byse_file_code = byse_entry.map(|e| e.file_code.clone());
         let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
+
+        {
+            let mut prog = progress.write().await;
+            prog.current = idx + 1;
+            prog.current_stream = Some(stream.clone());
+            prog.message = format!("[{}/{}] Syncing subtitles for {}", idx + 1, to_process.len(), stream_display);
+            prog.synced_tracks = tracks_synced;
+            prog.byse_tracks = tracks_byse_uploaded;
+        }
 
         // Check existing state
         let existing = sub_state.streams.get(stream);
@@ -477,6 +570,19 @@ pub async fn run_subtitles_sync(
     // Clean up temp dir if empty
     let _ = std::fs::remove_dir_all(&temp_dir);
 
+    {
+        let mut prog = progress.write().await;
+        prog.running = false;
+        prog.current_stream = None;
+        prog.message = format!(
+            "Sync complete: {} streams processed, {} tracks in HF bucket, {} in Byse",
+            streams_synced, tracks_synced, tracks_byse_uploaded
+        );
+        prog.finished_at = Some(Utc::now().to_rfc3339());
+        prog.synced_tracks = tracks_synced;
+        prog.byse_tracks = tracks_byse_uploaded;
+    }
+
     println!("\n{}", "=== Sync Complete ===".bright_green().bold());
     println!(
         "Streams processed: {} | Tracks stored in HF: {} | Tracks uploaded to Byse: {}",
@@ -486,6 +592,158 @@ pub async fn run_subtitles_sync(
     );
 
     Ok(())
+}
+
+/// Build complete subtitle catalog overview for the admin panel UI.
+pub async fn get_subtitles_overview() -> Result<SubtitlesOverview> {
+    let sub_state = SubtitlesState::load().unwrap_or_default();
+    let vidara_state = VidaraState::load().unwrap_or_default();
+    let byse_state = ByseState::load().unwrap_or_default();
+    let manifest = read_manifest("manifest.json")
+        .or_else(|_| read_manifest("state/manifest.json"))
+        .or_else(|_| read_manifest("/opt/tenbit/manifest.json"))
+        .ok();
+
+    let mut items = Vec::new();
+
+    if let Some(ref m) = manifest {
+        // Collect movies
+        for movie in &m.movies {
+            let mut movie_streams = Vec::new();
+            if !movie.stream.is_empty() {
+                movie_streams.push((movie.stream.clone(), movie.resolution.clone(), movie.fileSize));
+            }
+            for v in &movie.versions {
+                if !movie_streams.iter().any(|(s, _, _)| s == &v.stream) {
+                    movie_streams.push((v.stream.clone(), v.resolution.clone(), v.fileSize));
+                }
+            }
+
+            for (stream, resolution, file_size) in movie_streams {
+                let vidara_entry = vidara_state.entries.get(&stream);
+                let byse_entry = byse_state.entries.get(&stream);
+                let sub_entry = sub_state.streams.get(&stream);
+
+                let vidara_code = vidara_entry.map(|e| e.file_code.clone());
+                let byse_code = byse_entry.map(|e| e.file_code.clone());
+                let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
+
+                let tracks = sub_entry.map(|e| e.tracks.clone()).unwrap_or_default();
+                let tracks_count = tracks.len();
+                let byse_tracks_count = tracks.iter().filter(|t| t.byse_uploaded).count();
+                let languages = tracks.iter().map(|t| t.language_clean.clone()).collect();
+                let updated_at = sub_entry.map(|e| e.updated_at.clone());
+
+                items.push(SubtitleStreamItem {
+                    stream,
+                    title: format!("{} ({})", movie.title, movie.year),
+                    media_type: "movie".to_string(),
+                    resolution,
+                    file_size,
+                    vidara_file_code: vidara_code,
+                    byse_file_code: byse_code,
+                    byse_ready,
+                    tracks_count,
+                    byse_tracks_count,
+                    languages,
+                    tracks,
+                    updated_at,
+                });
+            }
+        }
+
+        // Collect TV show episodes
+        for show in &m.shows {
+            for season in &show.seasons {
+                for ep in &season.episodes {
+                    let mut ep_streams = Vec::new();
+                    if !ep.stream.is_empty() {
+                        ep_streams.push((ep.stream.clone(), ep.resolution.clone(), ep.fileSize));
+                    }
+                    for v in &ep.versions {
+                        if !ep_streams.iter().any(|(s, _, _)| s == &v.stream) {
+                            ep_streams.push((v.stream.clone(), v.resolution.clone(), v.fileSize));
+                        }
+                    }
+
+                    for (stream, resolution, file_size) in ep_streams {
+                        let vidara_entry = vidara_state.entries.get(&stream);
+                        let byse_entry = byse_state.entries.get(&stream);
+                        let sub_entry = sub_state.streams.get(&stream);
+
+                        let vidara_code = vidara_entry.map(|e| e.file_code.clone());
+                        let byse_code = byse_entry.map(|e| e.file_code.clone());
+                        let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
+
+                        let tracks = sub_entry.map(|e| e.tracks.clone()).unwrap_or_default();
+                        let tracks_count = tracks.len();
+                        let byse_tracks_count = tracks.iter().filter(|t| t.byse_uploaded).count();
+                        let languages = tracks.iter().map(|t| t.language_clean.clone()).collect();
+                        let updated_at = sub_entry.map(|e| e.updated_at.clone());
+
+                        items.push(SubtitleStreamItem {
+                            stream,
+                            title: format!("{} S{:02}E{:02} · {}", show.title, season.seasonNumber, ep.episodeNumber, ep.title),
+                            media_type: "show".to_string(),
+                            resolution,
+                            file_size,
+                            vidara_file_code: vidara_code,
+                            byse_file_code: byse_code,
+                            byse_ready,
+                            tracks_count,
+                            byse_tracks_count,
+                            languages,
+                            tracks,
+                            updated_at,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    // Sort items: items with tracks first, then items with vidara code, then alphabetically
+    items.sort_by(|a, b| {
+        let a_score = if a.tracks_count > 0 { 2 } else if a.vidara_file_code.is_some() { 1 } else { 0 };
+        let b_score = if b.tracks_count > 0 { 2 } else if b.vidara_file_code.is_some() { 1 } else { 0 };
+        b_score.cmp(&a_score).then_with(|| a.title.cmp(&b.title))
+    });
+
+    let total_streams_probed = sub_state.streams.len();
+    let streams_with_subtitles = sub_state.streams.values().filter(|s| !s.tracks.is_empty()).count();
+    let total_hf_tracks: usize = sub_state.streams.values().map(|s| s.tracks.len()).sum();
+    let total_byse_tracks: usize = sub_state.streams.values().flat_map(|s| &s.tracks).filter(|t| t.byse_uploaded).count();
+    let total_bytes: u64 = sub_state.streams.values().flat_map(|s| &s.tracks).map(|t| t.file_size).sum();
+
+    let mut lang_map: HashMap<String, usize> = HashMap::new();
+    for entry in sub_state.streams.values() {
+        for track in &entry.tracks {
+            *lang_map.entry(track.language_clean.clone()).or_insert(0) += 1;
+        }
+    }
+    let mut top_languages: Vec<SubtitleLanguageCount> = lang_map
+        .into_iter()
+        .map(|(language, count)| SubtitleLanguageCount { language, count })
+        .collect();
+    top_languages.sort_by(|a, b| b.count.cmp(&a.count));
+
+    let stats = SubtitleStats {
+        total_streams_probed,
+        streams_with_subtitles,
+        total_hf_tracks,
+        total_byse_tracks,
+        total_bytes,
+        last_updated: sub_state.updated_at.clone(),
+        top_languages,
+    };
+
+    let progress = get_sync_progress().await;
+
+    Ok(SubtitlesOverview {
+        stats,
+        streams: items,
+        progress,
+    })
 }
 
 /// Print comprehensive summary of subtitles across catalog.

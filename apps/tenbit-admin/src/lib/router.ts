@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'movies' | 'vidara' | 'byse' | 'vidmoly' | 'analyze' | 'editor' | 'show-editor';
+export type View = 'dashboard' | 'movies' | 'vidara' | 'byse' | 'vidmoly' | 'analyze' | 'subtitles' | 'editor' | 'show-editor';
 
 export interface RouteInfo {
   view: View;
@@ -44,7 +44,7 @@ export function parseHash(hashStr?: string): RouteInfo {
   } else if (rawView === 'show-editor' || rawView === 'show') {
     view = 'show-editor';
     id = segments[1] ? decodeURIComponent(segments[1]) : (params.id || null);
-  } else if (['dashboard', 'movies', 'vidara', 'byse', 'vidmoly', 'analyze'].includes(rawView)) {
+  } else if (['dashboard', 'movies', 'vidara', 'byse', 'vidmoly', 'analyze', 'subtitles'].includes(rawView)) {
     view = (rawView === 'vidmoly' ? 'byse' : rawView) as View;
   }
 
