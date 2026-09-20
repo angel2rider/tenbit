@@ -34,65 +34,90 @@ use std::process::Stdio;
 use crate::hf::HfClient;
 
 /// The three state files that define the catalog. Kept in lockstep.
-pub const STATE_FILES: [&str; 3] = ["manifest.json", "overrides.json", "vidmoly.json"];
+pub const STATE_FILES: [&str; 6] = [
+    "manifest.json",
+    "overrides.json",
+    "vidmoly.json",
+    "byse.json",
+    "vidara.json",
+    "subtitles.json",
+];
 
 fn bucket() -> String {
     std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string())
 }
 
-/// Pull the latest shared state (overrides.json, vidmoly.json) from the
-/// bucket into the current directory. Best-effort and non-destructive: a
-/// file that doesn't exist in the bucket yet (first sync ever) leaves the
-/// local copy untouched; a network failure logs a warning and keeps going.
+/// Pull the latest shared state from the bucket into the current directory.
+/// Best-effort and non-destructive.
 pub async fn pull_state_from_bucket() -> Result<()> {
     let token = match std::env::var("HF_TOKEN") {
         Ok(t) => t,
         Err(_) => return Ok(()), // no token -> nothing to pull (e.g. tests)
     };
-    let hf = HfClient::new(&token, &bucket())?;
-
-    for name in STATE_FILES {
-        // manifest.json is rebuilt every sync; only overrides + vidmoly are
-        // shared *inputs*. Pulling the manifest would be pointless.
-        if name == "manifest.json" {
-            continue;
+    let bucket = bucket();
+    let client = match HfClient::new(&token, &bucket) {
+        Ok(c) => c,
+        Err(e) => {
+            println!(
+                "    ~ State pull skipped ({})",
+                e.to_string().bright_black()
+            );
+            return Ok(());
         }
-        match hf.download_bytes(name).await {
+    };
+
+    let mut pulled = 0usize;
+    for name in &STATE_FILES[1..] {
+        match client.download_bytes(name).await {
             Ok(Some(bytes)) => {
                 if let Err(e) = std::fs::write(name, &bytes) {
                     println!(
-                        "    ~ Failed to write pulled {}: {}",
+                        "    ~ Failed to write local {}: {}",
                         name.bright_yellow(),
                         e.to_string().bright_black()
                     );
+                } else {
+                    pulled += 1;
                 }
             }
-            Ok(None) => { /* not in bucket yet — keep local */ }
+            Ok(None) => {} // file doesn't exist in bucket yet — fine
             Err(e) => {
                 println!(
-                    "    ~ Couldn't pull {} from bucket: {}",
+                    "    ~ Could not pull {} from bucket: {}",
                     name.bright_yellow(),
                     e.to_string().bright_black()
                 );
             }
         }
     }
+    if pulled > 0 {
+        println!(
+            "    {} Pulled {} shared state file(s) from bucket",
+            "✓".bright_green(),
+            pulled.to_string().bright_white()
+        );
+    }
     Ok(())
 }
 
-/// Push the three state files from the current directory into the bucket so
-/// every machine shares the same data. Uploads go through the `hf` CLI
-/// (`hf buckets cp`, Xet) — the same path trailer uploads already use.
+/// Push state files from the current directory into the bucket.
 /// Best-effort: failures are logged, never fatal.
 pub async fn push_state_to_bucket() -> Result<()> {
     let bucket = bucket();
+    let mut pushed = 0usize;
     for name in STATE_FILES {
         if !Path::new(name).exists() {
             continue;
         }
         let dest = format!("hf://buckets/{}/{}", bucket, name);
-        let status = tokio::process::Command::new("hf")
-            .args(["buckets", "cp", name, &dest])
+        let mut cmd = tokio::process::Command::new("hf");
+        cmd.args(["buckets", "cp", name, &dest]);
+        if let Ok(token) = std::env::var("HF_TOKEN") {
+            if !token.trim().is_empty() {
+                cmd.args(["--token", token.trim()]);
+            }
+        }
+        let status = cmd
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -104,15 +129,17 @@ pub async fn push_state_to_bucket() -> Result<()> {
                 name.bright_yellow(),
                 status.to_string().bright_black()
             );
+        } else {
+            pushed += 1;
         }
     }
-    println!(
-        "    {} State files pushed to bucket ({} / {} / {})",
-        "✓".bright_green(),
-        "manifest.json".bright_white(),
-        "overrides.json".bright_white(),
-        "vidmoly.json".bright_white()
-    );
+    if pushed > 0 {
+        println!(
+            "    {} Pushed {} state file(s) to bucket",
+            "✓".bright_green(),
+            pushed.to_string().bright_white()
+        );
+    }
     Ok(())
 }
 

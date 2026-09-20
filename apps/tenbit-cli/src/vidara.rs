@@ -233,6 +233,24 @@ pub struct RawVideoListItem {
     pub uploaded: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VidaraSubtitleItem {
+    #[serde(default)]
+    pub id: Option<u64>,
+    pub language: String,
+    pub file_path: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawVidaraStreamResponse {
+    #[serde(default)]
+    pub filecode: Option<String>,
+    #[serde(default)]
+    pub default_sub_lang: Option<String>,
+    #[serde(default)]
+    pub subtitles: Option<Vec<VidaraSubtitleItem>>,
+}
+
 // ---------------------------------------------------------------------------
 // Vidara Client
 // ---------------------------------------------------------------------------
@@ -352,6 +370,30 @@ impl VidaraClient {
             anyhow::bail!("Failed to delete video: HTTP {}", resp.status());
         }
         Ok(())
+    }
+
+    pub async fn get_subtitles(&self, file_code: &str) -> Result<Vec<VidaraSubtitleItem>> {
+        let url = "https://vidara.so/api/stream";
+        let body = serde_json::json!({
+            "filecode": file_code,
+            "device": "web"
+        });
+        let resp = self.client
+            .post(url)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+            .json(&body)
+            .send()
+            .await
+            .with_context(|| format!("Failed to request subtitles from Vidara stream API for {}", file_code))?;
+
+        if !resp.status().is_success() {
+            anyhow::bail!("Vidara stream API returned HTTP {} for {}", resp.status(), file_code);
+        }
+
+        let data: RawVidaraStreamResponse = resp.json().await
+            .with_context(|| format!("Failed to parse Vidara stream response for {}", file_code))?;
+
+        Ok(data.subtitles.unwrap_or_default())
     }
 }
 

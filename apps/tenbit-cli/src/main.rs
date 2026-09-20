@@ -15,6 +15,7 @@ mod trailer;
 mod d1;
 mod state_backup;
 mod remover;
+mod subtitles;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -113,6 +114,32 @@ enum Commands {
         #[command(subcommand)]
         command: VidmolyCommand,
     },
+    /// Manage subtitles (extract from Vidara, backup to Hugging Face bucket, link to Byse)
+    Subtitles {
+        #[command(subcommand)]
+        command: SubtitlesCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum SubtitlesCommand {
+    /// Sync subtitles from Vidara -> Hugging Face bucket -> Byse
+    Sync {
+        /// Optional stream path or movie title filter
+        #[arg(short, long)]
+        stream: Option<String>,
+        /// Max number of streams to process
+        #[arg(short, long)]
+        limit: Option<usize>,
+        /// Dry run: simulate without uploading
+        #[arg(long)]
+        dry_run: bool,
+        /// Force re-sync even if already synced
+        #[arg(short, long)]
+        force: bool,
+    },
+    /// Show subtitle redundancy coverage & status across catalog
+    Status,
 }
 
 #[derive(Subcommand)]
@@ -165,6 +192,21 @@ enum ByseCommand {
     },
     /// Remove failed Byse entries so they can be re-queued
     RemoveFailed,
+    /// Sync subtitles from Vidara into Hugging Face bucket and Byse
+    SyncSubs {
+        /// Optional stream path or movie title filter
+        #[arg(short, long)]
+        stream: Option<String>,
+        /// Max number of streams to process
+        #[arg(short, long)]
+        limit: Option<usize>,
+        /// Dry run: simulate without uploading
+        #[arg(long)]
+        dry_run: bool,
+        /// Force re-sync even if already synced
+        #[arg(short, long)]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -351,6 +393,9 @@ async fn main() -> Result<()> {
                 byse::run_queue(movies, limit, max_size).await?;
             }
             ByseCommand::RemoveFailed => byse::run_remove_failed().await?,
+            ByseCommand::SyncSubs { stream, limit, dry_run, force } => {
+                subtitles::run_subtitles_sync(stream.as_deref(), limit, dry_run, force).await?;
+            }
         },
         Commands::Vidara { command } => match command {
             VidaraCommand::Status => vidara::run_status().await?,
@@ -377,6 +422,14 @@ async fn main() -> Result<()> {
             VidmolyCommand::PruneFailed => vidmoly::run_prune_failed().await?,
             VidmolyCommand::MarkReady { movie } => {
                 vidmoly::run_mark_ready(movie.as_deref()).await?;
+            }
+        },
+        Commands::Subtitles { command } => match command {
+            SubtitlesCommand::Sync { stream, limit, dry_run, force } => {
+                subtitles::run_subtitles_sync(stream.as_deref(), limit, dry_run, force).await?;
+            }
+            SubtitlesCommand::Status => {
+                subtitles::run_subtitles_status()?;
             }
         },
     }

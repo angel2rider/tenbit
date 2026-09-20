@@ -360,6 +360,50 @@ impl ByseClient {
         }
         Ok(None)
     }
+
+    pub async fn upload_sub_file(&self, file_code: &str, sub_lang: &str, file_path: &std::path::Path) -> Result<()> {
+        let url = format!("{}/upload/sub", BYSE_API_BASE);
+        let bytes = tokio::fs::read(file_path).await
+            .with_context(|| format!("Failed to read subtitle file {}", file_path.display()))?;
+        let filename = file_path.file_name()
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_else(|| "subtitle.vtt".to_string());
+        let part = reqwest::multipart::Part::bytes(bytes)
+            .file_name(filename)
+            .mime_str("text/vtt")?;
+        let form = reqwest::multipart::Form::new()
+            .text("key", self.key.clone())
+            .text("file_code", file_code.to_string())
+            .text("sub_lang", sub_lang.to_string())
+            .part("sub_file", part);
+        let resp = self.client.post(&url).multipart(form).send().await?;
+        let body: serde_json::Value = resp.json().await?;
+        if body.get("status").and_then(|s| s.as_i64()) == Some(200) {
+            Ok(())
+        } else {
+            let msg = body.get("msg").and_then(|m| m.as_str()).unwrap_or("Unknown error");
+            anyhow::bail!("Byse upload/sub failed: {}", msg)
+        }
+    }
+
+    pub async fn upload_sub_url(&self, file_code: &str, sub_lang: &str, sub_url: &str) -> Result<()> {
+        let url = format!(
+            "{}/upload/sub?key={}&file_code={}&sub_lang={}&sub_url={}",
+            BYSE_API_BASE,
+            self.key,
+            file_code,
+            url_encode(sub_lang),
+            url_encode(sub_url)
+        );
+        let resp = self.client.get(&url).send().await?;
+        let body: serde_json::Value = resp.json().await?;
+        if body.get("status").and_then(|s| s.as_i64()) == Some(200) {
+            Ok(())
+        } else {
+            let msg = body.get("msg").and_then(|m| m.as_str()).unwrap_or("Unknown error");
+            anyhow::bail!("Byse upload/sub failed: {}", msg)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
