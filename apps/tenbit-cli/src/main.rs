@@ -146,6 +146,15 @@ enum SubtitlesCommand {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Ingest external subtitles for items with missing or bitmap subtitles (fallback pipeline)
+    Fallback {
+        /// Optional stream path or title filter (omit for all missing items)
+        #[arg(short, long)]
+        stream: Option<String>,
+        /// Force re-ingestion even if subtitles already exist
+        #[arg(short, long)]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -439,6 +448,9 @@ async fn main() -> Result<()> {
             }
             SubtitlesCommand::EnrichByse { dry_run } => {
                 subtitles::run_enrich_byse_subtitles(dry_run).await?;
+            }
+            SubtitlesCommand::Fallback { stream, force } => {
+                subtitles::run_external_fallback(stream.as_deref(), force).await?;
             }
         },
     }

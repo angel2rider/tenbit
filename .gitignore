@@ -39,6 +39,7 @@ npm-debug.log*
 manifest.json
 
 # State backups (committed on every sync — keep these tracked)
+state/*.json
 !state/manifest.json
 
 # Runtime state written into the CLI working dir (Mac launchd / VPS).

@@ -580,7 +580,7 @@ pub async fn run_subtitles_sync(
 
             async move {
                 // 1. Query Vidara stream API
-                let tracks = match vidara_client.get_subtitles(&vidara_file_code).await {
+                let mut tracks = match vidara_client.get_subtitles(&vidara_file_code).await {
                     Ok(t) => t,
                     Err(e) => {
                         crate::log::emit_line(format!("  ✗ Failed to query Vidara for {}: {}", vidara_file_code, e));
@@ -592,6 +592,28 @@ pub async fn run_subtitles_sync(
                         };
                     }
                 };
+
+                // Automatic Fallback: If Vidara has 0 subtitles (e.g. source has PGS/VobSub bitmap subtitles),
+                // automatically invoke the external subtitle ingestion pipeline.
+                if tracks.is_empty() {
+                    let fallback_candidates = [
+                        "/opt/tenbit/tools/external_subtitles_pipeline.py",
+                        "tools/external_subtitles_pipeline.py",
+                    ];
+                    if let Some(script) = fallback_candidates.iter().find(|p| std::path::Path::new(p).exists()) {
+                        crate::log::emit_line(format!("  ⚡ 0 subtitles for {} — triggering external fallback pipeline…", vidara_file_code));
+                        let mut cmd = tokio::process::Command::new("python3");
+                        cmd.args([script, "--stream", &stream]);
+                        if let Ok(st) = cmd.status().await {
+                            if st.success() {
+                                // Re-query Vidara stream API after external fallback ingestion
+                                if let Ok(new_tracks) = vidara_client.get_subtitles(&vidara_file_code).await {
+                                    tracks = new_tracks;
+                                }
+                            }
+                        }
+                    }
+                }
 
                 if tracks.is_empty() {
                     return IntermediateStream {
@@ -1058,3 +1080,35 @@ pub fn run_subtitles_status() -> Result<()> {
     println!();
     Ok(())
 }
+
+/// Trigger the external subtitles fallback pipeline script (`tools/external_subtitles_pipeline.py`).
+/// Used for movies/shows where source MKVs have bitmap subtitles (PGS/VobSub) or 0 extracted subtitles in Vidara.
+pub async fn run_external_fallback(stream_filter: Option<&str>, force: bool) -> Result<()> {
+    println!("\n{}", "=== External Subtitle Fallback Pipeline ===".bright_cyan().bold());
+
+    let fallback_candidates = [
+        "/opt/tenbit/tools/external_subtitles_pipeline.py",
+        "tools/external_subtitles_pipeline.py",
+    ];
+    let script = fallback_candidates.iter().find(|p| std::path::Path::new(p).exists())
+        .context("External subtitles pipeline script not found (tools/external_subtitles_pipeline.py)")?;
+
+    let mut cmd = tokio::process::Command::new("python3");
+    cmd.arg(script);
+    if let Some(filter) = stream_filter {
+        cmd.args(["--stream", filter]);
+    }
+    if force {
+        cmd.arg("--force");
+    }
+
+    let status = cmd.status().await
+        .context("Failed to spawn external subtitles pipeline (python3)")?;
+
+    if !status.success() {
+        anyhow::bail!("External subtitles pipeline exited with error status {}", status);
+    }
+
+    Ok(())
+}
+

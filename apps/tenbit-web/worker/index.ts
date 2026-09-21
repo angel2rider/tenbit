@@ -285,7 +285,7 @@ export default {
     // GET /api/subtitles/* - Proxy WebVTT subtitle files from HF bucket
     if (path.startsWith("/api/subtitles/")) {
       const subPath = path.replace("/api/subtitles/", "");
-      return handleSubtitle(subPath, env);
+      return handleSubtitle(subPath, env, request);
     }
 
     // --- Fallback: Serve static assets (React SPA) ---
@@ -1227,16 +1227,47 @@ async function handleImage(rawPath: string, env: Env): Promise<Response> {
   }
 }
 
-async function handleSubtitle(rawPath: string, env: Env): Promise<Response> {
+function vttToSrt(vtt: string): string {
+  // Remove WEBVTT header and any leading notes/metadata
+  let s = vtt.replace(/^WEBVTT[^\n\r]*(\r?\n)+/, "");
+  // Replace VTT timestamp format (00:00:00.000) with SRT format (00:00:00,000)
+  s = s.replace(/(\d{2}:\d{2}:\d{2})\.(\d{3})/g, "$1,$2");
+  return s.trim() + "\n";
+}
+
+async function handleSubtitle(rawPath: string, env: Env, request?: Request): Promise<Response> {
   try {
     const subPath = decodeURIComponent(rawPath).trim();
+    console.log(`[SUBTITLE_REQUEST] path=${subPath} UA=${request?.headers.get("user-agent")} IP=${request?.headers.get("cf-connecting-ip")}`);
+    const isSrt = subPath.toLowerCase().endsWith(".srt");
     const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
     const fullPath = subPath.startsWith("subtitles/") ? subPath : `subtitles/${subPath}`;
-    const url = bucketUrl(bucket, fullPath);
 
-    const response = await fetch(url, {
+    let response = await fetch(bucketUrl(bucket, fullPath), {
       headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
     });
+
+    // If SRT was requested and not directly stored, fetch the VTT and convert
+    if (!response.ok && isSrt) {
+      const vttPath = fullPath.replace(/\.srt$/i, ".vtt");
+      response = await fetch(bucketUrl(bucket, vttPath), {
+        headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+      });
+      if (response.ok) {
+        const vttText = await response.text();
+        const srtText = vttToSrt(vttText);
+        return new Response(srtText, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+            "Cache-Control": "public, max-age=604800, s-maxage=604800",
+          },
+        });
+      }
+    }
+
     if (!response.ok) {
       return new Response(`Subtitle not found: ${response.status}`, {
         status: response.status,
@@ -1246,7 +1277,7 @@ async function handleSubtitle(rawPath: string, env: Env): Promise<Response> {
     return new Response(response.body, {
       status: 200,
       headers: {
-        "Content-Type": "text/vtt; charset=utf-8",
+        "Content-Type": isSrt ? "text/plain; charset=utf-8" : "text/vtt; charset=utf-8",
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
         "Cache-Control": "public, max-age=604800, s-maxage=604800",
