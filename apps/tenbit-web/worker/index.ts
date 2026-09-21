@@ -270,6 +270,24 @@ export default {
       return handleTmdbImage(imagePath);
     }
 
+    // OPTIONS /api/subtitles/* - CORS preflight for embed players
+    if (request.method === "OPTIONS" && path.startsWith("/api/subtitles/")) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          "Access-Control-Allow-Headers": "*",
+        },
+      });
+    }
+
+    // GET /api/subtitles/* - Proxy WebVTT subtitle files from HF bucket
+    if (path.startsWith("/api/subtitles/")) {
+      const subPath = path.replace("/api/subtitles/", "");
+      return handleSubtitle(subPath, env);
+    }
+
     // --- Fallback: Serve static assets (React SPA) ---
     // Add privacy/security headers on top of the static asset responses: the
     // Referer header would otherwise reveal this site's origin to any third
@@ -1206,6 +1224,36 @@ async function handleImage(rawPath: string, env: Env): Promise<Response> {
     });
   } catch (error) {
     return new Response(`Image error: ${error}`, { status: 500 });
+  }
+}
+
+async function handleSubtitle(rawPath: string, env: Env): Promise<Response> {
+  try {
+    const subPath = decodeURIComponent(rawPath).trim();
+    const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
+    const fullPath = subPath.startsWith("subtitles/") ? subPath : `subtitles/${subPath}`;
+    const url = bucketUrl(bucket, fullPath);
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+    });
+    if (!response.ok) {
+      return new Response(`Subtitle not found: ${response.status}`, {
+        status: response.status,
+      });
+    }
+
+    return new Response(response.body, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/vtt; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        "Cache-Control": "public, max-age=604800, s-maxage=604800",
+      },
+    });
+  } catch (error) {
+    return new Response(`Subtitle error: ${error}`, { status: 500 });
   }
 }
 

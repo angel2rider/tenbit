@@ -297,7 +297,14 @@ pub fn build_byse_embed_url(base_embed_url_or_code: &str, tracks: &[SubtitleTrac
     for (idx, track) in selected_tracks.iter().enumerate() {
         let n = idx + 1;
         let sub_url = if !track.vidara_url.is_empty() {
-            &track.vidara_url
+            track.vidara_url.clone()
+        } else if !track.hf_path.is_empty() {
+            let rel_path = track
+                .hf_path
+                .strip_prefix("subtitles/")
+                .unwrap_or(&track.hf_path)
+                .trim_start_matches('/');
+            format!("https://tenbit.dpdns.org/api/subtitles/{}", rel_path)
         } else {
             continue;
         };
@@ -305,7 +312,7 @@ pub fn build_byse_embed_url(base_embed_url_or_code: &str, tracks: &[SubtitleTrac
         query_params.push(format!(
             "c{}_file={}&c{}_label={}",
             n,
-            crate::byse::url_encode(sub_url),
+            crate::byse::url_encode(&sub_url),
             n,
             crate::byse::url_encode(label)
         ));
