@@ -1,0 +1,48 @@
+name: Nightly Catalog & State Backup
+
+on:
+  schedule:
+    # 03:00 UTC every day
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup-and-health:
+    name: VPS Health Check & State Redundancy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Connect to VPS & Download State Files
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh state
+          printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          echo "🩺 Checking service status on VPS..."
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "systemctl is-active tenbit.service"
+
+          echo "📥 Pulling state files from VPS..."
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/*.json" state/ || true
+          ls -lh state/
+
+      - name: Commit State Backup to GitHub
+        run: |
+          git config user.name "tenbit-backup-bot"
+          git config user.email "bot@tenbit.local"
+
+          # Only commit if files actually changed
+          git add state/*.json
+          if git diff --cached --quiet; then
+            echo "ℹ️ No state changes detected. Backup is up to date."
+          else
+            git commit -m "chore(backup): automated nightly state snapshot [skip ci]"
+            git push origin HEAD:state-backups --force
+            echo "✅ State snapshot pushed to state-backups branch."
+          fi

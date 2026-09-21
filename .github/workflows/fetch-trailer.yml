@@ -1,0 +1,115 @@
+name: Fetch Trailer (Cloud)
+
+on:
+  workflow_dispatch:
+    inputs:
+      movie:
+        description: 'Movie title (e.g. "Dune: Part Two")'
+        required: true
+        type: string
+      url:
+        description: 'YouTube trailer URL'
+        required: true
+        type: string
+      resync_manifest:
+        description: 'Trigger manifest trailer update on VPS after upload'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  fetch-trailer:
+    name: Download, Compress & Upload Trailer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install --upgrade yt-dlp huggingface_hub
+
+      - name: Process Trailer
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          MOVIE_TITLE: ${{ inputs.movie }}
+          YOUTUBE_URL: ${{ inputs.url }}
+        run: |
+          # 1. Slugify movie name
+          SLUG=$(echo "$MOVIE_TITLE" \
+            | tr '[:upper:]' '[:lower:]' \
+            | sed 's/[ :.‐-][ :.‐-]*/-/g' \
+            | sed 's/[^a-z0-9-]//g' \
+            | sed 's/--*/-/g' \
+            | sed 's/^-//;s/-$//')
+          
+          if [ -z "$SLUG" ]; then
+            SLUG="trailer-$(date +%s)"
+          fi
+          
+          echo "🎬 Processing trailer for: $MOVIE_TITLE (slug: $SLUG)"
+          mkdir -p /tmp/trailers
+          RAW_FILE="/tmp/trailers/${SLUG}_raw.mp4"
+          COMP_FILE="/tmp/trailers/${SLUG}.mp4"
+
+          # 2. Download via yt-dlp (up to 1080p, MP4)
+          echo "⬇️ Downloading from YouTube..."
+          yt-dlp \
+            -f "bestvideo[height<=1080]+bestaudio/best[height<=1080]" \
+            --merge-output-format mp4 \
+            --output "$RAW_FILE" \
+            --no-playlist \
+            --no-warnings \
+            "$YOUTUBE_URL"
+
+          # 3. Compress with ffmpeg
+          echo "🗜️ Compressing with ffmpeg (CRF 23, 1080p, AAC)..."
+          ffmpeg -y -i "$RAW_FILE" \
+            -c:v libx264 -preset medium -crf 23 \
+            -vf "scale='min(1920,iw)':min'(1080,ih)':force_original_aspect_ratio=decrease" \
+            -c:a aac -b:a 128k \
+            -movflags +faststart \
+            "$COMP_FILE"
+
+          # 4. Upload to Hugging Face bucket
+          echo "☁️ Uploading to HF bucket: trailers/${SLUG}.mp4..."
+          python3 -c "
+          from huggingface_hub import HfApi
+          import os
+
+          token = os.environ['HF_TOKEN']
+          bucket = os.environ['HF_BUCKET']
+          api = HfApi(token=token)
+
+          api.upload_file(
+              path_or_fileobj='$COMP_FILE',
+              path_in_repo='trailers/${SLUG}.mp4',
+              repo_id=bucket,
+              repo_type='bucket',
+          )
+          print('✅ Upload complete: trailers/${SLUG}.mp4')
+          "
+
+      - name: Trigger VPS Resync (Optional)
+        if: ${{ inputs.resync_manifest }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
+            mkdir -p ~/.ssh
+            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+            echo "🔄 Refreshing trailer status on VPS..."
+            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && /opt/tenbit/tenbit trailers" || true
+          fi

@@ -1,0 +1,75 @@
+name: Build & Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/tenbit-cli/**'
+      - 'apps/tenbit-admin/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Cross-Compile & Deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: 'package-lock.json'
+
+      - name: Install dependencies & build Admin UI
+        run: |
+          npm ci
+          npm --workspace=apps/tenbit-admin run build
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Install musl-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/tenbit-cli -> target
+
+      - name: Compile Tenbit Binary (x86_64 MUSL)
+        run: |
+          cd apps/tenbit-cli
+          cargo build --release --target x86_64-unknown-linux-musl
+
+      - name: Setup SSH & Deploy to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          echo "🚀 Transferring release binary to $VPS_HOST..."
+          scp -i ~/.ssh/id_rsa apps/tenbit-cli/target/x86_64-unknown-linux-musl/release/tenbit "$VPS_USER@$VPS_HOST:/tmp/tenbit-new"
+
+          echo "🔄 Installing binary and restarting tenbit.service..."
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sudo mv /tmp/tenbit-new /opt/tenbit/tenbit && sudo chmod +x /opt/tenbit/tenbit && sudo systemctl restart tenbit.service"
+
+          echo "🩺 Checking service status..."
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "systemctl is-active tenbit.service"
+          echo "✨ Successfully deployed to VPS!"

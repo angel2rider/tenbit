@@ -1,0 +1,171 @@
+name: Video Transcoder (>15GB Bypass)
+
+on:
+  workflow_dispatch:
+    inputs:
+      stream_path:
+        description: 'Relative path in HF bucket (e.g. movies/Movie.2024/Movie.2160p.mkv)'
+        required: true
+        type: string
+      max_height:
+        description: 'Target vertical resolution (e.g. 1080 or 720)'
+        required: false
+        default: '1080'
+        type: string
+      crf:
+        description: 'CRF compression factor (18-28, default 21)'
+        required: false
+        default: '21'
+        type: string
+      preset:
+        description: 'ffmpeg encoding preset (faster, fast, medium)'
+        required: false
+        default: 'faster'
+        type: string
+      output_filename:
+        description: 'Custom output filename (leave empty for auto-generated {name}.1080p.mkv)'
+        required: false
+        type: string
+
+jobs:
+  transcode:
+    name: Transcode & Downscale Video
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # 6 hours max
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free Runner Disk Space (Expand to ~45GB SSD)
+        run: |
+          echo "🧹 Cleaning pre-installed developer runtimes to free up SSD space..."
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          echo "Disk space after cleanup:"
+          df -h /
+
+      - name: Setup Python & Install Dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg jq
+          pip install --upgrade huggingface_hub requests
+
+      - name: Download Source from Hugging Face Bucket
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          STREAM_PATH: ${{ inputs.stream_path }}
+        run: |
+          python3 -c "
+          import os, sys, requests
+          from huggingface_hub import HfApi
+
+          token = os.environ['HF_TOKEN']
+          bucket = os.environ['HF_BUCKET']
+          stream = os.environ['STREAM_PATH'].strip()
+
+          api = HfApi(token=token)
+          encoded_path = requests.utils.quote(stream)
+          resolve_url = f'https://huggingface.co/buckets/{bucket}/resolve/{encoded_path}?download=true'
+
+          print(f'🔗 Resolving CDN stream URL: {stream}')
+          r = requests.get(resolve_url, headers={'Authorization': f'Bearer {token}'}, allow_redirects=False)
+          if r.status_code != 302:
+              print(f'❌ Failed to resolve URL, status: {r.status_code}')
+              sys.exit(1)
+
+          cdn_url = r.headers['Location']
+          print('⬇️ Downloading source media via high-speed CDN pipe...')
+
+          # Stream download to /tmp/source_video with progress
+          with requests.get(cdn_url, stream=True) as stream_req:
+              stream_req.raise_for_status()
+              total_size = int(stream_req.headers.get('content-length', 0))
+              downloaded = 0
+              with open('/tmp/source_video.mkv', 'wb') as f:
+                  for chunk in stream_req.iter_content(chunk_size=10*1024*1024): # 10MB chunks
+                      f.write(chunk)
+                      downloaded += len(chunk)
+                      if total_size > 0:
+                          pct = (downloaded / total_size) * 100
+                          mb = downloaded / (1024 * 1024)
+                          sys.stdout.write(f'\r  Downloaded: {mb:.1f} MB ({pct:.1f}%)')
+                          sys.stdout.flush()
+
+          print('\n✅ Source download complete!')
+          "
+          ls -lh /tmp/source_video.mkv
+
+      - name: Execute ffmpeg Transcoding
+        env:
+          MAX_HEIGHT: ${{ inputs.max_height }}
+          CRF: ${{ inputs.crf }}
+          PRESET: ${{ inputs.preset }}
+        run: |
+          echo "🎬 Starting ffmpeg multi-core encoding..."
+          echo "   Target max height: ${MAX_HEIGHT}p | CRF: ${CRF} | Preset: ${PRESET}"
+          
+          # Encode video track, keep all audio tracks (transcode audio to AAC stereo if needed, or copy)
+          # We copy audio and subtitles to preserve multi-language tracks!
+          ffmpeg -y -i /tmp/source_video.mkv \
+            -vf "scale='min(1920,iw)':min'(${MAX_HEIGHT},ih)':force_original_aspect_ratio=decrease" \
+            -c:v libx264 -crf "$CRF" -preset "$PRESET" \
+            -c:a copy \
+            -c:s copy \
+            /tmp/transcoded_video.mkv
+
+          ORIG_SIZE=$(stat -c%s /tmp/source_video.mkv)
+          NEW_SIZE=$(stat -c%s /tmp/transcoded_video.mkv)
+          ORIG_GB=$(echo "scale=2; $ORIG_SIZE / 1073741824" | bc)
+          NEW_GB=$(echo "scale=2; $NEW_SIZE / 1073741824" | bc)
+          echo "📊 Results: Original: ${ORIG_GB} GB -> Transcoded: ${NEW_GB} GB"
+
+          # Verify it is under 15 GB
+          MAX_BYTES=16106127360 # 15 GB
+          if [ "$NEW_SIZE" -gt "$MAX_BYTES" ]; then
+            echo "❌ Transcoded file (${NEW_GB} GB) is still over 15 GB limit!"
+            exit 1
+          fi
+          echo "✅ Transcoded file is under 15 GB limit (ready for Byse & Vidara)."
+
+      - name: Upload Compressed Video to Hugging Face Bucket
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          STREAM_PATH: ${{ inputs.stream_path }}
+          CUSTOM_NAME: ${{ inputs.output_filename }}
+        run: |
+          python3 -c "
+          import os
+          from huggingface_hub import HfApi
+
+          token = os.environ['HF_TOKEN']
+          bucket = os.environ['HF_BUCKET']
+          stream = os.environ['STREAM_PATH'].strip()
+          custom = os.environ.get('CUSTOM_NAME', '').strip()
+
+          if custom:
+              dest_path = f'transcodes/{custom}'
+          else:
+              basename = os.path.basename(stream)
+              stem, _ = os.path.splitext(basename)
+              dirname = os.path.dirname(stream)
+              dest_path = f'{dirname}/{stem}.1080p.mkv' if dirname else f'transcodes/{stem}.1080p.mkv'
+
+          print(f'☁️ Uploading transcoded video to {dest_path}...')
+          api = HfApi(token=token)
+          api.upload_file(
+              path_or_fileobj='/tmp/transcoded_video.mkv',
+              path_in_repo=dest_path,
+              repo_id=bucket,
+              repo_type='bucket',
+          )
+          print(f'✅ Successfully uploaded to HF bucket: {dest_path}')
+          "
