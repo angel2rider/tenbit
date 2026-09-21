@@ -70,6 +70,8 @@ def get_clean_basename(path_str: str) -> str:
     path = urllib.parse.unquote(parsed.path)
     return Path(path).name
 
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
 def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) -> bool:
     """
     Attempt episode-by-episode extraction via remotezip (HTTP Range requests).
@@ -87,8 +89,10 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
     work_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        with RemoteZip(url) as rz:
+        headers = {"User-Agent": USER_AGENT}
+        with RemoteZip(url, headers=headers) as rz:
             all_files = rz.namelist()
+
             print(f"📦 Archive contains {len(all_files)} total items.")
 
             # Filter relevant video and subtitle tracks
@@ -163,6 +167,7 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
     aria_cmd = [
         "aria2c",
+        f"--user-agent={USER_AGENT}",
         "-x", "16",
         "-s", "16",
         "-j", "16",
