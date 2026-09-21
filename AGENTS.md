@@ -19,9 +19,8 @@
 
 ## 3. Video Upload Limits & Providers
 - **File Size Limit**: Files queued for Byse or Vidara encodes must not exceed **15 GB**.
-- **Heavy Media Transcoding (>15 GB)**:
-  - Use `.github/workflows/transcode.yml` to downscale/compress >15 GB 4K source files on an ephemeral runner down to ~8–12 GB before uploading.
 - **Providers**:
   - **Vidara** (`vidara.to`): Supports multi-audio tracks and subtitles.
   - **Byse** (`byse.sx`): Clean playback, faster, no native subtitles/multi-audio tracks.
+
 
