@@ -57,23 +57,95 @@ export default function RemoteIngestModal({
     }
   }, [isOpen, fetchRuns]);
 
-  // Try to automatically suggest a target folder when the user pastes a URL
+  const parsedItems = useMemo(() => {
+    const lines = url
+      .replace(/,/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) return [];
+
+    const baseTarget = targetFolder.trim().replace(/^\/+|\/+$/g, '');
+    const showRoot = baseTarget.replace(/\/Season\s+\d+$/i, '');
+    const isShow = showRoot.toLowerCase().includes('show') || baseTarget.includes('/Season') || lines.length > 1;
+
+    return lines.map((line, idx) => {
+      let customTarget: string | undefined;
+      let actualUrl = line;
+
+      if (line.includes('->')) {
+        const parts = line.split('->');
+        actualUrl = parts[0].trim();
+        customTarget = parts[1].trim().replace(/^\/+|\/+$/g, '');
+      } else if (line.includes(' | ')) {
+        const parts = line.split(' | ');
+        actualUrl = parts[0].trim();
+        customTarget = parts[1].trim().replace(/^\/+|\/+$/g, '');
+      }
+
+      let cleanName = '';
+      try {
+        const u = new URL(actualUrl);
+        const segments = u.pathname.split('/');
+        cleanName = decodeURIComponent(segments[segments.length - 1] || '');
+      } catch {
+        cleanName = actualUrl.split('/').pop() || actualUrl;
+      }
+
+      let target = baseTarget;
+      let seasonNum: number | undefined;
+
+      if (customTarget) {
+        target = customTarget;
+      } else if (isShow) {
+        const seasonMatch = cleanName.match(/(?:[._\s-]|^)(?:s|season)[._\s]*(\d+)/i);
+        if (seasonMatch) {
+          seasonNum = parseInt(seasonMatch[1], 10);
+          target = `${showRoot}/Season ${seasonNum < 10 ? '0' + seasonNum : seasonNum}`;
+        } else {
+          const baseMatch = baseTarget.match(/Season\s+(\d+)$/i);
+          const startNum = baseMatch ? parseInt(baseMatch[1], 10) : 1;
+          const assigned = startNum + idx;
+          seasonNum = assigned;
+          target = `${showRoot}/Season ${assigned < 10 ? '0' + assigned : assigned}`;
+        }
+      } else if (lines.length > 1 && baseTarget === 'movies') {
+        const cleanStem = cleanName.replace(/\.(mkv|mp4|zip|rar|7z|avi)$/i, '');
+        target = `movies/${cleanStem}`;
+      }
+
+      return {
+        url: actualUrl,
+        cleanName: cleanName || `File ${idx + 1}`,
+        target: target || 'hf-root',
+        seasonNum,
+      };
+    });
+  }, [url, targetFolder]);
+
+  // Try to automatically suggest a target folder when the user pastes URLs
   const handleUrlChange = (newUrl: string) => {
     setUrl(newUrl);
     if (!targetFolder && newUrl.trim()) {
       try {
-        const u = new URL(newUrl);
+        const firstLine = newUrl.split('\n').map(l => l.trim()).find(l => l.length > 0) || '';
+        const cleanFirst = firstLine.split('->')[0].trim();
+        const u = new URL(cleanFirst);
         const parts = u.pathname.split('/');
         const last = decodeURIComponent(parts[parts.length - 1] || '');
         if (last) {
-          // Remove archive extension
           const cleanStem = last.replace(/\.(zip|rar|7z|tar|gz|mkv|mp4|avi)$/i, '');
-          // If looks like a TV show (contains S01, Season 1, etc.)
           const seasonMatch = cleanStem.match(/(.*?)[._\s]+(?:s|season)[._\s]*(\d+)/i);
+          const linesCount = newUrl.split('\n').filter(l => l.trim()).length;
           if (seasonMatch) {
             const showTitle = seasonMatch[1].replace(/[._]/g, ' ').trim();
             const sNum = parseInt(seasonMatch[2], 10);
-            setTargetFolder(`shows/${showTitle}/Season ${sNum < 10 ? '0' + sNum : sNum}`);
+            if (linesCount > 1) {
+              setTargetFolder(`shows/${showTitle}`);
+            } else {
+              setTargetFolder(`shows/${showTitle}/Season ${sNum < 10 ? '0' + sNum : sNum}`);
+            }
           } else {
             const movieTitle = cleanStem.replace(/[._]/g, ' ').trim();
             setTargetFolder(`movies/${movieTitle}`);
@@ -240,21 +312,74 @@ export default function RemoteIngestModal({
           {/* Ingest Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-warm mb-1.5">
-                Direct Download URL <span className="text-accent">*</span>
-              </label>
-              <input
-                type="url"
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium text-warm">
+                  Direct Download URL(s) <span className="text-accent">*</span>
+                </label>
+                {parsedItems.length > 1 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold text-accent-light">
+                    ⚡ Batch Mode ({parsedItems.length} seasons detected)
+                  </span>
+                )}
+              </div>
+              <textarea
                 required
-                placeholder="https://example.com/movie.mkv or season.zip"
+                rows={parsedItems.length > 1 ? Math.min(parsedItems.length + 1, 6) : 3}
+                placeholder={"https://example.com/Show.S01.zip\nhttps://example.com/Show.S02.zip\nhttps://example.com/Show.S03.zip\n(paste 1 link or multiple season links, one per line)"}
                 value={url}
                 onChange={(e) => handleUrlChange(e.target.value)}
-                className="input text-sm w-full font-mono text-xs"
+                className="input text-sm w-full font-mono text-xs leading-relaxed resize-y"
               />
               <p className="mt-1 text-[11px] text-warm-subtle">
-                Supports movie files (.mkv, .mp4) or season archives (.zip, .rar, .7z) up to 60+ GB.
+                {parsedItems.length > 1 ? (
+                  <span>
+                    ⚡ All <strong>{parsedItems.length} seasons</strong> will download, stream-unzip, and upload sequentially in <strong>1 single runner run</strong>, saving runner minutes and keeping SSD storage under 5 GB!
+                  </span>
+                ) : (
+                  <span>
+                    Paste a direct movie URL or season archive (.zip, .rar, .7z). You can paste multiple links (one per line) to process an entire show in one run.
+                  </span>
+                )}
               </p>
             </div>
+
+            {/* Multi-Season Ingest Schedule Preview */}
+            {parsedItems.length > 1 && (
+              <div className="rounded-2xl border border-accent/30 bg-black/40 p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-accent-light">
+                  <span className="flex items-center gap-1.5">
+                    <span>📋</span>
+                    <span>Multi-Season Ingest Schedule (1 Runner Execution)</span>
+                  </span>
+                  <span className="text-[10px] bg-accent/20 rounded-md px-2 py-0.5">
+                    {parsedItems.length} seasons
+                  </span>
+                </div>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {parsedItems.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between text-[11px] rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-1.5"
+                    >
+                      <div className="flex items-center gap-2 truncate max-w-[280px]">
+                        <span className="text-accent-light font-mono font-bold text-[10px]">
+                          #{idx + 1}
+                        </span>
+                        <span className="truncate font-mono text-warm font-medium">
+                          {item.cleanName}
+                        </span>
+                      </div>
+                      <span className="text-accent-light shrink-0 font-mono text-[10px] bg-white/[0.04] px-2 py-0.5 rounded">
+                        ➔ {item.target}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-warm-subtle leading-tight pt-1">
+                  💡 Real-time unzipping progress, MB/s decompression speed, and ETAs will be streamed live in the GitHub Actions runner log.
+                </p>
+              </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -281,25 +406,27 @@ export default function RemoteIngestModal({
               <input
                 type="text"
                 required
-                placeholder="e.g. movies/Gladiator II (2024) or shows/Loki/Season 01"
+                placeholder="e.g. movies/Gladiator II (2024) or shows/Loki or shows/Loki/Season 01"
                 value={targetFolder}
                 onChange={(e) => setTargetFolder(e.target.value)}
                 className="input text-sm w-full font-mono text-xs"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-warm mb-1.5">
-                Custom Filename Override <span className="text-warm-subtle">(Optional)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Inception.2010.1080p.mkv (leave blank to auto-detect)"
-                value={customFilename}
-                onChange={(e) => setCustomFilename(e.target.value)}
-                className="input text-sm w-full text-xs font-mono"
-              />
-            </div>
+            {parsedItems.length <= 1 && (
+              <div>
+                <label className="block text-xs font-medium text-warm mb-1.5">
+                  Custom Filename Override <span className="text-warm-subtle">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Inception.2010.1080p.mkv (leave blank to auto-detect)"
+                  value={customFilename}
+                  onChange={(e) => setCustomFilename(e.target.value)}
+                  className="input text-sm w-full text-xs font-mono"
+                />
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-6 pt-1">
               <label className="flex items-center gap-2 cursor-pointer text-xs text-warm">
@@ -327,12 +454,17 @@ export default function RemoteIngestModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-accent px-6 py-3 font-semibold text-white transition-all duration-300 hover:bg-accent-light disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-accent px-6 py-3 font-semibold text-white transition-all duration-300 hover:bg-accent-light disabled:opacity-50 shadow-lg shadow-accent/20"
               >
                 {loading ? (
                   <>
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
                     Dispatching Runner…
+                  </>
+                ) : parsedItems.length > 1 ? (
+                  <>
+                    <span>🚀</span>
+                    Launch Batch Ingest Runner ({parsedItems.length} Seasons in 1 Run)
                   </>
                 ) : (
                   <>

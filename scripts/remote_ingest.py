@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """
 Remote Media Ingest Helper for Tenbit (GitHub Actions Runner)
-Downloads direct media links via aria2c or stream-extracts large 60GB season ZIPs
+Downloads direct media links via aria2c or stream-extracts large 60GB+ season ZIPs
 file-by-file to conserve runner disk space, and uploads directly to Hugging Face bucket.
+
+Supports:
+- Multi-link batch ingestion (entire shows across multiple seasons in a single run)
+- Real-time unzipping/extraction progress reporting (percentage, speed in MB/s, ETA, and overall progress)
+- Automatic disk cleanup between seasons to keep peak usage under ~5 GB
 """
 
 import os
 import sys
+import re
 import argparse
 import subprocess
 import shutil
@@ -22,6 +28,9 @@ MEDIA_EXTENSIONS = {
     ".srt", ".vtt", ".sub", ".idx", ".nfo"
 }
 
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+SEASON_REGEX = re.compile(r'(?:[._\s-]|^)(?:s|season)[._\s]*(\d+)', re.IGNORECASE)
+
 def format_bytes(bytes_num):
     """Format bytes into human-readable representation."""
     if bytes_num is None:
@@ -32,10 +41,38 @@ def format_bytes(bytes_num):
         bytes_num /= 1024.0
     return f"{bytes_num:.1f} PB"
 
+def format_duration(seconds: float) -> str:
+    """Format seconds into readable 02m 15s format."""
+    seconds = int(max(seconds, 0))
+    if seconds < 60:
+        return f"{seconds}s"
+    m, s = divmod(seconds, 60)
+    if m < 60:
+        return f"{m}m {s:02d}s"
+    h, m = divmod(m, 60)
+    return f"{h}h {m:02d}m"
+
+def print_disk_space():
+    """Log remaining and used disk space on the runner SSD."""
+    try:
+        total, used, free = shutil.disk_usage("/")
+        print(f"💾 Runner SSD Space: Free {format_bytes(free)} / Total {format_bytes(total)} (Used {format_bytes(used)})", flush=True)
+    except Exception:
+        pass
+
+def cleanup_temp_dirs():
+    """Remove any temporary folders to ensure runner SSD remains completely clean."""
+    for d in ["/tmp/stream_extract", "/tmp/aria2_downloads", "/tmp/archive_extracted"]:
+        p = Path(d)
+        if p.exists():
+            shutil.rmtree(p, ignore_errors=True)
+
 def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str) -> bool:
-    """Upload a file to Hugging Face bucket using hf CLI (native for HF S3 buckets)."""
-    print(f"☁️  Uploading to HF: {remote_path} ({format_bytes(os.path.getsize(local_path))})...")
-    
+    """Upload a file to Hugging Face bucket using hf CLI (native for HF S3 buckets) with fallback."""
+    file_size = os.path.getsize(local_path)
+    print(f"☁️  Uploading to HF: {remote_path} ({format_bytes(file_size)})...", flush=True)
+    start_up = time.time()
+
     # Method 1: hf CLI (primary for HF S3 buckets)
     try:
         env = os.environ.copy()
@@ -43,12 +80,13 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
         cmd = ["hf", "buckets", "cp", local_path, f"hf://buckets/{bucket}/{remote_path}"]
         res = subprocess.run(cmd, env=env, capture_output=True, text=True)
         if res.returncode == 0:
-            print(f"✅ Successfully uploaded via hf CLI: {remote_path}")
+            elapsed = max(time.time() - start_up, 0.001)
+            print(f"✅ Successfully uploaded via hf CLI in {format_duration(elapsed)}: {remote_path}", flush=True)
             return True
         else:
-            print(f"⚠️  hf CLI upload error ({res.stderr.strip()}), attempting HfApi fallback...")
+            print(f"⚠️  hf CLI upload error ({res.stderr.strip()}), attempting HfApi fallback...", flush=True)
     except Exception as e:
-        print(f"⚠️  hf CLI error ({e}), attempting HfApi fallback...")
+        print(f"⚠️  hf CLI error ({e}), attempting HfApi fallback...", flush=True)
 
     # Method 2: HfApi fallback (for standard model/dataset repos)
     try:
@@ -59,10 +97,11 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
             path_in_repo=remote_path,
             repo_id=bucket
         )
-        print(f"✅ Successfully uploaded via HfApi: {remote_path}")
+        elapsed = max(time.time() - start_up, 0.001)
+        print(f"✅ Successfully uploaded via HfApi in {format_duration(elapsed)}: {remote_path}", flush=True)
         return True
     except Exception as e:
-        print(f"❌ Upload failed: {e}")
+        print(f"❌ Upload failed: {e}", flush=True)
 
     return False
 
@@ -71,8 +110,6 @@ def get_clean_basename(path_str: str) -> str:
     parsed = urllib.parse.urlparse(path_str)
     path = urllib.parse.unquote(parsed.path)
     return Path(path).name
-
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
 def get_remote_file_size(url: str):
     """Query Content-Length of the remote URL via HEAD or Range request."""
@@ -97,20 +134,73 @@ def get_remote_file_size(url: str):
         pass
     return None
 
-def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) -> bool:
-
+def extract_member_with_progress(
+    source_fp,
+    dest_path: Path,
+    total_size: int,
+    file_label: str,
+    overall_prefix: str = "",
+    update_interval: float = 3.0,
+    chunk_size: int = 8 * 1024 * 1024
+):
     """
-    Attempt episode-by-episode extraction via remotezip (HTTP Range requests).
+    Extract a member from a zip/stream in 8MB chunks, logging live progress,
+    current percentage, transfer speed, and ETA to the console.
+    """
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    start_time = time.time()
+    last_log_time = start_time
+    extracted_bytes = 0
+
+    with open(dest_path, "wb") as dest:
+        while True:
+            chunk = source_fp.read(chunk_size)
+            if not chunk:
+                break
+            dest.write(chunk)
+            extracted_bytes += len(chunk)
+
+            now = time.time()
+            if (now - last_log_time >= update_interval) or (total_size > 0 and extracted_bytes >= total_size):
+                elapsed = max(now - start_time, 0.001)
+                speed = extracted_bytes / elapsed
+                pct = (extracted_bytes / total_size * 100.0) if total_size > 0 else 0.0
+                rem_bytes = max(total_size - extracted_bytes, 0)
+                eta = rem_bytes / speed if speed > 0 else 0.0
+
+                pct_str = f"{pct:5.1f}%" if total_size > 0 else "..."
+                size_str = f"{format_bytes(extracted_bytes)} / {format_bytes(total_size)}" if total_size > 0 else format_bytes(extracted_bytes)
+                prefix = f"{overall_prefix} " if overall_prefix else ""
+
+                print(
+                    f"{prefix}⏳ Unpacking [{file_label}]: {pct_str} ({size_str}) | "
+                    f"Speed: {format_bytes(speed)}/s | ETA: {format_duration(eta)}",
+                    flush=True
+                )
+                last_log_time = now
+
+    elapsed_total = max(time.time() - start_time, 0.001)
+    avg_speed = extracted_bytes / elapsed_total
+    prefix = f"{overall_prefix} " if overall_prefix else ""
+    print(
+        f"{prefix}✅ Extracted [{file_label}] ({format_bytes(extracted_bytes)}) in "
+        f"{format_duration(elapsed_total)} (avg {format_bytes(avg_speed)}/s)",
+        flush=True
+    )
+
+def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) -> bool:
+    """
+    Episode-by-episode extraction via remotezip (HTTP Range requests).
     Maintains peak local disk usage to only ONE episode at a time (~2-5GB),
     enabling massive 60GB-100GB season ZIP ingests on a standard runner.
     """
     try:
         from remotezip import RemoteZip
     except ImportError:
-        print("ℹ️  remotezip package not installed, falling back to direct download...")
+        print("ℹ️  remotezip package not installed, falling back to direct download...", flush=True)
         return False
 
-    print("🔍 Checking if remote server supports HTTP Range requests for streaming zip...")
+    print("🔍 Checking if remote server supports HTTP Range requests for streaming zip...", flush=True)
     work_dir = Path("/tmp/stream_extract")
     work_dir.mkdir(parents=True, exist_ok=True)
 
@@ -118,62 +208,73 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
         headers = {"User-Agent": USER_AGENT}
         with RemoteZip(url, headers=headers) as rz:
             all_files = rz.namelist()
+            print(f"📦 Archive contains {len(all_files)} total items.", flush=True)
 
-            print(f"📦 Archive contains {len(all_files)} total items.")
-
-            # Filter relevant video and subtitle tracks
             media_files = [
                 f for f in all_files
                 if not f.endswith('/') and Path(f).suffix.lower() in MEDIA_EXTENSIONS
-                and not Path(f).name.startswith("._") # skip macOS metadata
+                and not Path(f).name.startswith("._")
             ]
 
             if not media_files:
-                print("⚠️  No media files found via remotezip inspection. Falling back...")
+                print("⚠️  No media files found via remotezip inspection. Falling back...", flush=True)
                 return False
 
             total = len(media_files)
-            print(f"🎯 Found {total} media/subtitle file(s) in ZIP. Extracting episode-by-episode...")
+            total_season_bytes = sum(rz.getinfo(m).file_size for m in media_files)
+            print(f"🎯 Found {total} media/subtitle file(s) in ZIP ({format_bytes(total_season_bytes)} uncompressed). Extracting episode-by-episode...", flush=True)
+
+            season_bytes_extracted_so_far = 0
 
             for idx, member in enumerate(media_files, 1):
                 clean_name = Path(member).name
                 dest_remote_path = f"{target_folder.strip('/')}/{clean_name}"
                 local_extracted = work_dir / clean_name
+                member_size = rz.getinfo(member).file_size
 
-                print(f"\n[{idx}/{total}] ⬇️ Streaming & extracting: {member}")
-                # Extract single member to disk
-                rz.extract(member, path=str(work_dir))
-                
-                # If extracted in subfolder, move it to clean local path
-                extracted_path = work_dir / member
-                if extracted_path.exists() and extracted_path != local_extracted:
-                    extracted_path.replace(local_extracted)
+                season_pct = (season_bytes_extracted_so_far / total_season_bytes * 100.0) if total_season_bytes > 0 else 0.0
+                prefix = f"[{idx}/{total}] (Archive: {season_pct:4.1f}%)"
+
+                print(f"\n{prefix} ⬇️ Streaming & extracting: {clean_name} ({format_bytes(member_size)})", flush=True)
+
+                try:
+                    with rz.open(member) as src:
+                        extract_member_with_progress(
+                            src, local_extracted, member_size, clean_name, overall_prefix=prefix
+                        )
+                except Exception as ex:
+                    print(f"⚠️  Chunked streaming failed ({ex}), falling back to standard extract...", flush=True)
+                    rz.extract(member, path=str(work_dir))
+                    extracted_path = work_dir / member
+                    if extracted_path.exists() and extracted_path != local_extracted:
+                        extracted_path.replace(local_extracted)
+
+                season_bytes_extracted_so_far += member_size
 
                 if not local_extracted.exists():
-                    print(f"❌ Failed to find extracted file: {local_extracted}")
+                    print(f"❌ Failed to find extracted file: {local_extracted}", flush=True)
                     continue
 
                 # Upload immediately to Hugging Face
                 success = upload_file_to_hf(str(local_extracted), dest_remote_path, bucket, token)
-                
+
                 # Delete local file immediately to reclaim disk space!
                 if local_extracted.exists():
                     local_extracted.unlink()
-                
-                # Clean up any leftover empty parent directories in work_dir
+
                 for p in work_dir.glob("**/*"):
                     if p.is_dir() and not any(p.iterdir()):
                         shutil.rmtree(p, ignore_errors=True)
 
                 if not success:
-                    print(f"⚠️  Warning: Failed to upload {clean_name}")
+                    print(f"⚠️  Warning: Failed to upload {clean_name}", flush=True)
 
-            print("\n🎉 Completed episode-by-episode streaming extraction and upload!")
+            print("\n🎉 Completed episode-by-episode streaming extraction and upload!", flush=True)
             return True
 
     except Exception as e:
-        print(f"⚠️  RemoteZip Range extraction failed or not supported by server: {e}")
-        print("Falling back to full download with aria2c...")
+        print(f"⚠️  RemoteZip Range extraction failed or not supported by server: {e}", flush=True)
+        print("Falling back to full download with aria2c...", flush=True)
         return False
 
 def process_direct_download(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str) -> bool:
@@ -187,9 +288,9 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
     output_path = work_dir / clean_name
 
-    print(f"🚀 Starting high-speed download via aria2c (16 parallel connections)...")
-    print(f"   URL: {url}")
-    print(f"   Target: {output_path}")
+    print(f"🚀 Starting high-speed download via aria2c (16 parallel connections)...", flush=True)
+    print(f"   URL: {url}", flush=True)
+    print(f"   Target: {output_path}", flush=True)
 
     aria_cmd = [
         "aria2c",
@@ -209,17 +310,16 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
     res = subprocess.run(aria_cmd)
     if res.returncode != 0 or not output_path.exists():
-        print(f"❌ aria2c download failed with exit code {res.returncode}")
+        print(f"❌ aria2c download failed with exit code {res.returncode}", flush=True)
         return False
 
     downloaded_size = output_path.stat().st_size
-    print(f"✅ Download complete: {clean_name} ({format_bytes(downloaded_size)})")
+    print(f"✅ Download complete: {clean_name} ({format_bytes(downloaded_size)})", flush=True)
 
-    # Check if archive extraction is enabled and file is an archive
     is_archive = output_path.suffix.lower() in [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"]
-    
+
     if extract_archives and is_archive:
-        print(f"📦 Extracting archive: {clean_name}...")
+        print(f"📦 Extracting archive: {clean_name}...", flush=True)
         extract_dir = Path("/tmp/archive_extracted")
         extract_dir.mkdir(parents=True, exist_ok=True)
 
@@ -232,48 +332,70 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                     and not Path(m).name.startswith("._")
                 ]
                 total_files = len(media_members)
-                print(f"🎯 Found {total_files} media file(s) in ZIP. Extracting and uploading file-by-file...")
+                total_uncompressed = sum(zf.getinfo(m).file_size for m in media_members)
+                print(f"🎯 Found {total_files} media file(s) in ZIP ({format_bytes(total_uncompressed)} uncompressed). Extracting and uploading file-by-file...", flush=True)
+
+                season_bytes_so_far = 0
 
                 for idx, member in enumerate(media_members, 1):
                     clean_file_name = Path(member).name
                     remote_dest = f"{target_folder.strip('/')}/{clean_file_name}"
-                    print(f"\n[{idx}/{total_files}] 📂 Unpacking: {clean_file_name}...")
-                    zf.extract(member, path=str(extract_dir))
-                    extracted_path = extract_dir / member
-                    if not extracted_path.exists():
-                        print(f"❌ Extracted file not found at: {extracted_path}")
+                    local_extracted = extract_dir / clean_file_name
+                    member_size = zf.getinfo(member).file_size
+
+                    season_pct = (season_bytes_so_far / total_uncompressed * 100.0) if total_uncompressed > 0 else 0.0
+                    prefix = f"[{idx}/{total_files}] (Archive: {season_pct:4.1f}%)"
+
+                    print(f"\n{prefix} 📂 Unpacking: {clean_file_name} ({format_bytes(member_size)})", flush=True)
+
+                    try:
+                        with zf.open(member) as src:
+                            extract_member_with_progress(
+                                src, local_extracted, member_size, clean_file_name, overall_prefix=prefix
+                            )
+                    except Exception as ex:
+                        print(f"⚠️  Chunked unpacking failed ({ex}), falling back to standard extract...", flush=True)
+                        zf.extract(member, path=str(extract_dir))
+                        extracted_path = extract_dir / member
+                        if extracted_path.exists() and extracted_path != local_extracted:
+                            extracted_path.replace(local_extracted)
+
+                    season_bytes_so_far += member_size
+
+                    if not local_extracted.exists():
+                        print(f"❌ Extracted file not found at: {local_extracted}", flush=True)
                         all_success = False
                         continue
 
-                    up_ok = upload_file_to_hf(str(extracted_path), remote_dest, bucket, token)
+                    up_ok = upload_file_to_hf(str(local_extracted), remote_dest, bucket, token)
                     if not up_ok:
                         all_success = False
 
-                    # Delete extracted file immediately to minimize disk usage
-                    if extracted_path.exists():
-                        extracted_path.unlink()
+                    # Delete extracted file immediately to minimize peak disk usage
+                    if local_extracted.exists():
+                        local_extracted.unlink()
 
             # Delete downloaded archive
             if output_path.exists():
                 output_path.unlink()
             shutil.rmtree(extract_dir, ignore_errors=True)
-            print("\n🎉 Finished uploading all extracted files!")
+            print("\n🎉 Finished uploading all extracted files!", flush=True)
             return all_success
         else:
-            # Extract using 7z for rar, 7z, tar, or other formats
-            extract_cmd = ["7z", "x", "-y", f"-o{extract_dir}", str(output_path)]
+            # Extract using 7z with real-time percentage progress (-bsp1)
+            print(f"📦 Extracting archive via 7z: {clean_name} (with real-time progress)...", flush=True)
+            extract_cmd = ["7z", "x", "-y", "-bsp1", f"-o{extract_dir}", str(output_path)]
             sub_res = subprocess.run(extract_cmd)
-            
+
             # Delete original archive immediately to free up SSD space
-            print(f"🧹 Deleting downloaded archive {clean_name} to free disk space...")
+            print(f"🧹 Deleting downloaded archive {clean_name} to free disk space...", flush=True)
             if output_path.exists():
                 output_path.unlink()
 
             if sub_res.returncode != 0:
-                print(f"❌ Archive extraction failed with code {sub_res.returncode}")
+                print(f"❌ Archive extraction failed with code {sub_res.returncode}", flush=True)
                 return False
 
-            # Find all media and subtitle files
             extracted_files = [
                 f for f in extract_dir.rglob("*")
                 if f.is_file() and f.suffix.lower() in MEDIA_EXTENSIONS
@@ -281,7 +403,7 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
             ]
 
             total_files = len(extracted_files)
-            print(f"🎯 Found {total_files} media file(s) in extracted archive.")
+            print(f"🎯 Found {total_files} media file(s) in extracted archive.", flush=True)
             all_success = True
 
             for idx, file_path in enumerate(extracted_files, 1):
@@ -292,7 +414,7 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                 file_path.unlink()
 
             shutil.rmtree(extract_dir, ignore_errors=True)
-            print("🎉 Finished uploading all extracted files!")
+            print("🎉 Finished uploading all extracted files!", flush=True)
             return all_success
 
     else:
@@ -303,11 +425,120 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
             output_path.unlink()
         return success
 
+def ingest_single_item(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str) -> bool:
+    """Execute complete ingest for one URL (with smart adaptive download/streaming)."""
+    MAX_DIRECT_ZIP_SIZE = 25 * 1024 * 1024 * 1024  # 25 GB threshold
+    is_zip = ".zip" in url.lower()
+    success = False
+
+    if is_zip and extract_archives:
+        print("🔍 Probing remote archive size...", flush=True)
+        remote_size = get_remote_file_size(url)
+
+        if remote_size is not None:
+            print(f"📊 Remote archive size: {format_bytes(remote_size)}", flush=True)
+            if remote_size > MAX_DIRECT_ZIP_SIZE:
+                print(f"📦 Archive size ({format_bytes(remote_size)}) exceeds direct threshold (25 GB).", flush=True)
+                print("   Using episode-by-episode streaming extraction (remotezip) to conserve runner disk space...", flush=True)
+                success = process_remote_zip(url, target_folder, bucket, token)
+                if not success:
+                    print("⚠️ RemoteZip Range extraction failed, attempting direct download fallback...", flush=True)
+                    success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+            else:
+                print(f"⚡ Archive size ({format_bytes(remote_size)}) fits runner SSD (<= 25 GB).", flush=True)
+                print("   Using high-speed 16-connection aria2c download & local unpacking...", flush=True)
+                success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+                if not success:
+                    print("⚠️ Direct aria2c download failed, falling back to remotezip streaming extraction...", flush=True)
+                    success = process_remote_zip(url, target_folder, bucket, token)
+        else:
+            print("ℹ️  Could not determine remote archive size in advance.", flush=True)
+            print("   Defaulting to remotezip streaming extraction to safeguard runner disk...", flush=True)
+            success = process_remote_zip(url, target_folder, bucket, token)
+            if not success:
+                print("⚠️ RemoteZip failed, falling back to direct download via aria2c...", flush=True)
+                success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+    else:
+        print("⚡ Executing direct multi-connection download via aria2c...", flush=True)
+        success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+
+    return success
+
+def parse_ingest_items(urls_input: str, default_target: str, custom_filename: str = ""):
+    """
+    Parse one or multiple URLs from input text (newline, comma, or whitespace delimited).
+    Supports explicit per-line mapping (URL -> target_folder) or auto-assigns seasons for shows.
+    """
+    lines = [line.strip() for line in urls_input.replace(',', '\n').split('\n') if line.strip()]
+    if not lines:
+        return []
+
+    total_items = len(lines)
+    items = []
+    base_target = default_target.strip().strip('/')
+
+    for idx, line in enumerate(lines):
+        custom_target = None
+        url = line
+
+        # Support explicit mapping: URL -> target_folder
+        if "->" in line:
+            parts = line.split("->", 1)
+            url = parts[0].strip()
+            custom_target = parts[1].strip().strip('/')
+        elif " | " in line:
+            parts = line.split(" | ", 1)
+            url = parts[0].strip()
+            custom_target = parts[1].strip().strip('/')
+
+        if not url:
+            continue
+
+        clean_name = get_clean_basename(url)
+
+        if custom_target:
+            target = custom_target
+            label = Path(custom_target).name
+        else:
+            # Strip trailing /Season \d+ from base to get the root show folder if present
+            show_root = re.sub(r'/Season\s+\d+$', '', base_target, flags=re.IGNORECASE)
+            is_show = 'show' in show_root.lower() or '/Season' in base_target or total_items > 1
+
+            if is_show:
+                m = SEASON_REGEX.search(clean_name)
+                if m:
+                    s_num = int(m.group(1))
+                    target = f"{show_root}/Season {s_num:02d}"
+                    label = f"Season {s_num:02d}"
+                else:
+                    m_base = re.search(r'Season\s+(\d+)$', base_target, re.IGNORECASE)
+                    start_num = int(m_base.group(1)) if m_base else 1
+                    assigned_num = start_num + idx
+                    target = f"{show_root}/Season {assigned_num:02d}"
+                    label = f"Season {assigned_num:02d}"
+            elif total_items > 1 and base_target == 'movies':
+                clean_stem = re.sub(r'\.(mkv|mp4|zip|rar|7z|avi)$', '', clean_name, flags=re.IGNORECASE)
+                target = f"movies/{clean_stem}"
+                label = clean_stem
+            else:
+                target = base_target
+                label = clean_name
+
+        items.append({
+            "url": url,
+            "target": target,
+            "custom_name": custom_filename if total_items == 1 else "",
+            "label": label,
+            "clean_name": clean_name
+        })
+
+    return items
+
 def main():
     parser = argparse.ArgumentParser(description="Remote Media Ingest & Upload to Hugging Face Bucket")
-    parser.add_argument("--url", required=True, help="Direct download URL")
-    parser.add_argument("--target", required=True, help="Target folder in Hugging Face bucket (e.g. movies/Title or shows/Title/Season 1)")
-    parser.add_argument("--custom-name", default="", help="Optional custom filename override")
+    parser.add_argument("--url", default="", help="Direct download URL or newline-separated list of URLs for batch multi-season ingest")
+    parser.add_argument("--target", default="", help="Target folder in Hugging Face bucket (e.g. movies/Title or shows/Title)")
+    parser.add_argument("--custom-name", default="", help="Optional custom filename override (for single files)")
     parser.add_argument("--extract-archives", action="store_true", default=True, help="Extract archives like zip/rar")
     parser.add_argument("--no-extract", dest="extract_archives", action="store_false", help="Do not extract archives")
     args = parser.parse_args()
@@ -316,66 +547,88 @@ def main():
     bucket = os.environ.get("HF_BUCKET", "Angelrider/test")
 
     if not token:
-        print("❌ Error: HF_TOKEN environment variable is not set!")
+        print("❌ Error: HF_TOKEN environment variable is not set!", flush=True)
         sys.exit(1)
 
-    url = args.url.strip()
-    target_folder = args.target.strip()
-    custom_name = args.custom_name.strip()
+    raw_urls = os.environ.get("INGEST_URLS") or args.url or ""
+    raw_target = os.environ.get("TARGET_FOLDER") or args.target or ""
+    custom_name = os.environ.get("CUSTOM_FILENAME") or args.custom_name or ""
+    extract_archives = args.extract_archives
+    if "EXTRACT_ARCHIVES" in os.environ:
+        extract_archives = os.environ["EXTRACT_ARCHIVES"].lower() in ("true", "1", "yes")
 
-    print("═══════════════════════════════════════════════════════════════")
-    print("🎬  Tenbit Remote Ingest Pipeline")
-    print("═══════════════════════════════════════════════════════════════")
-    print(f"• URL:           {url}")
-    print(f"• Target Folder: {target_folder}")
-    print(f"• HF Bucket:     {bucket}")
-    if custom_name:
-        print(f"• Custom Name:   {custom_name}")
-    print("═══════════════════════════════════════════════════════════════\n")
+    items = parse_ingest_items(raw_urls, raw_target, custom_name)
+    if not items:
+        print("❌ Error: No valid URLs provided for ingestion!", flush=True)
+        sys.exit(1)
 
-    # Smart Size-Adaptive Decision:
-    # 25 GB threshold for direct download vs range-based streaming extraction.
-    MAX_DIRECT_ZIP_SIZE = 25 * 1024 * 1024 * 1024  # 25 GB
-    is_zip = ".zip" in url.lower()
-    success = False
+    total_items = len(items)
+    print("═══════════════════════════════════════════════════════════════", flush=True)
+    print("🎬  Tenbit Remote Ingest Pipeline", flush=True)
+    print("═══════════════════════════════════════════════════════════════", flush=True)
+    print(f"• Total Items to Ingest: {total_items} {'(⚡ Multi-Season Batch Mode)' if total_items > 1 else ''}", flush=True)
+    print(f"• Base Target Folder:    {raw_target}", flush=True)
+    print(f"• HF Bucket:             {bucket}", flush=True)
+    print(f"• Extract Archives:      {extract_archives}", flush=True)
+    print_disk_space()
+    print("═══════════════════════════════════════════════════════════════\n", flush=True)
 
-    if is_zip and args.extract_archives:
-        print("🔍 Probing remote archive size...")
-        remote_size = get_remote_file_size(url)
+    results = []
+    start_batch_time = time.time()
 
-        if remote_size is not None:
-            print(f"📊 Remote archive size: {format_bytes(remote_size)}")
-            if remote_size > MAX_DIRECT_ZIP_SIZE:
-                print(f"📦 Archive size ({format_bytes(remote_size)}) exceeds direct threshold (25 GB).")
-                print("   Using episode-by-episode streaming extraction (remotezip) to conserve runner disk space...")
-                success = process_remote_zip(url, target_folder, bucket, token)
-                if not success:
-                    print("⚠️ RemoteZip Range extraction failed, attempting direct download fallback...")
-                    success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
-            else:
-                print(f"⚡ Archive size ({format_bytes(remote_size)}) fits runner SSD (<= 25 GB).")
-                print("   Using high-speed 16-connection aria2c download & local unpacking...")
-                success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
-                if not success:
-                    print("⚠️ Direct aria2c download failed, falling back to remotezip streaming extraction...")
-                    success = process_remote_zip(url, target_folder, bucket, token)
+    for idx, item in enumerate(items, 1):
+        item_url = item["url"]
+        item_target = item["target"]
+        item_name = item.get("custom_name", "")
+        item_label = item.get("label", f"Item {idx}")
+
+        print("\n" + "─" * 65, flush=True)
+        print(f"📦 [{idx}/{total_items}] Starting Ingest: {item_label}", flush=True)
+        print(f"• URL:           {item_url}", flush=True)
+        print(f"• Destination:   {item_target}", flush=True)
+        print("─" * 65, flush=True)
+
+        cleanup_temp_dirs()
+        item_success = ingest_single_item(item_url, item_target, item_name, extract_archives, bucket, token)
+        cleanup_temp_dirs()
+
+        results.append({
+            "label": item_label,
+            "url": item_url,
+            "target": item_target,
+            "success": item_success,
+        })
+
+        if item_success:
+            print(f"✅ [{idx}/{total_items}] Successfully completed: {item_label}", flush=True)
         else:
-            print("ℹ️  Could not determine remote archive size in advance.")
-            print("   Defaulting to remotezip streaming extraction to safeguard runner disk...")
-            success = process_remote_zip(url, target_folder, bucket, token)
-            if not success:
-                print("⚠️ RemoteZip failed, falling back to direct download via aria2c...")
-                success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
-    else:
-        print("⚡ Executing direct multi-connection download via aria2c...")
-        success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
+            print(f"❌ [{idx}/{total_items}] Failed: {item_label}", flush=True)
 
-    if success:
-        print("\n✨ All media files successfully ingested into Hugging Face bucket!")
-        sys.exit(0)
-    else:
-        print("\n❌ Media ingest failed!")
+        print_disk_space()
+
+    batch_duration = time.time() - start_batch_time
+    successful_count = sum(1 for r in results if r["success"])
+    failed_count = total_items - successful_count
+
+    print("\n" + "═" * 65, flush=True)
+    print("🎉 BATCH INGEST EXECUTION SUMMARY", flush=True)
+    print("═" * 65, flush=True)
+    print(f"Total Execution Time: {format_duration(batch_duration)}", flush=True)
+    print(f"Total Seasons/Items:  {total_items}", flush=True)
+    print(f"✅ Successful:        {successful_count}", flush=True)
+    print(f"❌ Failed:            {failed_count}", flush=True)
+    print("═" * 65, flush=True)
+
+    for r in results:
+        status_sym = "✅" if r["success"] else "❌"
+        print(f"  {status_sym} {r['label']}: {r['target']}", flush=True)
+
+    if failed_count > 0:
+        print("\n⚠️  One or more items in the batch failed to ingest.", flush=True)
         sys.exit(1)
+    else:
+        print("\n✨ All items successfully ingested!", flush=True)
+        sys.exit(0)
 
 if __name__ == "__main__":
     main()

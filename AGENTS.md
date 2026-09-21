@@ -25,8 +25,10 @@
 
 ## 4. Automated Media Ingest (aria2c + Stream-Unzip)
 - Use `.github/workflows/remote-ingest.yml` (`workflow_dispatch`) to download direct links via `aria2c` and upload to Hugging Face bucket.
-- For large TV show archives (~60 GB `.zip`), the workflow extracts episode-by-episode over HTTP Range requests, keeping peak disk usage under ~5 GB.
-- Automatically triggers `tenbit sync` on the VPS after upload so new titles appear in the library immediately.
+- **Multi-Season Show Batch Ingestion**: Supports pasting multiple season URLs (one per line) to download, stream-unzip, and upload an entire show season-by-season in a **single runner run**, saving GitHub Actions startup overhead and compute minutes.
+- **Live Unpacking Progress**: Streams real-time percentage, MB/s decompression speed, ETA, and overall archive progress in the GitHub Actions runner log.
+- **Disk Preservation**: Cleans up extracted files and temporary directories after each season, keeping peak disk usage under ~5 GB even across multi-season runs.
+- Automatically triggers `tenbit sync` on the VPS once after all seasons finish uploading so new titles appear in the library immediately.
 
 ## 5. Distributed Subtitle Sync (Vidara to Byse)
 - Use `.github/workflows/subtitles-sync.yml` (`workflow_dispatch` or recurring cron every 6 hours) to offload subtitle extraction from the Oracle VPS to GitHub runners.

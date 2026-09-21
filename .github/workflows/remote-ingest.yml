@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: 'Direct download URL (movie file or season .zip)'
+        description: 'Direct download URL(s) - single file/archive, or multiple URLs (one per line) for multi-season shows'
         required: true
         type: string
       target_folder:
-        description: 'Target folder in HF bucket (e.g. shows/The Boys/Season 01 or movies/Gladiator II (2024))'
+        description: 'Target folder in HF bucket (e.g. shows/The Boys or shows/The Boys/Season 01 or movies/Gladiator II (2024))'
         required: true
         type: string
       custom_filename:
@@ -61,12 +61,12 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          INGEST_URLS: ${{ inputs.url }}
+          TARGET_FOLDER: ${{ inputs.target_folder }}
+          CUSTOM_FILENAME: ${{ inputs.custom_filename }}
+          EXTRACT_ARCHIVES: ${{ inputs.extract_archives }}
         run: |
-          python3 scripts/remote_ingest.py \
-            --url "${{ inputs.url }}" \
-            --target "${{ inputs.target_folder }}" \
-            --custom-name "${{ inputs.custom_filename }}" \
-            ${{ inputs.extract_archives && '--extract-archives' || '--no-extract' }}
+          python3 scripts/remote_ingest.py
 
       - name: Trigger VPS Catalog Sync
         if: ${{ inputs.resync_vps }}
