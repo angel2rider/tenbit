@@ -28,3 +28,8 @@
 - For large TV show archives (~60 GB `.zip`), the workflow extracts episode-by-episode over HTTP Range requests, keeping peak disk usage under ~5 GB.
 - Automatically triggers `tenbit sync` on the VPS after upload so new titles appear in the library immediately.
 
+## 5. Distributed Subtitle Sync (Vidara to Byse)
+- Use `.github/workflows/subtitles-sync.yml` (`workflow_dispatch` or recurring cron every 6 hours) to offload subtitle extraction from the Oracle VPS to GitHub runners.
+- Queries Vidara for WebVTT tracks, stores them in Hugging Face bucket, uploads to Byse, and enriches embed URLs directly in Cloudflare KV & D1.
+- Updated `subtitles.json` and `byse.json` are automatically synced back to `/opt/tenbit/` on the VPS and backed up to the `state-backups` branch.
+
