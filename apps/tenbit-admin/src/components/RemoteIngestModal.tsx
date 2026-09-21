@@ -1,8 +1,15 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { api, getGithubToken, setGithubToken, clearGithubToken } from '../api';
 import type { WorkflowRunItem } from '../types';
 import { timeAgo } from '../lib/format';
+
+interface ParsedIngestItem {
+  url: string;
+  cleanName: string;
+  target: string;
+  seasonNum?: number;
+}
 
 interface RemoteIngestModalProps {
   isOpen: boolean;
@@ -57,7 +64,7 @@ export default function RemoteIngestModal({
     }
   }, [isOpen, fetchRuns]);
 
-  const parsedItems = useMemo(() => {
+  const parsedItems: ParsedIngestItem[] = useMemo(() => {
     const lines = url
       .replace(/,/g, '\n')
       .split('\n')
@@ -296,16 +303,27 @@ export default function RemoteIngestModal({
                 GitHub Actions Runner:{' '}
                 <span className="text-emerald-400 font-medium">Connected</span>
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setTempToken(ghToken);
-                  setShowTokenInput(true);
-                }}
-                className="hover:text-warm underline"
-              >
-                {ghToken ? 'Update Token' : 'Configure Custom Token'}
-              </button>
+              <div className="flex items-center gap-3">
+                {ghToken && (
+                  <button
+                    type="button"
+                    onClick={handleClearToken}
+                    className="text-red-400 hover:text-red-300 underline"
+                  >
+                    Clear Token
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTempToken(ghToken);
+                    setShowTokenInput(true);
+                  }}
+                  className="hover:text-warm underline"
+                >
+                  {ghToken ? 'Update Token' : 'Configure Custom Token'}
+                </button>
+              </div>
             </div>
           )}
 
@@ -512,8 +530,10 @@ export default function RemoteIngestModal({
                             <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
                           ) : isSuccess ? (
                             '✓'
-                          ) : (
+                          ) : isFailed ? (
                             '✗'
+                          ) : (
+                            '—'
                           )}
                         </span>
                         <div>

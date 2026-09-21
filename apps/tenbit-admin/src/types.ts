@@ -546,6 +546,9 @@ export interface WorkflowRunItem {
   updated_at: string;
   run_started_at?: string;
   display_title?: string;
+  run_number?: number;
+  event?: string;
+  actor?: { login: string };
 }
 
 export interface RemoteIngestPayload {
