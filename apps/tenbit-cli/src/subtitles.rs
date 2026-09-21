@@ -49,9 +49,9 @@ pub struct SubtitlesState {
 impl SubtitlesState {
     pub fn load() -> Result<Self> {
         let candidates = [
-            SUBTITLES_STATE_FILE,
-            "state/subtitles.json",
             "/opt/tenbit/subtitles.json",
+            "state/subtitles.json",
+            SUBTITLES_STATE_FILE,
         ];
         for path in &candidates {
             if Path::new(path).exists() {

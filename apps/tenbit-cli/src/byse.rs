@@ -87,9 +87,9 @@ pub struct ByseState {
 impl ByseState {
     pub fn load() -> Result<Self> {
         let candidates = [
-            BYSE_STATE_FILE,
-            "state/byse.json",
             "/opt/tenbit/byse.json",
+            "state/byse.json",
+            BYSE_STATE_FILE,
         ];
         for path in &candidates {
             if std::path::Path::new(path).exists() {
