@@ -20,6 +20,13 @@ interface Scenario {
 
 const SCENARIOS: Scenario[] = [
   {
+    id: 'remote-ingest',
+    icon: '📥',
+    title: 'Remote Video Ingest',
+    sub: 'Cloud download direct links & season archives via GitHub Actions',
+    command: 'ingest',
+  },
+  {
     id: 'add',
     icon: '🆕',
     title: 'I added a movie',
@@ -124,9 +131,11 @@ const GROUP_ORDER = ['Library', 'Vidara', 'Byse', 'Subtitles', 'Diagnostics', 'T
 export default function Dashboard({
   status,
   onRefresh,
+  onOpenIngest,
 }: {
   status: StatusResponse | null;
   onRefresh: () => Promise<void>;
+  onOpenIngest?: () => void;
 }) {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [after, setAfter] = useState(0);
@@ -362,6 +371,28 @@ export default function Dashboard({
         />
       </div>
 
+      {/* Cloud Automation & Ingest Quick Banner */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-accent/30 bg-accent/5 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-xl">
+            📥
+          </div>
+          <div>
+            <h4 className="text-sm font-semibold text-warm">Remote Media Ingest (GitHub Actions)</h4>
+            <p className="text-xs text-warm-subtle">
+              Download direct movie links or season archive ZIPs with aria2c directly to Hugging Face storage using free cloud runners.
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={() => onOpenIngest?.()}
+          className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-stone-950 shadow-md shadow-accent/20 transition-all hover:bg-accent-light active:scale-95 shrink-0"
+        >
+          <span>🚀</span>
+          <span>Launch Ingest Runner</span>
+        </button>
+      </div>
+
       {/* Controls — interactive command runner */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -553,7 +584,13 @@ export default function Dashboard({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: Math.min(i * 0.04, 0.3) }}
-                    onClick={() => pickCommand(s.command, s.id)}
+                    onClick={() => {
+                      if (s.id === 'remote-ingest') {
+                        onOpenIngest?.();
+                        return;
+                      }
+                      pickCommand(s.command, s.id);
+                    }}
                     className={`group rounded-2xl border p-4 text-left transition-all duration-200 ${
                       active
                         ? 'border-accent/60 bg-accent/10 shadow-[0_0_24px_rgba(200,148,92,0.12)]'

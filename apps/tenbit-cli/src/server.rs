@@ -1106,8 +1106,33 @@ async fn serve_embedded_ui(req: axum::extract::Request) -> Response {
     let path = req.uri().path().trim_start_matches('/');
     let path = if path.is_empty() { "index.html" } else { path };
 
-    // 1. Check on-disk dist folder (/opt/tenbit/dist or ../tenbit-admin/dist or ./dist)
-    for base in &["/opt/tenbit/dist", "../tenbit-admin/dist", "./dist", "dist"] {
+    // 1. Optional explicit override via TENBIT_DIST_DIR environment variable
+    if let Ok(custom_dir) = std::env::var("TENBIT_DIST_DIR") {
+        let p = std::path::Path::new(&custom_dir).join(path);
+        let target = if p.is_file() {
+            Some(p)
+        } else {
+            let index_p = std::path::Path::new(&custom_dir).join("index.html");
+            if index_p.is_file() { Some(index_p) } else { None }
+        };
+        if let Some(file_path) = target {
+            if let Ok(bytes) = std::fs::read(&file_path) {
+                let mime = mime_for_path(path);
+                return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+            }
+        }
+    }
+
+    // 2. Embedded asset (primary source of truth for production binary)
+    let asset = AdminAssets::get(path).or_else(|| AdminAssets::get("index.html"));
+    if let Some(file) = asset {
+        let mime = mime_for_path(path);
+        let body = file.data.into_owned();
+        return ([(header::CONTENT_TYPE, mime)], body).into_response();
+    }
+
+    // 3. Local dev fallback (checks on-disk dist folder if embedded assets were not compiled)
+    for base in &["../tenbit-admin/dist", "./dist", "dist"] {
         let p = std::path::Path::new(base).join(path);
         let target = if p.is_file() {
             Some(p)
@@ -1123,24 +1148,8 @@ async fn serve_embedded_ui(req: axum::extract::Request) -> Response {
         }
     }
 
-    // 2. Embedded asset fallback
-    let asset = AdminAssets::get(path).or_else(|| AdminAssets::get("index.html"));
-
-    match asset {
-        Some(file) => {
-            let mime = mime_for_path(path);
-            let body = file.data.into_owned();
-            ([(header::CONTENT_TYPE, mime)], body).into_response()
-        }
-        None => {
-            let msg = ui_not_built_html();
-            (
-                [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-                msg,
-            )
-                .into_response()
-        }
-    }
+    let msg = ui_not_built_html();
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], msg).into_response()
 }
 
 fn mime_for_path(path: &str) -> &'static str {

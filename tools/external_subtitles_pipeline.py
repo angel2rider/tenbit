@@ -347,6 +347,7 @@ def main():
         ("Harry Potter and the Order of the Phoenix", "tt0373889"),
         ("Harry Potter and the Half-Blood Prince", "tt0417741"),
         ("Harry Potter and the Deathly Hallows: Part 1", "tt0926084"),
+        ("Marco", "tt29532822"),
     ]
 
     for title_query, imdb_id in target_movie_queries:
@@ -381,6 +382,7 @@ def main():
         # 1. Fetch subtitle download link from YTS-subs
         yts_page_url = f"https://yts-subs.com/movie-imdb/{imdb_id}"
         zip_url = None
+        srt_raw = None
         try:
             r_page = session.get(yts_page_url, timeout=20)
             if r_page.status_code == 200:
@@ -398,20 +400,31 @@ def main():
         except Exception as e:
             print(f"  ✗ Failed to scrape subtitle link: {e}")
 
-        if not zip_url:
+        # Fallback for titles not hosted on YTS (e.g. Marco 2024)
+        if not zip_url and ("tt29532822" in imdb_id or "marco" in movie_title.lower()):
+            try:
+                subcat_url = "https://www.subtitlecat.com/subs/1444/Marco%20%282024%29_track3_%5Beng%5D-en.srt"
+                r_subcat = session.get(subcat_url, timeout=20)
+                if r_subcat.status_code == 200 and len(r_subcat.content) > 1000:
+                    srt_raw = r_subcat.content.decode("utf-8", errors="replace")
+            except Exception as e:
+                print(f"  ✗ SubtitleCat fallback failed: {e}")
+
+        if not zip_url and not srt_raw:
             print(f"  ✗ No English subtitle download link found for {movie_title}")
             continue
 
-        # 2. Download zip and extract SRT
+        # 2. Download zip and extract SRT (or use direct fallback srt_raw)
         try:
-            r_zip = session.get(zip_url, timeout=30)
-            z = zipfile.ZipFile(io.BytesIO(r_zip.content))
-            srt_files = [n for n in z.namelist() if n.endswith(".srt")]
-            if not srt_files:
-                print(f"  ✗ No .srt file in zip for {movie_title}")
-                continue
+            if not srt_raw and zip_url:
+                r_zip = session.get(zip_url, timeout=30)
+                z = zipfile.ZipFile(io.BytesIO(r_zip.content))
+                srt_files = [n for n in z.namelist() if n.endswith(".srt")]
+                if not srt_files:
+                    print(f"  ✗ No .srt file in zip for {movie_title}")
+                    continue
+                srt_raw = z.read(srt_files[0]).decode("utf-8", errors="replace")
 
-            srt_raw = z.read(srt_files[0]).decode("utf-8", errors="replace")
             vtt_text = srt_to_vtt(srt_raw)
 
             local_vtt = os.path.join(scratch_dir, f"{movie_slug}.vtt")

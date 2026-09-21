@@ -10,6 +10,7 @@ import ShowEditor from './components/ShowEditor';
 import { ByseView, VidaraView } from './components/EncodeProviderView';
 import Analyze from './components/Analyze';
 import SubtitlesView from './components/SubtitlesView';
+import RemoteIngestModal from './components/RemoteIngestModal';
 import { formatBytes } from './lib/format';
 import { parseHash, buildHash, getSavedRoute, setUrlHash, type View } from './lib/router';
 
@@ -17,6 +18,7 @@ export default function App() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [showIngestModal, setShowIngestModal] = useState(false);
 
   // Initialize view and selected IDs directly from URL hash or persistent localStorage
   const [view, setView] = useState<View>(() => {
@@ -199,6 +201,14 @@ export default function App() {
                 {label}
               </button>
             ))}
+            <button
+              onClick={() => setShowIngestModal(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/15 px-3 py-2 text-sm font-semibold text-accent-light shadow-sm transition-all hover:bg-accent/25 active:scale-95 ml-1"
+              title="Remote Media Ingest (GitHub Actions runner)"
+            >
+              <span>📥</span>
+              <span>Remote Ingest</span>
+            </button>
             {isRunning && (
               <span className="ml-2 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent-light">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
@@ -225,7 +235,13 @@ export default function App() {
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
-            {view === 'dashboard' && <Dashboard status={status} onRefresh={refreshStatus} />}
+            {view === 'dashboard' && (
+              <Dashboard
+                status={status}
+                onRefresh={refreshStatus}
+                onOpenIngest={() => setShowIngestModal(true)}
+              />
+            )}
             {view === 'movies' && <Movies onOpen={openMovie} onOpenShow={openShow} />}
             {view === 'vidara' && <VidaraView />}
             {(view === 'byse' || view === 'vidmoly') && <ByseView />}
@@ -248,6 +264,13 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       </main>
+
+      {/* Remote Ingest Modal accessible anywhere in the admin panel */}
+      <RemoteIngestModal
+        isOpen={showIngestModal}
+        onClose={() => setShowIngestModal(false)}
+        onSuccess={refreshStatus}
+      />
 
       <footer className="mx-auto max-w-7xl px-6 pb-8 pt-4 text-center">
         <p className="text-[11px] text-warm-subtle">
