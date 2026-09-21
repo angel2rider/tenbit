@@ -1035,6 +1035,9 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/subtitles/overview", get(subtitles_overview_handler))
         .route("/subtitles/sync", post(subtitles_sync_handler))
         .route("/subtitles/progress", get(subtitles_progress_handler))
+        .route("/actions/dispatch-ingest", post(actions_dispatch_ingest_handler))
+        .route("/actions/dispatch-subtitles", post(actions_dispatch_subtitles_handler))
+        .route("/actions/runs", get(actions_runs_handler))
         .with_state(state.clone());
 
     // Protect the API only if some auth method is configured.
@@ -4343,6 +4346,257 @@ async fn subtitles_sync_handler(Json(req): Json<SubtitlesSyncRequest>) -> Respon
         "message": "Subtitle sync started in background"
     }))
     .into_response()
+}
+
+// ---------------------------------------------------------------------------
+// GitHub Actions Workflow Dispatches & Runs
+// ---------------------------------------------------------------------------
+
+const GITHUB_REPO: &str = "angel2rider/tenbit";
+
+fn get_github_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get("x-github-token")
+        .and_then(|h| h.to_str().ok())
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_string())
+        .or_else(|| std::env::var("GITHUB_TOKEN").ok().filter(|s| !s.trim().is_empty()))
+}
+
+#[derive(serde::Deserialize)]
+struct DispatchIngestRequest {
+    url: String,
+    target_folder: String,
+    custom_filename: Option<String>,
+    extract_archives: Option<bool>,
+    resync_vps: Option<bool>,
+}
+
+#[derive(serde::Deserialize)]
+struct DispatchSubtitlesRequest {
+    stream: Option<String>,
+    limit: Option<usize>,
+    force: Option<bool>,
+    enrich_only: Option<bool>,
+}
+
+#[derive(serde::Deserialize)]
+struct ActionsRunsQuery {
+    workflow: Option<String>,
+}
+
+async fn actions_dispatch_ingest_handler(
+    headers: axum::http::HeaderMap,
+    Json(req): Json<DispatchIngestRequest>,
+) -> Response {
+    let token = match get_github_token(&headers) {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "error": "GITHUB_TOKEN not configured. Please set GITHUB_TOKEN in your environment or provide it in the admin UI."
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.github.com/repos/{}/actions/workflows/remote-ingest.yml/dispatches",
+        GITHUB_REPO
+    );
+
+    let inputs = serde_json::json!({
+        "url": req.url.trim(),
+        "target_folder": req.target_folder.trim(),
+        "custom_filename": req.custom_filename.as_deref().unwrap_or("").trim(),
+        "extract_archives": req.extract_archives.unwrap_or(true),
+        "resync_vps": req.resync_vps.unwrap_or(true),
+    });
+
+    let payload = serde_json::json!({
+        "ref": "main",
+        "inputs": inputs,
+    });
+
+    let resp = match client
+        .post(&url)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "Tenbit-Admin")
+        .json(&payload)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Failed to reach GitHub API: {}", e) })),
+            )
+                .into_response();
+        }
+    };
+
+    if resp.status().is_success() {
+        log::emit_line(format!("🚀 Dispatched remote-ingest.yml runner for: {}", req.url));
+        Json(serde_json::json!({
+            "ok": true,
+            "message": "Remote ingest workflow dispatched successfully on GitHub Actions!"
+        }))
+        .into_response()
+    } else {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({
+                "error": format!("GitHub API returned {}: {}", status, body)
+            })),
+        )
+            .into_response()
+    }
+}
+
+async fn actions_dispatch_subtitles_handler(
+    headers: axum::http::HeaderMap,
+    Json(req): Json<DispatchSubtitlesRequest>,
+) -> Response {
+    let token = match get_github_token(&headers) {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "error": "GITHUB_TOKEN not configured. Please set GITHUB_TOKEN in your environment or provide it in the admin UI."
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.github.com/repos/{}/actions/workflows/subtitles-sync.yml/dispatches",
+        GITHUB_REPO
+    );
+
+    let inputs = serde_json::json!({
+        "stream": req.stream.as_deref().unwrap_or("").trim(),
+        "limit": req.limit.map(|l| l.to_string()).unwrap_or_else(|| "50".to_string()),
+        "force": req.force.unwrap_or(false),
+        "enrich_only": req.enrich_only.unwrap_or(false),
+    });
+
+    let payload = serde_json::json!({
+        "ref": "main",
+        "inputs": inputs,
+    });
+
+    let resp = match client
+        .post(&url)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "Tenbit-Admin")
+        .json(&payload)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Failed to reach GitHub API: {}", e) })),
+            )
+                .into_response();
+        }
+    };
+
+    if resp.status().is_success() {
+        log::emit_line(format!(
+            "🚀 Dispatched subtitles-sync.yml runner (stream: {:?})",
+            req.stream
+        ));
+        Json(serde_json::json!({
+            "ok": true,
+            "message": "Subtitle sync workflow dispatched successfully on GitHub Actions!"
+        }))
+        .into_response()
+    } else {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({
+                "error": format!("GitHub API returned {}: {}", status, body)
+            })),
+        )
+            .into_response()
+    }
+}
+
+async fn actions_runs_handler(
+    headers: axum::http::HeaderMap,
+    axum::extract::Query(query): axum::extract::Query<ActionsRunsQuery>,
+) -> Response {
+    let token = match get_github_token(&headers) {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "error": "GITHUB_TOKEN not configured"
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    let workflow = query.workflow.unwrap_or_else(|| "remote-ingest.yml".to_string());
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.github.com/repos/{}/actions/workflows/{}/runs?per_page=5",
+        GITHUB_REPO, workflow
+    );
+
+    let resp = match client
+        .get(&url)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "Tenbit-Admin")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Failed to fetch runs: {}", e) })),
+            )
+                .into_response();
+        }
+    };
+
+    if resp.status().is_success() {
+        let body: serde_json::Value = resp.json().await.unwrap_or_default();
+        let runs = body.get("workflow_runs").cloned().unwrap_or(serde_json::json!([]));
+        Json(serde_json::json!({
+            "ok": true,
+            "runs": runs,
+            "total_count": body.get("total_count").and_then(|t| t.as_u64()).unwrap_or(0)
+        }))
+        .into_response()
+    } else {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": format!("GitHub API {}: {}", status, body) })),
+        )
+            .into_response()
+    }
 }
 
 // ---------------------------------------------------------------------------

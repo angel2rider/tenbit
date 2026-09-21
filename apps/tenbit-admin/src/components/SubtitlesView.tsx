@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { api, ApiError } from '../api';
-import type { SubtitlesOverview, SubtitleStreamItem, SubtitleSyncProgress } from '../types';
+import { api, ApiError, getGithubToken, setGithubToken, clearGithubToken } from '../api';
+import type { SubtitlesOverview, SubtitleSyncProgress, WorkflowRunItem } from '../types';
 import { formatBytes, timeAgo } from '../lib/format';
 
 export default function SubtitlesView() {
@@ -14,10 +14,23 @@ export default function SubtitlesView() {
 
   // Bulk sync controls state
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [executorMode, setExecutorMode] = useState<'cloud' | 'local'>('cloud');
   const [syncLimit, setSyncLimit] = useState<number | 'all'>(20);
   const [syncFilter, setSyncFilter] = useState('');
   const [syncForce, setSyncForce] = useState(false);
+  const [isEnrichOnly, setIsEnrichOnly] = useState(false);
   const [isSubmittingSync, setIsSubmittingSync] = useState(false);
+
+  // Cloud workflow runs state
+  const [showRunsModal, setShowRunsModal] = useState(false);
+  const [cloudRuns, setCloudRuns] = useState<WorkflowRunItem[]>([]);
+  const [loadingCloudRuns, setLoadingCloudRuns] = useState(false);
+  const [dispatchSuccessMsg, setDispatchSuccessMsg] = useState<string | null>(null);
+
+  // GitHub token state (for cloud runs modal)
+  const [ghToken, setGhToken] = useState(getGithubToken());
+  const [showTokenInput, setShowTokenInput] = useState(false);
+  const [tempToken, setTempToken] = useState('');
 
   // Stream-specific sync busy state
   const [streamSyncing, setStreamSyncing] = useState<Record<string, boolean>>({});
@@ -59,15 +72,81 @@ export default function SubtitlesView() {
     return () => clearInterval(interval);
   }, [load, overview?.progress?.running]);
 
-  const handleStartSync = async (opts: { limit?: number; stream?: string; force?: boolean }) => {
+  const fetchCloudRuns = useCallback(async () => {
+    setLoadingCloudRuns(true);
+    try {
+      const res = await api.getWorkflowRuns('subtitles-sync.yml');
+      if (res.ok && res.runs) {
+        setCloudRuns(res.runs);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setLoadingCloudRuns(false);
+    }
+  }, []);
+
+  // Poll cloud workflow runs periodically
+  useEffect(() => {
+    fetchCloudRuns();
+    const hasActiveRun = cloudRuns.some((r) => r.status === 'in_progress' || r.status === 'queued');
+    const interval = setInterval(fetchCloudRuns, hasActiveRun || showRunsModal ? 5000 : 20000);
+    return () => clearInterval(interval);
+  }, [fetchCloudRuns, cloudRuns, showRunsModal]);
+
+  const activeCloudRun = useMemo(() => {
+    return cloudRuns.find((r) => r.status === 'in_progress' || r.status === 'queued');
+  }, [cloudRuns]);
+
+  const handleSaveToken = () => {
+    if (tempToken.trim()) {
+      setGithubToken(tempToken.trim());
+      setGhToken(tempToken.trim());
+      setShowTokenInput(false);
+      fetchCloudRuns();
+    }
+  };
+
+  const handleClearToken = () => {
+    clearGithubToken();
+    setGhToken('');
+  };
+
+  const handleStartSync = async (opts: {
+    limit?: number;
+    stream?: string;
+    force?: boolean;
+    enrich_only?: boolean;
+  }) => {
     setIsSubmittingSync(true);
     try {
-      await api.subtitlesSync(opts);
-      setShowBulkModal(false);
-      // Immediately refresh progress
-      const prog = await api.subtitlesProgress();
-      setOverview((prev) => (prev ? { ...prev, progress: prog } : null));
-    } catch (e) {
+      if (executorMode === 'cloud') {
+        const res = await api.dispatchSubtitles({
+          limit: opts.limit,
+          stream: opts.stream,
+          force: opts.force,
+          enrich_only: opts.enrich_only ?? isEnrichOnly,
+        });
+        if (res.ok) {
+          setDispatchSuccessMsg(
+            opts.enrich_only || isEnrichOnly
+              ? '✓ Byse embed URL enrichment dispatched to GitHub Actions!'
+              : '✓ Subtitle sync workflow dispatched to GitHub Actions cloud runner!'
+          );
+          setShowBulkModal(false);
+          fetchCloudRuns();
+          setTimeout(() => setDispatchSuccessMsg(null), 8000);
+        } else {
+          setError(res.message || 'Failed to dispatch cloud subtitle workflow');
+        }
+      } else {
+        await api.subtitlesSync(opts);
+        setShowBulkModal(false);
+        // Immediately refresh progress
+        const prog = await api.subtitlesProgress();
+        setOverview((prev) => (prev ? { ...prev, progress: prog } : null));
+      }
+    } catch (e: any) {
       if (e instanceof ApiError) setError(e.message);
       else setError(String(e));
     } finally {
@@ -75,13 +154,24 @@ export default function SubtitlesView() {
     }
   };
 
-  const handleSyncSingleStream = async (stream: string) => {
+  const handleSyncSingleStream = async (stream: string, useCloud = false) => {
     setStreamSyncing((prev) => ({ ...prev, [stream]: true }));
     try {
-      await api.subtitlesSync({ stream, limit: 1, force: true });
-      const prog = await api.subtitlesProgress();
-      setOverview((prev) => (prev ? { ...prev, progress: prog } : null));
-    } catch (e) {
+      if (useCloud) {
+        const res = await api.dispatchSubtitles({ stream, limit: 1, force: true });
+        if (res.ok) {
+          setDispatchSuccessMsg(`✓ Cloud subtitle sync dispatched for stream "${stream}"`);
+          fetchCloudRuns();
+          setTimeout(() => setDispatchSuccessMsg(null), 8000);
+        } else {
+          alert(`Failed to dispatch cloud sync: ${res.message}`);
+        }
+      } else {
+        await api.subtitlesSync({ stream, limit: 1, force: true });
+        const prog = await api.subtitlesProgress();
+        setOverview((prev) => (prev ? { ...prev, progress: prog } : null));
+      }
+    } catch (e: any) {
       if (e instanceof ApiError) alert(`Failed to trigger subtitle sync: ${e.message}`);
       else alert(`Error: ${e}`);
     } finally {
@@ -158,6 +248,54 @@ export default function SubtitlesView() {
           </button>
 
           <button
+            onClick={() => {
+              fetchCloudRuns();
+              setShowRunsModal(true);
+            }}
+            className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-warm transition-all hover:bg-white/[0.07]"
+            title="View recent GitHub Actions workflow runs for subtitle sync"
+          >
+            <span>☁️</span> Cloud Runs
+            {activeCloudRun && (
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={async () => {
+              if (
+                window.confirm(
+                  'Enrich all Byse video embed URLs with subtitle query parameters (?c1_file=...)? This updates Cloudflare KV & D1 immediately.'
+                )
+              ) {
+                try {
+                  setIsSubmittingSync(true);
+                  const res = await api.dispatchSubtitles({ enrich_only: true });
+                  if (res.ok) {
+                    setDispatchSuccessMsg('✓ Byse URL enrichment workflow dispatched on GitHub Actions!');
+                    fetchCloudRuns();
+                    setTimeout(() => setDispatchSuccessMsg(null), 8000);
+                  } else {
+                    setError(res.message || 'Failed to dispatch URL enrichment');
+                  }
+                } catch (e: any) {
+                  setError(e.message || String(e));
+                } finally {
+                  setIsSubmittingSync(false);
+                }
+              }
+            }}
+            disabled={isSubmittingSync}
+            className="flex items-center gap-1.5 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-1.5 text-xs font-semibold text-yellow-300 hover:bg-yellow-500/20 transition-all disabled:opacity-50"
+            title="Update all Byse embed URLs with subtitles parameters in Cloudflare KV & D1"
+          >
+            <span>🔗</span> Enrich Byse URLs
+          </button>
+
+          <button
             onClick={() => setShowBulkModal(true)}
             disabled={progress?.running}
             className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all shadow-sm ${
@@ -170,6 +308,65 @@ export default function SubtitlesView() {
           </button>
         </div>
       </div>
+
+      {dispatchSuccessMsg && (
+        <div className="flex items-center justify-between rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-300">
+          <span>{dispatchSuccessMsg}</span>
+          <button
+            onClick={() => setDispatchSuccessMsg(null)}
+            className="text-xs opacity-70 hover:opacity-100"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Active GitHub Actions Runner Banner */}
+      {activeCloudRun && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-accent/50 bg-accent/10 p-4 backdrop-blur-md shadow-lg"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="relative flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-accent-light">
+                  GitHub Actions Cloud Subtitle Runner Active (Run #{activeCloudRun.run_number})
+                </p>
+                <p className="text-[11px] text-warm/80">
+                  Status: <span className="font-mono capitalize font-bold text-accent-light">{activeCloudRun.status}</span> · Triggered via {activeCloudRun.event} {timeAgo(activeCloudRun.created_at)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <a
+                href={activeCloudRun.html_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 rounded-xl border border-accent/40 bg-accent/20 px-3 py-1.5 text-xs font-semibold text-accent-light hover:bg-accent/30"
+              >
+                <span>View Live Logs</span>
+                <span>↗</span>
+              </a>
+              <button
+                onClick={() => {
+                  fetchCloudRuns();
+                  setShowRunsModal(true);
+                }}
+                className="rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-warm hover:bg-white/[0.08]"
+              >
+                All Runs
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       {error && (
         <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200">
@@ -476,7 +673,7 @@ export default function SubtitlesView() {
                         )}
 
                         <button
-                          onClick={() => handleSyncSingleStream(item.stream)}
+                          onClick={() => handleSyncSingleStream(item.stream, true)}
                           disabled={isSyncing || !item.vidara_file_code}
                           className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all ${
                             isSyncing
@@ -485,7 +682,7 @@ export default function SubtitlesView() {
                               ? 'border border-accent/40 bg-accent/15 text-accent-light hover:bg-accent/25'
                               : 'border border-warm-faint text-warm-subtle/40 cursor-not-allowed'
                           }`}
-                          title={item.vidara_file_code ? 'Sync subtitles for this stream' : 'Cannot sync: no Vidara encode'}
+                          title={item.vidara_file_code ? 'Sync subtitles via GitHub Actions cloud runner' : 'Cannot sync: no Vidara encode'}
                         >
                           {isSyncing ? 'Syncing…' : 'Sync'}
                         </button>
@@ -622,59 +819,140 @@ export default function SubtitlesView() {
 
               <div className="mt-4 space-y-4 text-xs text-warm">
                 <p className="text-warm-subtle text-[11px]">
-                  This extracts WebVTT subtitles from ready Vidara videos, stores them in the Hugging Face bucket, and uploads them to Byse so the Byse player includes multi-language subtitles.
+                  Extract WebVTT multi-language subtitles from Vidara videos, store them in the Hugging Face bucket, and upload to Byse so players display multi-language subtitles with zero manual work.
                 </p>
 
-                {/* Batch Size Selection */}
+                {/* Execution Engine Selector */}
                 <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
-                    Batch Size
+                    Execution Engine
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {([5, 20, 50, 'all'] as const).map((opt) => (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExecutorMode('cloud')}
+                      className={`flex flex-col items-start p-2.5 rounded-xl border text-left transition-all ${
+                        executorMode === 'cloud'
+                          ? 'border-accent bg-accent/15 text-warm ring-1 ring-accent'
+                          : 'border-warm-faint bg-white/[0.02] text-warm-subtle hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-xs text-accent-light">
+                        <span>☁️</span> GitHub Runner (Cloud)
+                      </div>
+                      <p className="mt-1 text-[10px] text-warm-subtle leading-tight">
+                        Zero VPS load. Ephemeral 4-core runner with high bandwidth.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setExecutorMode('local')}
+                      className={`flex flex-col items-start p-2.5 rounded-xl border text-left transition-all ${
+                        executorMode === 'local'
+                          ? 'border-accent bg-accent/15 text-warm ring-1 ring-accent'
+                          : 'border-warm-faint bg-white/[0.02] text-warm-subtle hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-xs text-warm">
+                        <span>🖥️</span> Local Oracle VPS
+                      </div>
+                      <p className="mt-1 text-[10px] text-warm-subtle leading-tight">
+                        Runs on local background worker thread on the VPS.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sync Mode Toggle (when Cloud is chosen) */}
+                {executorMode === 'cloud' && (
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
+                      Sync Mode
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
-                        key={opt}
                         type="button"
-                        onClick={() => setSyncLimit(opt)}
-                        className={`rounded-xl py-2 text-center text-xs font-semibold transition-all border ${
-                          syncLimit === opt
+                        onClick={() => setIsEnrichOnly(false)}
+                        className={`rounded-xl py-2 px-3 text-center text-xs font-semibold transition-all border ${
+                          !isEnrichOnly
                             ? 'border-accent/40 bg-accent/20 text-accent-light'
                             : 'border-warm-faint bg-white/[0.03] text-warm-subtle hover:bg-white/[0.06] hover:text-warm'
                         }`}
                       >
-                        {opt === 'all' ? 'All Videos' : `${opt} Videos`}
+                        Extract & Sync All
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setIsEnrichOnly(true)}
+                        className={`rounded-xl py-2 px-3 text-center text-xs font-semibold transition-all border ${
+                          isEnrichOnly
+                            ? 'border-yellow-500/40 bg-yellow-500/20 text-yellow-300'
+                            : 'border-warm-faint bg-white/[0.03] text-warm-subtle hover:bg-white/[0.06] hover:text-warm'
+                        }`}
+                      >
+                        Enrich Embed URLs Only
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* Batch Size Selection */}
+                {!isEnrichOnly && (
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
+                      Batch Size
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {([5, 20, 50, 'all'] as const).map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setSyncLimit(opt)}
+                          className={`rounded-xl py-2 text-center text-xs font-semibold transition-all border ${
+                            syncLimit === opt
+                              ? 'border-accent/40 bg-accent/20 text-accent-light'
+                              : 'border-warm-faint bg-white/[0.03] text-warm-subtle hover:bg-white/[0.06] hover:text-warm'
+                          }`}
+                        >
+                          {opt === 'all' ? 'All Videos' : `${opt} Videos`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Filter Input */}
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
-                    Filter Title or Stream (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={syncFilter}
-                    onChange={(e) => setSyncFilter(e.target.value)}
-                    placeholder="e.g. The Boys, Avengers, or leave empty for all"
-                    className="w-full rounded-xl border border-warm-faint bg-surface-400/50 px-3 py-2 text-xs text-warm placeholder-warm-subtle/50 outline-none focus:border-accent"
-                  />
-                </div>
+                {!isEnrichOnly && (
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
+                      Filter Title or Stream (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={syncFilter}
+                      onChange={(e) => setSyncFilter(e.target.value)}
+                      placeholder="e.g. Loki, The Boys, or leave empty for all"
+                      className="w-full rounded-xl border border-warm-faint bg-surface-400/50 px-3 py-2 text-xs text-warm placeholder-warm-subtle/50 outline-none focus:border-accent"
+                    />
+                  </div>
+                )}
 
                 {/* Force Re-sync */}
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="force-sync"
-                    checked={syncForce}
-                    onChange={(e) => setSyncForce(e.target.checked)}
-                    className="h-4 w-4 rounded border-warm-faint bg-surface-400 accent-accent"
-                  />
-                  <label htmlFor="force-sync" className="text-xs text-warm-subtle cursor-pointer select-none">
-                    Force re-extract & re-sync (even if already synced)
-                  </label>
-                </div>
+                {!isEnrichOnly && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="checkbox"
+                      id="force-sync"
+                      checked={syncForce}
+                      onChange={(e) => setSyncForce(e.target.checked)}
+                      className="h-4 w-4 rounded border-warm-faint bg-surface-400 accent-accent"
+                    />
+                    <label htmlFor="force-sync" className="text-xs text-warm-subtle cursor-pointer select-none">
+                      Force re-extract & re-sync (even if already synced)
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="mt-6 flex justify-end gap-2">
@@ -693,11 +971,221 @@ export default function SubtitlesView() {
                       limit: syncLimit === 'all' ? undefined : syncLimit,
                       stream: syncFilter.trim() || undefined,
                       force: syncForce,
+                      enrich_only: isEnrichOnly,
                     })
                   }
                   className="rounded-xl border border-accent/40 bg-accent/20 px-5 py-2 text-xs font-bold text-accent-light hover:bg-accent/30 disabled:opacity-50"
                 >
-                  {isSubmittingSync ? 'Starting…' : 'Start Sync'}
+                  {isSubmittingSync
+                    ? 'Launching…'
+                    : executorMode === 'cloud'
+                    ? isEnrichOnly
+                      ? 'Enrich URLs (Cloud)'
+                      : 'Launch Cloud Runner'
+                    : 'Start Local Sync'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Cloud Runs Modal */}
+      <AnimatePresence>
+        {showRunsModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-2xl rounded-2xl border border-warm-faint bg-surface-500 p-6 shadow-2xl max-h-[85vh] flex flex-col"
+            >
+              <div className="flex items-center justify-between border-b border-warm-faint pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">☁️</span>
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-warm">
+                      GitHub Actions Subtitle Runs
+                    </h3>
+                    <p className="text-[11px] text-warm-subtle">
+                      Recent executions of subtitles-sync.yml workflow on GitHub cloud runners
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={fetchCloudRuns}
+                    disabled={loadingCloudRuns}
+                    className="rounded-lg p-1.5 text-xs text-warm-subtle hover:bg-white/[0.05] hover:text-warm"
+                    title="Refresh runs"
+                  >
+                    {loadingCloudRuns ? '🔄…' : '🔄'}
+                  </button>
+                  <button
+                    onClick={() => setShowRunsModal(false)}
+                    className="rounded-lg p-1 text-warm-subtle hover:bg-white/[0.05] hover:text-warm"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              {/* GitHub Token Config Banner */}
+              <div className="mt-3 flex items-center justify-between rounded-xl border border-warm-faint bg-black/30 p-2.5 text-xs">
+                <div className="flex items-center gap-2 text-warm-subtle">
+                  <span>🔑</span>
+                  <span>
+                    {ghToken
+                      ? 'Custom GITHUB_TOKEN configured in browser localStorage.'
+                      : 'Using GITHUB_TOKEN from VPS /opt/tenbit/.env.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTokenInput(!showTokenInput)}
+                  className="text-[11px] font-semibold text-accent-light hover:underline"
+                >
+                  {showTokenInput ? 'Close' : ghToken ? 'Change' : 'Set Token'}
+                </button>
+              </div>
+
+              {showTokenInput && (
+                <div className="mt-2 flex items-center gap-2 rounded-xl border border-warm-faint bg-black/40 p-2.5">
+                  <input
+                    type="password"
+                    placeholder="ghp_..."
+                    value={tempToken}
+                    onChange={(e) => setTempToken(e.target.value)}
+                    className="flex-1 rounded-lg border border-warm-faint bg-surface-400/50 px-2.5 py-1 text-xs text-warm placeholder-warm-subtle/50 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveToken}
+                    className="rounded-lg bg-accent/20 px-3 py-1 text-xs font-semibold text-accent-light hover:bg-accent/30"
+                  >
+                    Save
+                  </button>
+                  {ghToken && (
+                    <button
+                      type="button"
+                      onClick={handleClearToken}
+                      className="rounded-lg bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-300 hover:bg-red-500/30"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Runs Table / List */}
+              <div className="mt-4 flex-1 overflow-y-auto space-y-2 pr-1">
+                {cloudRuns.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-warm-subtle">
+                    {loadingCloudRuns
+                      ? 'Loading recent workflow runs…'
+                      : 'No recent subtitle sync workflow runs found.'}
+                  </p>
+                ) : (
+                  cloudRuns.map((run) => (
+                    <div
+                      key={run.id}
+                      className="flex items-center justify-between rounded-xl border border-warm-faint bg-white/[0.02] p-3 text-xs hover:bg-white/[0.04] transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        {/* Status Icon */}
+                        {run.status === 'completed' && run.conclusion === 'success' && (
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs">
+                            ✓
+                          </span>
+                        )}
+                        {run.status === 'completed' && run.conclusion === 'failure' && (
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/20 text-red-400 font-bold text-xs">
+                            ✕
+                          </span>
+                        )}
+                        {(run.status === 'in_progress' || run.status === 'queued') && (
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 text-accent-light font-bold text-xs animate-pulse">
+                            ●
+                          </span>
+                        )}
+                        {run.status === 'completed' &&
+                          run.conclusion !== 'success' &&
+                          run.conclusion !== 'failure' && (
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-warm-subtle font-bold text-xs">
+                              -
+                            </span>
+                          )}
+
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-warm">
+                              Run #{run.run_number}
+                            </span>
+                            <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-warm-subtle font-mono">
+                              {run.event}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-warm-subtle">
+                            Triggered {timeAgo(run.created_at)} by{' '}
+                            <span className="text-warm/80 font-medium">
+                              {run.actor?.login || 'scheduler'}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize ${
+                            run.conclusion === 'success'
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                              : run.conclusion === 'failure'
+                              ? 'bg-red-500/15 text-red-300 border border-red-500/30'
+                              : run.status === 'in_progress'
+                              ? 'bg-accent/20 text-accent-light border border-accent/40 animate-pulse'
+                              : 'bg-yellow-500/15 text-yellow-300 border border-yellow-500/30'
+                          }`}
+                        >
+                          {run.conclusion || run.status}
+                        </span>
+
+                        <a
+                          href={run.html_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 rounded-lg border border-warm-faint bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-warm hover:bg-white/[0.08]"
+                        >
+                          <span>Logs</span>
+                          <span>↗</span>
+                        </a>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-warm-faint pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRunsModal(false);
+                    setShowBulkModal(true);
+                  }}
+                  className="rounded-xl border border-accent/40 bg-accent/20 px-3.5 py-1.5 text-xs font-semibold text-accent-light hover:bg-accent/30"
+                >
+                  ⚡ Dispatch New Sync
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRunsModal(false)}
+                  className="rounded-xl border border-warm-faint bg-white/[0.03] px-4 py-1.5 text-xs font-medium text-warm hover:bg-white/[0.08]"
+                >
+                  Close
                 </button>
               </div>
             </motion.div>

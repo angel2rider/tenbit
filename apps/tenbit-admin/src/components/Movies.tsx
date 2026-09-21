@@ -4,6 +4,7 @@ import { api } from '../api';
 import type { MovieView, TvShowView } from '../types';
 import { bustArtwork, formatBytes, formatResolution } from '../lib/format';
 import { parseHash, updateUrlQueryParam } from '../lib/router';
+import RemoteIngestModal from './RemoteIngestModal';
 
 export default function Movies({
   onOpen,
@@ -31,6 +32,7 @@ export default function Movies({
   // re-matched poster shows up on the next visit instead of the browser
   // serving the year-long-cached TMDb image.
   const [artVersion, setArtVersion] = useState<string>('');
+  const [showIngestModal, setShowIngestModal] = useState(false);
 
   useEffect(() => {
     Promise.all([api.movies(), api.shows().catch(() => ({ shows: [], total: 0 }))])
@@ -191,6 +193,15 @@ export default function Movies({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+
+          <button
+            onClick={() => setShowIngestModal(true)}
+            className="flex items-center gap-2 rounded-xl border border-accent/40 bg-accent/15 px-3.5 py-2 text-xs font-semibold text-accent-light shadow-sm transition-all hover:bg-accent/25 active:scale-95"
+            title="Ingest media files or season archives directly from the cloud using GitHub Actions runners"
+          >
+            <span>📥</span>
+            <span>Remote Ingest</span>
+          </button>
         </div>
       </div>
 
@@ -423,6 +434,13 @@ export default function Movies({
           </motion.div>
         </div>
       )}
+
+      {/* Remote Ingest Modal */}
+      <RemoteIngestModal
+        isOpen={showIngestModal}
+        onClose={() => setShowIngestModal(false)}
+        onSuccess={reloadLibrary}
+      />
     </div>
   );
 }

@@ -49,9 +49,15 @@ import type {
   SubtitleTrackDetail,
   SubtitleStats,
   SubtitleSyncProgress,
+  WorkflowRunItem,
+  RemoteIngestPayload,
+  SubtitleDispatchPayload,
 } from './types';
 
 export type {
+  WorkflowRunItem,
+  RemoteIngestPayload,
+  SubtitleDispatchPayload,
   AudioTrack,
   CommandSpec,
   LogResponse,
@@ -120,6 +126,20 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+const GITHUB_TOKEN_KEY = 'tenbit_github_token';
+
+export function getGithubToken(): string {
+  return localStorage.getItem(GITHUB_TOKEN_KEY) || '';
+}
+
+export function setGithubToken(token: string) {
+  localStorage.setItem(GITHUB_TOKEN_KEY, token.trim());
+}
+
+export function clearGithubToken() {
+  localStorage.removeItem(GITHUB_TOKEN_KEY);
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -136,6 +156,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  const ghToken = getGithubToken();
+  if (ghToken) {
+    headers['x-github-token'] = ghToken;
   }
 
   // Cache-bust GETs: the admin tunnel sits behind a Cloudflare zone whose
@@ -432,6 +456,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(opts || {}),
     }),
+
+  // GitHub Actions Cloud Automation
+  dispatchIngest: (payload: RemoteIngestPayload) =>
+    request<{ ok: boolean; message: string }>('/api/actions/dispatch-ingest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  dispatchSubtitles: (payload: SubtitleDispatchPayload) =>
+    request<{ ok: boolean; message: string }>('/api/actions/dispatch-subtitles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getWorkflowRuns: (workflow: string) =>
+    request<{ ok: boolean; runs: WorkflowRunItem[]; total_count: number }>(
+      `/api/actions/runs?workflow=${encodeURIComponent(workflow)}`
+    ),
 };
 
 // Movie ids are file paths (contain slashes) — they ride in the URL as a

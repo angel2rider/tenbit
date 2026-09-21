@@ -535,3 +535,30 @@ export interface SubtitlesOverview {
   streams: SubtitleStreamItem[];
   progress: SubtitleSyncProgress;
 }
+
+export interface WorkflowRunItem {
+  id: number;
+  name: string;
+  status: 'queued' | 'in_progress' | 'completed' | string;
+  conclusion: 'success' | 'failure' | 'cancelled' | null | string;
+  html_url: string;
+  created_at: string;
+  updated_at: string;
+  run_started_at?: string;
+  display_title?: string;
+}
+
+export interface RemoteIngestPayload {
+  url: string;
+  target_folder: string;
+  custom_filename?: string;
+  extract_archives?: boolean;
+  resync_vps?: boolean;
+}
+
+export interface SubtitleDispatchPayload {
+  stream?: string;
+  limit?: number;
+  force?: boolean;
+  enrich_only?: boolean;
+}
