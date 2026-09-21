@@ -149,7 +149,10 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
       const res = await config.api.bulkUpload({ showId, seasonNumber });
       if (res.failed > 0) {
         setError(`Bulk upload queued ${res.queued} items, but ${res.failed} failed.`);
+      } else {
+        alert(`Bulk upload queued ${res.queued} episode(s) to ${config.name}!`);
       }
+      load();
     });
   };
 
@@ -164,9 +167,11 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
       return;
     }
 
-    const candidates: { id: string; stream: string; title: string; size: number }[] = [];
+    const movieCandidates: { id: string; stream: string; title: string; size: number }[] = [];
+    const showCandidates: { id: string; stream: string; title: string; size: number }[] = [];
     let skippedOver15GB = 0;
 
+    // Collect unuploaded movies
     for (const m of movies) {
       const versions = m.versions || [];
       const alreadyUploaded = versions.some(
@@ -181,7 +186,7 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
 
       if (eligibleVersions.length > 0) {
         const picked = eligibleVersions[0];
-        candidates.push({
+        movieCandidates.push({
           id: m.id,
           stream: picked.stream,
           title: m.title,
@@ -192,25 +197,58 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
       }
     }
 
-    if (candidates.length === 0) {
-      for (const s of shows) {
-        for (const sn of s.seasons) {
-          for (const ep of sn.episodes) {
-            if (!ep.vidmoly || !ep.vidmoly.file_code || ep.vidmoly.status === 'failed') {
-              if ((ep.fileSize || 0) <= MAX_ENCODE_SIZE_BYTES) {
-                candidates.push({
-                  id: ep.id,
-                  stream: ep.stream,
-                  title: `${s.title} S${sn.seasonNumber}E${ep.episodeNumber}`,
-                  size: ep.fileSize || 0,
-                });
-              } else {
-                skippedOver15GB++;
-              }
+    // Collect unuploaded TV show episodes
+    for (const s of shows) {
+      for (const sn of s.seasons) {
+        for (const ep of sn.episodes) {
+          const isUploaded =
+            ep.vidmoly &&
+            ep.vidmoly.file_code &&
+            ep.vidmoly.status !== 'failed' &&
+            ep.vidmoly.status !== 'unlinked';
+          if (isUploaded) continue;
+
+          const epVersions = ep.versions || [];
+          if (epVersions.length > 0) {
+            const eligibleVersions = epVersions
+              .filter((v) => (v.fileSize || ep.fileSize || 0) <= MAX_ENCODE_SIZE_BYTES)
+              .sort((a, b) => (a.fileSize || 0) - (b.fileSize || 0));
+            if (eligibleVersions.length > 0) {
+              const picked = eligibleVersions[0];
+              showCandidates.push({
+                id: ep.id,
+                stream: picked.stream,
+                title: `${s.title} S${String(sn.seasonNumber).padStart(2, '0')}E${String(ep.episodeNumber).padStart(2, '0')}`,
+                size: picked.fileSize || ep.fileSize || 0,
+              });
+            } else {
+              skippedOver15GB++;
+            }
+          } else {
+            const sz = ep.fileSize || 0;
+            if (sz <= MAX_ENCODE_SIZE_BYTES) {
+              showCandidates.push({
+                id: ep.id,
+                stream: ep.stream,
+                title: `${s.title} S${String(sn.seasonNumber).padStart(2, '0')}E${String(ep.episodeNumber).padStart(2, '0')}`,
+                size: sz,
+              });
+            } else {
+              skippedOver15GB++;
             }
           }
         }
       }
+    }
+
+    // Prioritize candidates based on the active tab filter
+    let candidates: { id: string; stream: string; title: string; size: number }[] = [];
+    if (filter === 'shows') {
+      candidates = showCandidates.length > 0 ? showCandidates : movieCandidates;
+    } else if (filter === 'movies') {
+      candidates = movieCandidates.length > 0 ? movieCandidates : showCandidates;
+    } else {
+      candidates = [...movieCandidates, ...showCandidates];
     }
 
     if (candidates.length === 0) {
@@ -229,10 +267,11 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
     const toUpload = candidates.slice(0, batchSize);
 
     const overLimitNote = skippedOver15GB > 0 ? ` (${skippedOver15GB} items excluded due to >15 GB limit)` : '';
+    const candidateSummary = `${toUpload.length} item(s) (${toUpload.filter(c => c.title.includes(' S')).length} series episodes, ${toUpload.filter(c => !c.title.includes(' S')).length} movies)`;
 
     if (
       !window.confirm(
-        `Queue batch of ${toUpload.length} uploads to ${config.name}?${overLimitNote}\n\n` +
+        `Queue batch of ${candidateSummary} to ${config.name}?${overLimitNote}\n\n` +
         `${config.name} (${config.host}) will download files from your worker and encode them for fast CDN streaming.`
       )
     ) {
@@ -249,6 +288,7 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
         `Failed: ${res.failed}\n` +
         (skippedOver15GB > 0 ? `Files skipped (>15 GB): ${skippedOver15GB}` : '')
       );
+      load();
     });
   };
 

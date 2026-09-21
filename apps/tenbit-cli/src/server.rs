@@ -915,6 +915,7 @@ pub struct VidmolyEpisodeView {
     pub versions: Vec<VidmolyVersionView>,
 }
 
+#[allow(non_snake_case)]
 #[derive(Debug, Serialize)]
 pub struct VidmolyVersionView {
     pub id: String,
@@ -926,22 +927,32 @@ pub struct VidmolyVersionView {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VidmolyUploadRequest {
+    #[serde(alias = "movie_id")]
     pub movie_id: String,
     /// Optional version stream path. Defaults to the movie's primary stream.
+    #[serde(default, alias = "version_stream")]
     pub version_stream: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VidmolyLinkRequest {
+    #[serde(alias = "movie_id")]
     pub movie_id: String,
+    #[serde(alias = "file_code")]
     pub file_code: String,
+    #[serde(default, alias = "version_stream")]
     pub version_stream: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VidmolyUnlinkRequest {
+    #[serde(alias = "movie_id")]
     pub movie_id: String,
+    #[serde(default, alias = "version_stream")]
     pub version_stream: Option<String>,
 }
 
@@ -3234,10 +3245,11 @@ async fn vidmoly_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Respon
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VidmolyBulkUploadRequest {
-    #[serde(default)]
+    #[serde(default, alias = "show_id")]
     pub show_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "season_number")]
     pub season_number: Option<u32>,
     #[serde(default)]
     pub items: Option<Vec<VidmolyUploadRequest>>,
@@ -3308,6 +3320,23 @@ async fn vidmoly_bulk_upload_handler(Json(req): Json<VidmolyBulkUploadRequest>) 
                         }
                     };
                     targets.push((m.title.clone(), stream, size));
+                } else {
+                    for s in &manifest.shows {
+                        for sn in &s.seasons {
+                            for ep in &sn.episodes {
+                                if ep.id == it.movie_id || ep.stream == it.movie_id || it.version_stream.as_deref() == Some(&ep.stream) {
+                                    let stream = it.version_stream.clone().unwrap_or_else(|| ep.stream.clone());
+                                    let sz = if stream == ep.stream {
+                                        ep.fileSize
+                                    } else {
+                                        ep.versions.iter().find(|v| v.stream == stream).map(|v| v.fileSize).unwrap_or(ep.fileSize)
+                                    };
+                                    let title = format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber);
+                                    targets.push((title, stream, sz));
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -4157,6 +4186,23 @@ async fn vidara_bulk_upload_handler(Json(req): Json<VidmolyBulkUploadRequest>) -
                     }
                 };
                 targets.push((m.title.clone(), stream, size));
+            } else {
+                for s in &manifest.shows {
+                    for sn in &s.seasons {
+                        for ep in &sn.episodes {
+                            if ep.id == it.movie_id || ep.stream == it.movie_id || it.version_stream.as_deref() == Some(&ep.stream) {
+                                let stream = it.version_stream.clone().unwrap_or_else(|| ep.stream.clone());
+                                let sz = if stream == ep.stream {
+                                    ep.fileSize
+                                } else {
+                                    ep.versions.iter().find(|v| v.stream == stream).map(|v| v.fileSize).unwrap_or(ep.fileSize)
+                                };
+                                let title = format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber);
+                                targets.push((title, stream, sz));
+                            }
+                        }
+                    }
+                }
             }
         }
     }

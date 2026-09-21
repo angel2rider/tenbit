@@ -658,6 +658,75 @@ pub async fn sync(force: bool) -> Result<String> {
                 break;
             }
         }
+
+        // Try to match against catalog shows: lowest tier first
+        if !matched {
+            for show in &manifest.shows {
+                for sn in &show.seasons {
+                    for ep in &sn.episodes {
+                        let mut slots: Vec<(String, u32)> = Vec::new();
+                        let mut seen: HashSet<String> = HashSet::new();
+                        let mut push = |stream: &str, tier: u32| {
+                            if !stream.is_empty() && seen.insert(stream.to_string()) {
+                                slots.push((stream.to_string(), tier));
+                            }
+                        };
+                        push(&ep.stream, resolution_tier(&ep.resolution));
+                        for v in &ep.versions {
+                            push(&v.stream, resolution_tier(&v.resolution));
+                        }
+                        slots.sort_by_key(|(_, tier)| *tier);
+
+                        for (s, slot_tier) in slots {
+                            if state.entries.contains_key(&s) {
+                                continue;
+                            }
+                            if !crate::byse::file_matches_show(&file_tokens, &show.title, sn.seasonNumber, ep.episodeNumber, &s) {
+                                continue;
+                            }
+                            if !crate::byse::tier_allows_link(file_tier, slot_tier) {
+                                continue;
+                            }
+                            println!(
+                                "  link: {} <- {} (file tier {})",
+                                s,
+                                file_code,
+                                file_tier
+                            );
+                            state.entries.insert(
+                                s.clone(),
+                                VidaraEntry {
+                                    file_code: file_code.clone(),
+                                    embed_url: VidaraClient::embed_url_for(file_code),
+                                    status: if canplay {
+                                        status::READY.to_string()
+                                    } else {
+                                        status::PROCESSING.to_string()
+                                    },
+                                    canplay,
+                                    requested_at: f.uploaded.clone(),
+                                    updated_at: Some(Utc::now().to_rfc3339()),
+                                    checked_at: Some(Utc::now().to_rfc3339()),
+                                },
+                            );
+                            claimed_codes.insert(file_code.clone());
+                            auto_linked += 1;
+                            matched = true;
+                            break;
+                        }
+                        if matched {
+                            break;
+                        }
+                    }
+                    if matched {
+                        break;
+                    }
+                }
+                if matched {
+                    break;
+                }
+            }
+        }
     }
 
     // Refresh pending/uploading entries: use files_by_code from file_list first (0 extra API calls)

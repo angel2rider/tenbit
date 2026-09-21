@@ -495,6 +495,70 @@ pub fn file_matches_stream(file_tokens: &[String], movie_title: &str, stream: &s
     }
 }
 
+/// Extract season and episode numbers from tokens (e.g. "s01e02", "s1e2", or "s01", "e02").
+pub fn extract_season_episode(tokens: &[String]) -> Option<(u32, u32)> {
+    // 1. Single token format: "s01e02" or "s1e2"
+    for t in tokens {
+        if t.starts_with('s') {
+            if let Some(e_idx) = t.find('e') {
+                if e_idx > 1 && e_idx < t.len() - 1 {
+                    if let (Ok(s), Ok(e)) = (t[1..e_idx].parse::<u32>(), t[e_idx + 1..].parse::<u32>()) {
+                        if (1..=99).contains(&s) && (1..=999).contains(&e) {
+                            return Some((s, e));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // 2. Adjacent tokens format: ["s01", "e02"] or ["s1", "e2"]
+    for i in 0..tokens.len().saturating_sub(1) {
+        let t1 = &tokens[i];
+        let t2 = &tokens[i + 1];
+        if t1.starts_with('s') && t1.len() >= 2 && t2.starts_with('e') && t2.len() >= 2 {
+            if let (Ok(s), Ok(e)) = (t1[1..].parse::<u32>(), t2[1..].parse::<u32>()) {
+                if (1..=99).contains(&s) && (1..=999).contains(&e) {
+                    return Some((s, e));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Decide whether a Byse file corresponds to a TV show episode stream.
+pub fn file_matches_show(file_tokens: &[String], show_title: &str, season_num: u32, ep_num: u32, stream: &str) -> bool {
+    let stopwords = ["the", "a", "of", "and"];
+    let title_tokens: Vec<String> = normalize_tokens(show_title)
+        .into_iter()
+        .filter(|t| !stopwords.contains(&t.as_str()))
+        .collect();
+
+    // Check season/episode from file title
+    if let Some((s, e)) = extract_season_episode(file_tokens) {
+        if s == season_num && e == ep_num {
+            if !title_tokens.is_empty() && title_tokens.iter().all(|t| file_tokens.contains(t)) {
+                return true;
+            }
+        }
+    }
+
+    // Fallback: match against filename tokens from the stream
+    let filename = stream.rsplit('/').next().unwrap_or(stream);
+    let stream_tokens = normalize_tokens(filename);
+    if let Some((s, e)) = extract_season_episode(&stream_tokens) {
+        if s == season_num && e == ep_num {
+            if let Some((fs, fe)) = extract_season_episode(file_tokens) {
+                if fs == s && fe == e && !title_tokens.is_empty() && title_tokens.iter().all(|t| file_tokens.contains(t)) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    false
+}
+
 pub fn urlencode_path(path: &str) -> String {
     path.split('/')
         .map(url_encode)
@@ -616,6 +680,16 @@ pub fn catalog_slot_tiers(manifest: &Manifest) -> HashMap<String, u32> {
         }
         tiers.insert(movie.stream.clone(), resolution_tier(&movie.resolution));
     }
+    for show in &manifest.shows {
+        for sn in &show.seasons {
+            for ep in &sn.episodes {
+                for v in &ep.versions {
+                    tiers.insert(v.stream.clone(), resolution_tier(&v.resolution));
+                }
+                tiers.insert(ep.stream.clone(), resolution_tier(&ep.resolution));
+            }
+        }
+    }
     tiers
 }
 
@@ -647,6 +721,7 @@ pub fn plan_auto_links(
         let file_tier = resolution_tier(&file.title);
 
         let mut matched = false;
+        // 1. Try matching against movies
         for movie in &manifest.movies {
             // All slots for this movie, exact resolution tier match first,
             // then closest lower resolution tier.
@@ -690,6 +765,61 @@ pub fn plan_auto_links(
             }
             if matched {
                 break;
+            }
+        }
+
+        // 2. If not matched to a movie, try matching against TV show episodes
+        if !matched {
+            for show in &manifest.shows {
+                for sn in &show.seasons {
+                    for ep in &sn.episodes {
+                        let mut slots: Vec<(String, u32)> = Vec::new();
+                        let mut seen: HashSet<String> = HashSet::new();
+                        let mut push = |stream: &str, tier: u32| {
+                            if !stream.is_empty() && seen.insert(stream.to_string()) {
+                                slots.push((stream.to_string(), tier));
+                            }
+                        };
+                        push(&ep.stream, resolution_tier(&ep.resolution));
+                        for v in &ep.versions {
+                            push(&v.stream, resolution_tier(&v.resolution));
+                        }
+                        slots.sort_by_key(|(_, tier)| {
+                            if file_tier == *tier {
+                                0
+                            } else if file_tier > *tier {
+                                file_tier - *tier + 10
+                            } else {
+                                1000 + (*tier - file_tier)
+                            }
+                        });
+
+                        for (s, slot_tier) in &slots {
+                            if already_linked.contains(s) || out.contains_key(s) {
+                                continue;
+                            }
+                            if !file_matches_show(&file_tokens, &show.title, sn.seasonNumber, ep.episodeNumber, s) {
+                                continue;
+                            }
+                            if !tier_allows_link(file_tier, *slot_tier) {
+                                continue;
+                            }
+                            out.insert(s.clone(), file.file_code.clone());
+                            claimed_codes.insert(file.file_code.clone());
+                            matched = true;
+                            break;
+                        }
+                        if matched {
+                            break;
+                        }
+                    }
+                    if matched {
+                        break;
+                    }
+                }
+                if matched {
+                    break;
+                }
             }
         }
     }
@@ -1707,6 +1837,88 @@ mod tests {
         assert_eq!(state.entries.len(), 1);
         assert!(state.entries.contains_key(s_4k));
         assert!(!state.entries.contains_key(s_1080p));
+    }
+
+    #[test]
+    fn matches_tv_show_episodes() {
+        let ep1_stream = "Game.Of.Thrones.S01.1080p.10Bit/Game.Of.Thrones.S01E01.1080p.10Bit.mkv";
+        let ep2_stream = "Game.Of.Thrones.S01.1080p.10Bit/Game.Of.Thrones.S01E02.1080p.10Bit.mkv";
+
+        let manifest: Manifest = serde_json::from_value(serde_json::json!({
+            "version": 1,
+            "generated_at": "2026-09-20T00:00:00Z",
+            "total_movies": 0,
+            "total_size": 0,
+            "movies": [],
+            "shows": [{
+                "id": "game-of-thrones",
+                "title": "Game of Thrones",
+                "firstAirYear": 2011,
+                "seasons": [{
+                    "seasonNumber": 1,
+                    "episodes": [
+                        {
+                            "id": "got-s01e01",
+                            "episodeNumber": 1,
+                            "seasonNumber": 1,
+                            "title": "Winter Is Coming",
+                            "stream": ep1_stream,
+                            "duration": 3600,
+                            "resolution": "1920x1080",
+                            "codec": "hevc",
+                            "bitrate": 2000000,
+                            "hdr": false,
+                            "dolbyVision": false,
+                            "container": "mkv",
+                            "fileSize": 2000000000u64,
+                            "versions": []
+                        },
+                        {
+                            "id": "got-s01e02",
+                            "episodeNumber": 2,
+                            "seasonNumber": 1,
+                            "title": "The Kingsroad",
+                            "stream": ep2_stream,
+                            "duration": 3600,
+                            "resolution": "1920x1080",
+                            "codec": "hevc",
+                            "bitrate": 2000000,
+                            "hdr": false,
+                            "dolbyVision": false,
+                            "container": "mkv",
+                            "fileSize": 2000000000u64,
+                            "versions": []
+                        }
+                    ]
+                }]
+            }]
+        })).unwrap();
+
+        let files = vec![
+            ByseFileItem {
+                file_code: "got01code".to_string(),
+                title: "Game Of Thrones S01E01 Winter Is Coming 1080p 10Bit BluRay Hindi English Esubs".to_string(),
+                canplay: Some(serde_json::json!(1)),
+                length: None,
+                uploaded: Some("2026-09-18 13:14:46".to_string()),
+            },
+            ByseFileItem {
+                file_code: "got02code".to_string(),
+                title: "Game Of Thrones S01E02 The Kingsroad 1080p 10Bit BluRay Hindi English Esubs".to_string(),
+                canplay: Some(serde_json::json!(1)),
+                length: None,
+                uploaded: Some("2026-09-18 13:15:46".to_string()),
+            },
+        ];
+
+        let plan = plan_auto_links(&files, &manifest, &HashSet::new(), &HashSet::new());
+        assert_eq!(plan.len(), 2);
+        assert_eq!(plan.get(ep1_stream).unwrap(), "got01code");
+        assert_eq!(plan.get(ep2_stream).unwrap(), "got02code");
+
+        let slot_tiers = catalog_slot_tiers(&manifest);
+        assert!(slot_tiers.contains_key(ep1_stream));
+        assert!(slot_tiers.contains_key(ep2_stream));
     }
 }
 
