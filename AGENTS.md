@@ -23,4 +23,8 @@
   - **Vidara** (`vidara.to`): Supports multi-audio tracks and subtitles.
   - **Byse** (`byse.sx`): Clean playback, faster, no native subtitles/multi-audio tracks.
 
+## 4. Automated Media Ingest (aria2c + Stream-Unzip)
+- Use `.github/workflows/remote-ingest.yml` (`workflow_dispatch`) to download direct links via `aria2c` and upload to Hugging Face bucket.
+- For large TV show archives (~60 GB `.zip`), the workflow extracts episode-by-episode over HTTP Range requests, keeping peak disk usage under ~5 GB.
+- Automatically triggers `tenbit sync` on the VPS after upload so new titles appear in the library immediately.
 

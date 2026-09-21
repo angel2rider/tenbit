@@ -1,0 +1,87 @@
+name: Remote Media Ingest (aria2c + Stream-Unzip)
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Direct download URL (movie file or season .zip)'
+        required: true
+        type: string
+      target_folder:
+        description: 'Target folder in HF bucket (e.g. shows/The Boys/Season 01 or movies/Gladiator II (2024))'
+        required: true
+        type: string
+      custom_filename:
+        description: 'Optional custom filename override (for single files)'
+        required: false
+        type: string
+      extract_archives:
+        description: 'Extract archive files (.zip, .rar, .7z)'
+        required: false
+        default: true
+        type: boolean
+      resync_vps:
+        description: 'Trigger tenbit sync on the VPS after upload'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  media-ingest:
+    name: Download & Ingest Media
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # 6 hours max execution
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free Runner Disk Space (Expand to ~45GB SSD)
+        run: |
+          echo "🧹 Removing pre-installed runtimes to maximize SSD storage..."
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          echo "Usable disk space on runner:"
+          df -h /
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Ingest Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 p7zip-full unrar
+          pip install --upgrade huggingface_hub remotezip requests
+
+      - name: Execute Remote Ingest Pipeline
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+        run: |
+          python3 scripts/remote_ingest.py \
+            --url "${{ inputs.url }}" \
+            --target "${{ inputs.target_folder }}" \
+            --custom-name "${{ inputs.custom_filename }}" \
+            ${{ inputs.extract_archives && '--extract-archives' || '--no-extract' }}
+
+      - name: Trigger VPS Catalog Sync
+        if: ${{ inputs.resync_vps }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
+            mkdir -p ~/.ssh
+            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+            echo "📡 Triggering incremental tenbit sync on the VPS..."
+            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "nohup /opt/tenbit/tenbit sync > /tmp/tenbit-sync.log 2>&1 &" || true
+            echo "✅ Sync dispatched on VPS!"
+          fi
