@@ -58,3 +58,8 @@ apps/tenbit-web.zip
 temp.py
 youtube-cookies.txt
 
+# Python
+__pycache__/
+*.pyc
+*.pyo
+

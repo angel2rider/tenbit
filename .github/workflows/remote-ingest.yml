@@ -82,6 +82,6 @@ jobs:
             ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
             echo "📡 Triggering incremental tenbit sync on the VPS..."
-            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "nohup /opt/tenbit/tenbit sync > /tmp/tenbit-sync.log 2>&1 &" || true
+            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit sync > /tmp/tenbit-sync.log 2>&1 &" || true
             echo "✅ Sync dispatched on VPS!"
           fi

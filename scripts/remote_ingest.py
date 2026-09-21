@@ -11,6 +11,9 @@ import argparse
 import subprocess
 import shutil
 import urllib.parse
+import urllib.request
+import time
+import zipfile
 from pathlib import Path
 
 # Media file extensions to keep when extracting archives
@@ -72,7 +75,31 @@ def get_clean_basename(path_str: str) -> str:
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
+def get_remote_file_size(url: str):
+    """Query Content-Length of the remote URL via HEAD or Range request."""
+    try:
+        req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': USER_AGENT})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            cl = resp.headers.get('Content-Length')
+            if cl and cl.isdigit():
+                return int(cl)
+    except Exception:
+        pass
+
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Range': 'bytes=0-0'})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            cr = resp.headers.get('Content-Range')
+            if cr and '/' in cr:
+                total_str = cr.split('/')[-1].strip()
+                if total_str.isdigit():
+                    return int(total_str)
+    except Exception:
+        pass
+    return None
+
 def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) -> bool:
+
     """
     Attempt episode-by-episode extraction via remotezip (HTTP Range requests).
     Maintains peak local disk usage to only ONE episode at a time (~2-5GB),
@@ -197,44 +224,84 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
         extract_dir = Path("/tmp/archive_extracted")
         extract_dir.mkdir(parents=True, exist_ok=True)
 
-        # Extract using 7z (supports zip, rar, 7z, tar, etc.)
-        extract_cmd = ["7z", "x", "-y", f"-o{extract_dir}", str(output_path)]
-        sub_res = subprocess.run(extract_cmd)
-        
-        # Delete original archive immediately to free up SSD space
-        print(f"🧹 Deleting downloaded archive {clean_name} to free disk space...")
-        output_path.unlink()
+        if output_path.suffix.lower() == ".zip" and zipfile.is_zipfile(output_path):
+            all_success = True
+            with zipfile.ZipFile(output_path, 'r') as zf:
+                media_members = [
+                    m for m in zf.namelist()
+                    if not m.endswith('/') and Path(m).suffix.lower() in MEDIA_EXTENSIONS
+                    and not Path(m).name.startswith("._")
+                ]
+                total_files = len(media_members)
+                print(f"🎯 Found {total_files} media file(s) in ZIP. Extracting and uploading file-by-file...")
 
-        if sub_res.returncode != 0:
-            print(f"❌ Archive extraction failed with code {sub_res.returncode}")
-            return False
+                for idx, member in enumerate(media_members, 1):
+                    clean_file_name = Path(member).name
+                    remote_dest = f"{target_folder.strip('/')}/{clean_file_name}"
+                    print(f"\n[{idx}/{total_files}] 📂 Unpacking: {clean_file_name}...")
+                    zf.extract(member, path=str(extract_dir))
+                    extracted_path = extract_dir / member
+                    if not extracted_path.exists():
+                        print(f"❌ Extracted file not found at: {extracted_path}")
+                        all_success = False
+                        continue
 
-        # Find all media and subtitle files
-        extracted_files = [
-            f for f in extract_dir.rglob("*")
-            if f.is_file() and f.suffix.lower() in MEDIA_EXTENSIONS
-            and not f.name.startswith("._")
-        ]
+                    up_ok = upload_file_to_hf(str(extracted_path), remote_dest, bucket, token)
+                    if not up_ok:
+                        all_success = False
 
-        total_files = len(extracted_files)
-        print(f"🎯 Found {total_files} media file(s) in extracted archive.")
+                    # Delete extracted file immediately to minimize disk usage
+                    if extracted_path.exists():
+                        extracted_path.unlink()
 
-        for idx, file_path in enumerate(extracted_files, 1):
-            remote_dest = f"{target_folder.strip('/')}/{file_path.name}"
-            upload_file_to_hf(str(file_path), remote_dest, bucket, token)
-            # Delete file after upload to conserve space
-            file_path.unlink()
+            # Delete downloaded archive
+            if output_path.exists():
+                output_path.unlink()
+            shutil.rmtree(extract_dir, ignore_errors=True)
+            print("\n🎉 Finished uploading all extracted files!")
+            return all_success
+        else:
+            # Extract using 7z for rar, 7z, tar, or other formats
+            extract_cmd = ["7z", "x", "-y", f"-o{extract_dir}", str(output_path)]
+            sub_res = subprocess.run(extract_cmd)
+            
+            # Delete original archive immediately to free up SSD space
+            print(f"🧹 Deleting downloaded archive {clean_name} to free disk space...")
+            if output_path.exists():
+                output_path.unlink()
 
-        # Clean extract directory
-        shutil.rmtree(extract_dir, ignore_errors=True)
-        print("🎉 Finished uploading all extracted files!")
-        return True
+            if sub_res.returncode != 0:
+                print(f"❌ Archive extraction failed with code {sub_res.returncode}")
+                return False
+
+            # Find all media and subtitle files
+            extracted_files = [
+                f for f in extract_dir.rglob("*")
+                if f.is_file() and f.suffix.lower() in MEDIA_EXTENSIONS
+                and not f.name.startswith("._")
+            ]
+
+            total_files = len(extracted_files)
+            print(f"🎯 Found {total_files} media file(s) in extracted archive.")
+            all_success = True
+
+            for idx, file_path in enumerate(extracted_files, 1):
+                remote_dest = f"{target_folder.strip('/')}/{file_path.name}"
+                up_ok = upload_file_to_hf(str(file_path), remote_dest, bucket, token)
+                if not up_ok:
+                    all_success = False
+                file_path.unlink()
+
+            shutil.rmtree(extract_dir, ignore_errors=True)
+            print("🎉 Finished uploading all extracted files!")
+            return all_success
 
     else:
         # Single video file upload
         remote_dest = f"{target_folder.strip('/')}/{clean_name}"
         success = upload_file_to_hf(str(output_path), remote_dest, bucket, token)
-        output_path.unlink()
+        if output_path.exists():
+            output_path.unlink()
         return success
 
 def main():
@@ -267,15 +334,40 @@ def main():
         print(f"• Custom Name:   {custom_name}")
     print("═══════════════════════════════════════════════════════════════\n")
 
-    # If it's a .zip URL and extraction is enabled, try the episode-by-episode streaming extractor first
+    # Smart Size-Adaptive Decision:
+    # 25 GB threshold for direct download vs range-based streaming extraction.
+    MAX_DIRECT_ZIP_SIZE = 25 * 1024 * 1024 * 1024  # 25 GB
     is_zip = ".zip" in url.lower()
     success = False
 
     if is_zip and args.extract_archives:
-        print("📦 Detected ZIP URL. Attempting range-based stream extraction to conserve disk space...")
-        success = process_remote_zip(url, target_folder, bucket, token)
+        print("🔍 Probing remote archive size...")
+        remote_size = get_remote_file_size(url)
 
-    if not success:
+        if remote_size is not None:
+            print(f"📊 Remote archive size: {format_bytes(remote_size)}")
+            if remote_size > MAX_DIRECT_ZIP_SIZE:
+                print(f"📦 Archive size ({format_bytes(remote_size)}) exceeds direct threshold (25 GB).")
+                print("   Using episode-by-episode streaming extraction (remotezip) to conserve runner disk space...")
+                success = process_remote_zip(url, target_folder, bucket, token)
+                if not success:
+                    print("⚠️ RemoteZip Range extraction failed, attempting direct download fallback...")
+                    success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
+            else:
+                print(f"⚡ Archive size ({format_bytes(remote_size)}) fits runner SSD (<= 25 GB).")
+                print("   Using high-speed 16-connection aria2c download & local unpacking...")
+                success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
+                if not success:
+                    print("⚠️ Direct aria2c download failed, falling back to remotezip streaming extraction...")
+                    success = process_remote_zip(url, target_folder, bucket, token)
+        else:
+            print("ℹ️  Could not determine remote archive size in advance.")
+            print("   Defaulting to remotezip streaming extraction to safeguard runner disk...")
+            success = process_remote_zip(url, target_folder, bucket, token)
+            if not success:
+                print("⚠️ RemoteZip failed, falling back to direct download via aria2c...")
+                success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
+    else:
         print("⚡ Executing direct multi-connection download via aria2c...")
         success = process_direct_download(url, target_folder, custom_name, args.extract_archives, bucket, token)
 

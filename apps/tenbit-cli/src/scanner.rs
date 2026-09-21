@@ -21,7 +21,12 @@ const MAX_CONCURRENT_TMDB: usize = 16;
 
 /// Load existing manifest in read-only mode for incremental sync decisions
 fn load_existing_manifest() -> (Vec<Movie>, Vec<crate::manifest::TvShow>, HashSet<String>) {
-    match manifest::read_manifest("manifest.json") {
+    let manifest_path = ["manifest.json", "state/manifest.json", "/opt/tenbit/manifest.json"]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).exists())
+        .unwrap_or("manifest.json");
+
+    match manifest::read_manifest(manifest_path) {
         Ok(m) => {
             let mut complete_streams = HashSet::new();
             for movie in &m.movies {
@@ -759,7 +764,13 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         shows: all_shows,
     };
 
-    let manifest_path = "manifest.json";
+    let manifest_path = if std::path::Path::new("manifest.json").exists() {
+        "manifest.json"
+    } else if std::path::Path::new("/opt/tenbit/manifest.json").exists() {
+        "/opt/tenbit/manifest.json"
+    } else {
+        "manifest.json"
+    };
     manifest::write_manifest(&manifest, manifest_path)?;
 
     println!(
