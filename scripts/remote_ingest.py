@@ -33,25 +33,10 @@ def format_bytes(bytes_num):
     return f"{bytes_num:.1f} PB"
 
 def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str) -> bool:
-    """Upload a file to Hugging Face bucket using HfApi or hf CLI fallback."""
+    """Upload a file to Hugging Face bucket using hf CLI (native for HF S3 buckets)."""
     print(f"☁️  Uploading to HF: {remote_path} ({format_bytes(os.path.getsize(local_path))})...")
     
-    # Method 1: huggingface_hub Python library
-    try:
-        from huggingface_hub import HfApi
-        api = HfApi(token=token)
-        api.upload_file(
-            path_or_fileobj=local_path,
-            path_in_repo=remote_path,
-            repo_id=bucket,
-            repo_type="bucket"
-        )
-        print(f"✅ Successfully uploaded: {remote_path}")
-        return True
-    except Exception as e:
-        print(f"⚠️  HfApi upload_file failed ({e}), attempting fallback via hf CLI...")
-
-    # Method 2: hf CLI fallback
+    # Method 1: hf CLI (primary for HF S3 buckets)
     try:
         env = os.environ.copy()
         env["HF_TOKEN"] = token
@@ -61,9 +46,23 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
             print(f"✅ Successfully uploaded via hf CLI: {remote_path}")
             return True
         else:
-            print(f"❌ hf CLI upload failed: {res.stderr.strip()}")
+            print(f"⚠️  hf CLI upload error ({res.stderr.strip()}), attempting HfApi fallback...")
     except Exception as e:
-        print(f"❌ CLI fallback error: {e}")
+        print(f"⚠️  hf CLI error ({e}), attempting HfApi fallback...")
+
+    # Method 2: HfApi fallback (for standard model/dataset repos)
+    try:
+        from huggingface_hub import HfApi
+        api = HfApi(token=token)
+        api.upload_file(
+            path_or_fileobj=local_path,
+            path_in_repo=remote_path,
+            repo_id=bucket
+        )
+        print(f"✅ Successfully uploaded via HfApi: {remote_path}")
+        return True
+    except Exception as e:
+        print(f"❌ Upload failed: {e}")
 
     return False
 
