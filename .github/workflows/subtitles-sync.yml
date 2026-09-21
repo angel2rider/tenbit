@@ -1,0 +1,128 @@
+name: Subtitle Sync (Vidara to Byse)
+
+on:
+  workflow_dispatch:
+    inputs:
+      stream:
+        description: 'Optional stream path or movie title filter (leave blank for all)'
+        required: false
+        type: string
+      limit:
+        description: 'Max number of streams to process (default: 50, 0 for unlimited)'
+        required: false
+        default: '50'
+        type: string
+      force:
+        description: 'Force re-sync even if already synced'
+        required: false
+        default: false
+        type: boolean
+      enrich_only:
+        description: 'Only enrich Byse embed URLs with subtitles without extracting new ones'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # Run every 6 hours automatically to sync newly ready encodes
+    - cron: '0 */6 * * *'
+
+jobs:
+  sync-subtitles:
+    name: Extract & Sync Subtitles
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Ingest & HF Tools
+        run: |
+          pip install --upgrade "huggingface_hub[cli]" requests
+
+      - name: Setup SSH & Fetch Live Binary & State from VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          echo "📥 Fetching tenbit binary from VPS..."
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/tenbit" ./tenbit
+          chmod +x ./tenbit
+
+          echo "📥 Fetching live state files from VPS..."
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/*.json" ./ || true
+          ls -lh *.json
+
+      - name: Execute Subtitle Sync on Runner
+        env:
+          VIDARA_API_KEY: ${{ secrets.VIDARA_API_KEY }}
+          BYSE_API_KEY: ${{ secrets.BYSE_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_D1_DATABASE_ID: ${{ secrets.CF_D1_DATABASE_ID }}
+        run: |
+          if [ "${{ inputs.enrich_only }}" = "true" ]; then
+            echo "🔗 Enriching Byse embed URLs with subtitles..."
+            ./tenbit subtitles enrich-byse
+          else
+            CMD="./tenbit subtitles sync"
+            if [ -n "${{ inputs.stream }}" ]; then
+              CMD="$CMD --stream '${{ inputs.stream }}'"
+            fi
+            if [ -n "${{ inputs.limit }}" ] && [ "${{ inputs.limit }}" != "0" ]; then
+              CMD="$CMD --limit ${{ inputs.limit }}"
+            fi
+            if [ "${{ inputs.force }}" = "true" ]; then
+              CMD="$CMD --force"
+            fi
+            echo "🚀 Executing: $CMD"
+            eval $CMD
+          fi
+
+      - name: Sync Updated State to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          echo "📤 Copying updated state files back to VPS..."
+          if [ -f "subtitles.json" ]; then
+            scp -i ~/.ssh/id_rsa subtitles.json "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json"
+          fi
+          if [ -f "byse.json" ]; then
+            scp -i ~/.ssh/id_rsa byse.json "$VPS_USER@$VPS_HOST:/opt/tenbit/byse.json"
+          fi
+          echo "✅ VPS state files updated."
+
+      - name: Backup State to Git
+        run: |
+          mkdir -p state
+          [ -f subtitles.json ] && cp subtitles.json state/
+          [ -f byse.json ] && cp byse.json state/
+          git config user.name "tenbit-subtitle-bot"
+          git config user.email "bot@tenbit.local"
+          git add state/*.json
+          if git diff --cached --quiet; then
+            echo "ℹ️ No state changes to commit."
+          else
+            git commit -m "chore(subtitles): automated subtitle sync state backup [skip ci]"
+            git push origin HEAD:state-backups --force || true
+          fi
+
+      - name: Subtitle Status Summary
+        run: |
+          ./tenbit subtitles status

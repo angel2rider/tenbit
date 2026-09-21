@@ -53,6 +53,13 @@ jobs:
           cd apps/tenbit-cli
           cargo build --release --target x86_64-unknown-linux-musl
 
+      - name: Cache Tenbit Binary Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tenbit-linux-musl
+          path: apps/tenbit-cli/target/x86_64-unknown-linux-musl/release/tenbit
+          retention-days: 30
+
       - name: Setup SSH & Deploy to VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
