@@ -271,8 +271,26 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         movie.dolbyVision = movie.versions.iter().any(|v| v.dolbyVision);
     }
 
+    // Log TV shows found and their season/episode counts
+    for show in &tv_show_folders {
+        let ep_count: usize = show.seasons.iter().map(|s| s.episodes.len()).sum();
+        println!(
+            "    {} [Series] {} ({} season(s), {} episode(s))",
+            "✓".bright_green(),
+            show.show_name.bright_white(),
+            show.seasons.len(),
+            ep_count
+        );
+        log::emit_line(format!(
+            "✓ [Series] {} ({} season(s), {} episode(s))",
+            show.show_name,
+            show.seasons.len(),
+            ep_count
+        ));
+    }
+
     println!(
-        "    {} new/changed, {} cached",
+        "    {} new/changed movie(s), {} cached movie(s)",
         folders_to_process.len().to_string().bright_yellow(),
         reused_movies.len().to_string().bright_green()
     );

@@ -102,44 +102,75 @@ impl HfClient {
         }
     }
 
-    /// List all files in the bucket directly via the HF HTTP API.
-    /// No external `hf` CLI needed — keeps the binary self-contained.
+fn parse_next_link(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    let link_header = headers.get(reqwest::header::LINK)?.to_str().ok()?;
+    for part in link_header.split(',') {
+        let trimmed = part.trim();
+        if trimmed.contains("rel=\"next\"") || trimmed.contains("rel=next") {
+            if let Some(start) = trimmed.find('<') {
+                if let Some(end) = trimmed.find('>') {
+                    if start < end {
+                        let target = &trimmed[start + 1..end];
+                        if target.starts_with("http://") || target.starts_with("https://") {
+                            return Some(target.to_string());
+                        } else if target.starts_with('/') {
+                            return Some(format!("https://huggingface.co{}", target));
+                        } else {
+                            return Some(target.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+    /// List all files in the bucket directly via the HF HTTP API,
+    /// following RFC 5988 `Link: <...>; rel="next"` pagination so buckets
+    /// exceeding 1,000 files (such as trailers, TV shows, and subtitles)
+    /// are fully retrieved.
     pub async fn list_files(&self) -> Result<Vec<HfFileEntry>> {
-        let url = format!(
+        let mut all_files = Vec::new();
+        let mut next_url = Some(format!(
             "https://huggingface.co/api/buckets/{}/tree?recursive=true",
             self.repo_id
-        );
+        ));
 
-        let response = self
-            .http
-            .get(&url)
-            .header("Authorization", format!("Bearer {}", self.token))
-            .send()
-            .await
-            .context("Failed to list bucket files")?;
+        while let Some(url) = next_url {
+            let response = self
+                .http
+                .get(&url)
+                .header("Authorization", format!("Bearer {}", self.token))
+                .send()
+                .await
+                .context("Failed to list bucket files")?;
 
-        if !response.status().is_success() {
-            anyhow::bail!(
-                "Bucket listing failed ({}). Check that HF_TOKEN is valid and the bucket exists.",
-                response.status()
-            );
+            if !response.status().is_success() {
+                anyhow::bail!(
+                    "Bucket listing failed ({}). Check that HF_TOKEN is valid and the bucket exists.",
+                    response.status()
+                );
+            }
+
+            next_url = Self::parse_next_link(response.headers());
+
+            let entries: Vec<HfTreeEntry> = response
+                .json()
+                .await
+                .context("Failed to parse bucket file listing")?;
+
+            for e in entries {
+                if e.entry_type == "file" {
+                    all_files.push(HfFileEntry {
+                        rfilename: e.path,
+                        size: e.size,
+                    });
+                }
+            }
         }
 
-        let entries: Vec<HfTreeEntry> = response
-            .json()
-            .await
-            .context("Failed to parse bucket file listing")?;
-
-        let files = entries
-            .into_iter()
-            .filter(|e| e.entry_type == "file")
-            .map(|e| HfFileEntry {
-                rfilename: e.path,
-                size: e.size,
-            })
-            .collect();
-
-        Ok(files)
+        Ok(all_files)
     }
 }
 

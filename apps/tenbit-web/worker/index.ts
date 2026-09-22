@@ -516,30 +516,44 @@ async function fetchManifestData(env: Env): Promise<unknown> {
     return manifestCache.data;
   }
 
-  // 1. D1 first
+  // 1. Fetch from KV cache (contains the complete, fast, monolithic manifest.json)
+  let kvManifest: any = null;
+  try {
+    const kvData = await env.MANIFEST.get(MANIFEST_KV_KEY);
+    if (kvData) {
+      kvManifest = sanitizeManifest(JSON.parse(kvData));
+    }
+  } catch (e) {
+    // KV read failed
+  }
+
+  // 2. Fetch from D1 if configured
+  let d1Manifest: any = null;
   if (env.DB) {
     try {
       const fromD1 = await fetchManifestFromD1(env.DB);
       if (fromD1) {
-        const sanitized = sanitizeManifest(fromD1);
-        manifestCache = { at: Date.now(), data: sanitized };
-        return sanitized;
+        d1Manifest = sanitizeManifest(fromD1);
       }
     } catch (e) {
-      // D1 failed — fall through to KV
+      // D1 read failed
     }
   }
 
-  // 2. KV cache
-  try {
-    const kvData = await env.MANIFEST.get(MANIFEST_KV_KEY);
-    if (kvData) {
-      const parsed = sanitizeManifest(JSON.parse(kvData));
-      manifestCache = { at: Date.now(), data: parsed };
-      return parsed;
-    }
-  } catch (e) {
-    // KV failed silently — fall through to bucket
+  // Pick the freshest manifest between KV and D1 by generated_at timestamp.
+  // When D1 daily write limit is exceeded during sync, KV is updated while D1 lags behind.
+  let chosen: any = null;
+  if (kvManifest && d1Manifest) {
+    const kvTime = kvManifest.generated_at ? new Date(kvManifest.generated_at).getTime() : 0;
+    const d1Time = d1Manifest.generated_at ? new Date(d1Manifest.generated_at).getTime() : 0;
+    chosen = kvTime >= d1Time ? kvManifest : d1Manifest;
+  } else {
+    chosen = kvManifest || d1Manifest;
+  }
+
+  if (chosen) {
+    manifestCache = { at: Date.now(), data: chosen };
+    return chosen;
   }
 
   // 3. Fallback: fetch from HF bucket
