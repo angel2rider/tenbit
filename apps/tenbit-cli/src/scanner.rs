@@ -21,7 +21,7 @@ const MAX_CONCURRENT_TMDB: usize = 16;
 
 /// Load existing manifest in read-only mode for incremental sync decisions
 fn load_existing_manifest() -> (Vec<Movie>, Vec<crate::manifest::TvShow>, HashSet<String>) {
-    let manifest_path = ["manifest.json", "state/manifest.json", "/opt/tenbit/manifest.json"]
+    let manifest_path = ["/opt/tenbit/manifest.json", "manifest.json", "state/manifest.json"]
         .into_iter()
         .find(|p| std::path::Path::new(p).exists())
         .unwrap_or("manifest.json");
@@ -782,10 +782,10 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         shows: all_shows,
     };
 
-    let manifest_path = if std::path::Path::new("manifest.json").exists() {
-        "manifest.json"
-    } else if std::path::Path::new("/opt/tenbit/manifest.json").exists() {
+    let manifest_path = if std::path::Path::new("/opt/tenbit").is_dir() {
         "/opt/tenbit/manifest.json"
+    } else if std::path::Path::new("manifest.json").exists() {
+        "manifest.json"
     } else {
         "manifest.json"
     };
@@ -862,6 +862,22 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
             "    ~ Git backup skipped: {}",
             e.to_string().bright_black()
         );
+    }
+
+    // Step 7: Auto-sync provider encodes (Byse & Vidara) if configured
+    if std::env::var("BYSE_API_KEY").is_ok() {
+        println!("  {}", "6/4 Auto-syncing Byse encodes...".bright_white());
+        match crate::byse::sync(false).await {
+            Ok(msg) => println!("    {} {}", "✓".bright_green(), msg),
+            Err(e) => println!("    {} Byse sync skipped: {}", "~".bright_yellow(), e),
+        }
+    }
+    if std::env::var("VIDARA_API_KEY").is_ok() {
+        println!("  {}", "6/4 Auto-syncing Vidara encodes...".bright_white());
+        match crate::vidara::sync(false).await {
+            Ok(msg) => println!("    {} {}", "✓".bright_green(), msg),
+            Err(e) => println!("    {} Vidara sync skipped: {}", "~".bright_yellow(), e),
+        }
     }
 
     // Summary

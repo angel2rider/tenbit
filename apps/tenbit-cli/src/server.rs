@@ -988,6 +988,24 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
     let ui_built = AdminAssets::get("index.html").is_some();
     log::emit_line(format!("Serving admin UI from embedded assets (built: {})", ui_built));
 
+    // Periodic background provider sync (every 30 mins, and after 15s on boot)
+    tokio::spawn(async {
+        tokio::time::sleep(tokio::time::Duration::from_secs(15)).await;
+        loop {
+            if std::env::var("BYSE_API_KEY").is_ok() {
+                if let Err(e) = crate::byse::sync(false).await {
+                    log::emit_line(format!("~ Periodic Byse sync skipped/failed: {}", e));
+                }
+            }
+            if std::env::var("VIDARA_API_KEY").is_ok() {
+                if let Err(e) = crate::vidara::sync(false).await {
+                    log::emit_line(format!("~ Periodic Vidara sync skipped/failed: {}", e));
+                }
+            }
+            tokio::time::sleep(tokio::time::Duration::from_secs(1800)).await;
+        }
+    });
+
     // Auth: these routes are public (needed to start the login flow).
     // status is public too so the UI can show the right login screen.
     let public_api = Router::new()
@@ -1489,6 +1507,11 @@ fn clean_line(line: &str) -> String {
 // ---------------------------------------------------------------------------
 
 fn load_manifest() -> Result<Manifest> {
+    for p in &["/opt/tenbit/manifest.json", "manifest.json", "state/manifest.json"] {
+        if std::path::Path::new(p).exists() {
+            return manifest::read_manifest(p);
+        }
+    }
     manifest::read_manifest("manifest.json")
 }
 

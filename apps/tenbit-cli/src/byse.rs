@@ -653,7 +653,7 @@ async fn push_byse_to_d1(state: &ByseState) -> Result<()> {
 }
 
 pub fn load_manifest() -> Result<Manifest> {
-    for p in &["manifest.json", "state/manifest.json", "/opt/tenbit/manifest.json"] {
+    for p in &["/opt/tenbit/manifest.json", "manifest.json", "state/manifest.json"] {
         if std::path::Path::new(p).exists() {
             return crate::manifest::read_manifest(p);
         }
@@ -993,6 +993,30 @@ pub async fn sync(force: bool) -> Result<String> {
         );
     }
 
+    // Build remote file lookup map
+    let files_by_code: HashMap<&str, &ByseFileItem> = files
+        .iter()
+        .map(|f| (f.file_code.as_str(), f))
+        .collect();
+
+    // Prune entries from state whose file_code no longer exists on Byse or is failed
+    let mut pruned_dead = 0;
+    state.entries.retain(|stream, entry| {
+        if entry.status == status::FAILED {
+            pruned_dead += 1;
+            return false;
+        }
+        if !files_by_code.contains_key(entry.file_code.as_str()) {
+            println!("  pruning deleted Byse entry {} for {}", entry.file_code, stream);
+            pruned_dead += 1;
+            return false;
+        }
+        true
+    });
+    if pruned_dead > 0 {
+        println!("  pruned {} dead/failed Byse entr(y/ies)", pruned_dead);
+    }
+
     // Auto-match existing Byse files to catalog streams. `plan_auto_links` is
     // the single source of truth for the matching rules — the heal pass above
     // and this linker therefore can never disagree about a link.
@@ -1177,6 +1201,13 @@ pub async fn upload_stream(stream: &str) -> Result<String> {
     let client = ByseClient::new()?;
     let mut state = ByseState::load().unwrap_or_default();
 
+    if let Some(entry) = state.entry_for(stream) {
+        if entry.status != status::FAILED && !entry.file_code.is_empty() {
+            println!("Stream {} already uploaded to Byse (file code: {})", stream, entry.file_code);
+            return Ok(entry.file_code.clone());
+        }
+    }
+
     println!("Preparing signed worker URL for: {}", stream);
     let source_url = upload_source_url_for_stream(stream);
     println!("Queueing remote upload on Byse…");
@@ -1221,8 +1252,19 @@ pub async fn upload_streams_batch(
     let mut results = Vec::new();
     let mut new_entries = Vec::new();
 
+    let mut filtered_targets = Vec::new();
+    for (title, stream) in targets {
+        if let Some(entry) = state.entry_for(stream) {
+            if entry.status != status::FAILED && !entry.file_code.is_empty() {
+                results.push((title.clone(), stream.clone(), Ok(entry.file_code.clone())));
+                continue;
+            }
+        }
+        filtered_targets.push((title.clone(), stream.clone()));
+    }
+
     // Process in parallel chunks of 4 concurrent uploads
-    for chunk in targets.chunks(4) {
+    for chunk in filtered_targets.chunks(4) {
         let futures = chunk.iter().map(|(title, stream)| {
             let client = &client;
             let source_url = upload_source_url_for_stream(stream);
@@ -1390,7 +1432,13 @@ pub async fn run_status() -> Result<()> {
     };
 
     println!();
-    println!("  {} Total catalog movies: {}", "•".bright_cyan(), manifest.movies.len());
+    println!(
+        "  {} Total catalog: {} movies, {} TV shows ({} episodes)",
+        "•".bright_cyan(),
+        manifest.movies.len(),
+        manifest.shows.len(),
+        manifest.total_episodes
+    );
     println!("  {} Tracked Byse entries: {}", "•".bright_cyan(), state.entries.len());
 
     let mut ready = 0;

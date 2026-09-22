@@ -85,9 +85,9 @@ pub struct VidaraState {
 impl VidaraState {
     pub fn load() -> Result<Self> {
         let candidates = [
-            VIDARA_STATE_FILE,
-            "state/vidara.json",
             "/opt/tenbit/vidara.json",
+            "state/vidara.json",
+            VIDARA_STATE_FILE,
         ];
         for path in &candidates {
             if std::path::Path::new(path).exists() {
@@ -576,6 +576,29 @@ pub async fn sync(force: bool) -> Result<String> {
     let files = files_res.unwrap_or_default();
     println!("Found {} files on Vidara.", files.len());
 
+    let files_by_code: HashMap<&str, &RawVideoListItem> = files
+        .iter()
+        .filter_map(|f| f.filecode.as_deref().map(|fc| (fc, f)))
+        .collect();
+
+    // Prune entries from state whose file_code is failed or not present on Vidara
+    let mut pruned_dead = 0;
+    state.entries.retain(|stream, entry| {
+        if entry.status == status::FAILED {
+            pruned_dead += 1;
+            return false;
+        }
+        if !files_by_code.contains_key(entry.file_code.as_str()) {
+            println!("  pruning deleted Vidara entry {} for {}", entry.file_code, stream);
+            pruned_dead += 1;
+            return false;
+        }
+        true
+    });
+    if pruned_dead > 0 {
+        println!("  pruned {} dead/failed Vidara entr(y/ies)", pruned_dead);
+    }
+
     let mut auto_linked = 0;
     let mut updated_count = 0;
 
@@ -618,8 +641,10 @@ pub async fn sync(force: bool) -> Result<String> {
             slots.sort_by_key(|(_, tier)| *tier);
 
             for (s, slot_tier) in slots {
-                if state.entries.contains_key(&s) {
-                    continue;
+                if let Some(existing) = state.entries.get(&s) {
+                    if existing.status != status::FAILED && files_by_code.contains_key(existing.file_code.as_str()) {
+                        continue;
+                    }
                 }
                 if !file_matches_stream(&file_tokens, &m.title, &s) {
                     continue;
@@ -678,8 +703,10 @@ pub async fn sync(force: bool) -> Result<String> {
                         slots.sort_by_key(|(_, tier)| *tier);
 
                         for (s, slot_tier) in slots {
-                            if state.entries.contains_key(&s) {
-                                continue;
+                            if let Some(existing) = state.entries.get(&s) {
+                                if existing.status != status::FAILED && files_by_code.contains_key(existing.file_code.as_str()) {
+                                    continue;
+                                }
                             }
                             if !crate::byse::file_matches_show(&file_tokens, &show.title, sn.seasonNumber, ep.episodeNumber, &s) {
                                 continue;
@@ -730,11 +757,6 @@ pub async fn sync(force: bool) -> Result<String> {
     }
 
     // Refresh pending/uploading entries: use files_by_code from file_list first (0 extra API calls)
-    let files_by_code: HashMap<&str, &RawVideoListItem> = files
-        .iter()
-        .filter_map(|f| f.filecode.as_deref().map(|fc| (fc, f)))
-        .collect();
-
     let mut missing_codes: Vec<(String, String)> = Vec::new();
 
     for (stream, entry) in state.entries.iter_mut() {
@@ -814,6 +836,10 @@ pub async fn sync(force: bool) -> Result<String> {
                         updated_count += 1;
                     }
                 }
+            } else {
+                println!("  removing missing/deleted Vidara code for stream: {}", stream);
+                state.entries.remove(&stream);
+                updated_count += 1;
             }
         }
     }
@@ -869,6 +895,13 @@ pub async fn upload_stream(stream: &str) -> Result<String> {
     let client = VidaraClient::new()?;
     let mut state = VidaraState::load().unwrap_or_default();
 
+    if let Some(entry) = state.entry_for(stream) {
+        if entry.status != status::FAILED && !entry.file_code.is_empty() {
+            println!("Stream {} already uploaded to Vidara (file code: {})", stream, entry.file_code);
+            return Ok(entry.file_code.clone());
+        }
+    }
+
     println!("Preparing signed worker URL for: {}", stream);
     let source_url = upload_source_url_for_stream(stream);
     println!("Queueing remote upload on Vidara…");
@@ -913,8 +946,19 @@ pub async fn upload_streams_batch(
     let mut results = Vec::new();
     let mut new_entries = Vec::new();
 
+    let mut filtered_targets = Vec::new();
+    for (title, stream) in targets {
+        if let Some(entry) = state.entry_for(stream) {
+            if entry.status != status::FAILED && !entry.file_code.is_empty() {
+                results.push((title.clone(), stream.clone(), Ok(entry.file_code.clone())));
+                continue;
+            }
+        }
+        filtered_targets.push((title.clone(), stream.clone()));
+    }
+
     // Process in parallel chunks of 4 concurrent uploads
-    for chunk in targets.chunks(4) {
+    for chunk in filtered_targets.chunks(4) {
         let futures = chunk.iter().map(|(title, stream)| {
             let client = &client;
             let source_url = upload_source_url_for_stream(stream);
@@ -1186,7 +1230,13 @@ pub async fn run_status() -> Result<()> {
     };
 
     println!();
-    println!("  {} Total catalog movies: {}", "•".bright_cyan(), manifest.movies.len());
+    println!(
+        "  {} Total catalog: {} movies, {} TV series ({} episodes)",
+        "•".bright_cyan(),
+        manifest.movies.len(),
+        manifest.shows.len(),
+        manifest.total_episodes
+    );
     println!("  {} Tracked Vidara entries: {}", "•".bright_cyan(), state.entries.len());
 
     let mut ready = 0;
