@@ -145,6 +145,7 @@ pub struct SubtitleStreamItem {
     pub resolution: String,
     pub file_size: u64,
     pub vidara_file_code: Option<String>,
+    pub vidara_ready: bool,
     pub byse_file_code: Option<String>,
     pub byse_ready: bool,
     pub tracks_count: usize,
@@ -472,6 +473,7 @@ struct IntermediateStream {
     vidara_file_code: String,
     byse_file_code: Option<String>,
     tracks: Vec<IntermediateTrack>,
+    query_failed: bool,
 }
 
 /// Run full subtitle extraction, HF bucket backup, and Byse sync.
@@ -580,18 +582,25 @@ pub async fn run_subtitles_sync(
 
             async move {
                 // 1. Query Vidara stream API
+                let mut query_failed = false;
                 let mut tracks = match vidara_client.get_subtitles(&vidara_file_code).await {
                     Ok(t) => t,
                     Err(e) => {
                         crate::log::emit_line(format!("  ✗ Failed to query Vidara for {}: {}", vidara_file_code, e));
-                        return IntermediateStream {
-                            stream,
-                            vidara_file_code,
-                            byse_file_code,
-                            tracks: Vec::new(),
-                        };
+                        query_failed = true;
+                        Vec::new()
                     }
                 };
+
+                if query_failed {
+                    return IntermediateStream {
+                        stream,
+                        vidara_file_code,
+                        byse_file_code,
+                        tracks: Vec::new(),
+                        query_failed: true,
+                    };
+                }
 
                 // Automatic Fallback: If Vidara has 0 subtitles (e.g. source has PGS/VobSub bitmap subtitles),
                 // automatically invoke the external subtitle ingestion pipeline.
@@ -621,6 +630,7 @@ pub async fn run_subtitles_sync(
                         vidara_file_code,
                         byse_file_code,
                         tracks: Vec::new(),
+                        query_failed: false,
                     };
                 }
 
@@ -717,6 +727,7 @@ pub async fn run_subtitles_sync(
                     vidara_file_code,
                     byse_file_code,
                     tracks: downloaded_tracks,
+                    query_failed: false,
                 }
             }
         });
@@ -750,6 +761,12 @@ pub async fn run_subtitles_sync(
         for s in batch_results {
             let first_stream_name = Path::new(&s.stream).file_name().and_then(|f| f.to_str()).unwrap_or(&s.stream).to_string();
             let track_count = s.tracks.len();
+
+            if s.query_failed {
+                streams_synced += 1;
+                println!("  ⚠ [{}/{}] {} (Vidara query failed — preserving existing state)", streams_synced, to_process.len(), first_stream_name.yellow());
+                continue;
+            }
 
             let synced_tracks: Vec<SubtitleTrack> = s.tracks.into_iter().map(|t| {
                 let _ = std::fs::remove_file(&t.temp_file);
@@ -800,6 +817,9 @@ pub async fn run_subtitles_sync(
             prog.byse_tracks = sub_state.streams.values().flat_map(|s| &s.tracks).filter(|t| t.byse_uploaded).count();
             prog.message = format!("[{}/{}] Synced subtitles ({} HF tracks stored, {} Byse linked)", streams_synced, to_process.len(), prog.synced_tracks, prog.byse_tracks);
         }
+
+        // Throttle slightly between chunk batches to avoid burst rate-limits from Vidara CDN
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
 
     // Clean up temp dir if empty
@@ -914,6 +934,7 @@ pub async fn get_subtitles_overview() -> Result<SubtitlesOverview> {
                 let sub_entry = sub_state.streams.get(&stream);
 
                 let vidara_code = vidara_entry.map(|e| e.file_code.clone());
+                let vidara_ready = vidara_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
                 let byse_code = byse_entry.map(|e| e.file_code.clone());
                 let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
 
@@ -930,6 +951,7 @@ pub async fn get_subtitles_overview() -> Result<SubtitlesOverview> {
                     resolution,
                     file_size,
                     vidara_file_code: vidara_code,
+                    vidara_ready,
                     byse_file_code: byse_code,
                     byse_ready,
                     tracks_count,
@@ -961,6 +983,7 @@ pub async fn get_subtitles_overview() -> Result<SubtitlesOverview> {
                         let sub_entry = sub_state.streams.get(&stream);
 
                         let vidara_code = vidara_entry.map(|e| e.file_code.clone());
+                        let vidara_ready = vidara_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
                         let byse_code = byse_entry.map(|e| e.file_code.clone());
                         let byse_ready = byse_entry.map(|e| e.canplay || e.status == "ready").unwrap_or(false);
 
@@ -977,6 +1000,7 @@ pub async fn get_subtitles_overview() -> Result<SubtitlesOverview> {
                             resolution,
                             file_size,
                             vidara_file_code: vidara_code,
+                            vidara_ready,
                             byse_file_code: byse_code,
                             byse_ready,
                             tracks_count,

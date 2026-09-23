@@ -379,22 +379,41 @@ impl VidaraClient {
             "filecode": file_code,
             "device": "web"
         });
-        let resp = self.client
-            .post(url)
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-            .json(&body)
-            .send()
-            .await
-            .with_context(|| format!("Failed to request subtitles from Vidara stream API for {}", file_code))?;
 
-        if !resp.status().is_success() {
-            anyhow::bail!("Vidara stream API returned HTTP {} for {}", resp.status(), file_code);
+        let mut last_err = String::new();
+        for attempt in 1..=3 {
+            if attempt > 1 {
+                tokio::time::sleep(std::time::Duration::from_millis(500 * (1 << (attempt - 1)))).await;
+            }
+
+            let resp_res = self.client
+                .post(url)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+                .json(&body)
+                .send()
+                .await;
+
+            match resp_res {
+                Ok(resp) => {
+                    let status = resp.status();
+                    if status.is_success() {
+                        let data: RawVidaraStreamResponse = resp.json().await
+                            .with_context(|| format!("Failed to parse Vidara stream response for {}", file_code))?;
+                        return Ok(data.subtitles.unwrap_or_default());
+                    } else if status.as_u16() == 429 || status.is_server_error() {
+                        last_err = format!("Vidara stream API returned HTTP {} for {}", status, file_code);
+                        continue;
+                    } else {
+                        anyhow::bail!("Vidara stream API returned HTTP {} for {}", status, file_code);
+                    }
+                }
+                Err(e) => {
+                    last_err = format!("Failed to request subtitles from Vidara for {}: {}", file_code, e);
+                }
+            }
         }
 
-        let data: RawVidaraStreamResponse = resp.json().await
-            .with_context(|| format!("Failed to parse Vidara stream response for {}", file_code))?;
-
-        Ok(data.subtitles.unwrap_or_default())
+        anyhow::bail!("Vidara get_subtitles failed after 3 attempts: {}", last_err);
     }
 }
 

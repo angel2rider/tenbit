@@ -489,6 +489,110 @@ def main():
             print(f"  ✗ Error downloading/processing {movie_title}: {e}")
 
     # -----------------------------------------------------------------------
+    # STAGE 3.5: Stranger Things Seasons 1 & 2 (17 episodes)
+    # -----------------------------------------------------------------------
+    if filter_query and "stranger" not in filter_query:
+        print("\nSkipping Stranger Things (stream filter active)")
+    else:
+        print("\n" + "=" * 60)
+        print("STAGE 3.5: Ingesting Stranger Things Seasons 1 & 2 Subtitles")
+        print("=" * 60)
+
+        stranger_show = next((s for s in manifest.get("shows", []) if "stranger things" in s.get("title", "").lower()), None)
+        if not stranger_show:
+            print("⚠ Stranger Things not found in manifest!")
+        else:
+            st_seasons_data = [
+                (1, "http://www.tvsubtitles.net/download-2023-1-en.html", "http://www.tvsubtitles.net/subtitle-2023-1-en.html"),
+                (2, "http://www.tvsubtitles.net/download-2023-2-en.html", "http://www.tvsubtitles.net/subtitle-2023-2-en.html"),
+            ]
+            for s_num, zip_url, ref_url in st_seasons_data:
+                season_manifest = next((sn for sn in stranger_show.get("seasons", []) if sn.get("seasonNumber") == s_num), None)
+                if not season_manifest:
+                    continue
+                print(f"📥 Downloading Stranger Things Season {s_num} subtitles package from TVsubtitles...")
+                dl_session = requests.Session()
+                dl_session.headers["User-Agent"] = session.headers["User-Agent"]
+                dl_session.get(ref_url, timeout=30)
+                zip_resp = dl_session.get(zip_url, headers={"Referer": ref_url}, timeout=30)
+                try:
+                    z = zipfile.ZipFile(io.BytesIO(zip_resp.content))
+                except Exception as e:
+                    print(f"  ✗ Failed to open zip for Season {s_num}: {e}")
+                    continue
+
+                ep_srt_map = {}
+                for name in z.namelist():
+                    m = re.search(rf"{s_num}x(\d+)", name)
+                    if m:
+                        ep_num = int(m.group(1))
+                        ep_srt_map[ep_num] = name
+
+                print(f"Mapped {len(ep_srt_map)} episodes from Season {s_num} TVsubtitles zip.")
+
+                for ep in season_manifest.get("episodes", []):
+                    ep_num = ep.get("episodeNumber")
+                    stream = ep.get("stream")
+                    if not stream or ep_num not in ep_srt_map:
+                        continue
+                    if filter_query and filter_query not in stream.lower() and filter_query not in f"s{s_num:02d}e{ep_num:02d}".lower():
+                        continue
+
+                    existing_tracks = sub_streams.get(stream, {}).get("tracks", [])
+                    if existing_tracks and not args.force:
+                        continue
+
+                    srt_filename = ep_srt_map[ep_num]
+                    srt_raw = z.read(srt_filename).decode("utf-8", errors="replace")
+                    vtt_text = srt_to_vtt(srt_raw)
+
+                    local_vtt = os.path.join(scratch_dir, f"stranger_things_s{s_num:02d}e{ep_num:02d}.vtt")
+                    local_srt = os.path.join(scratch_dir, f"stranger_things_s{s_num:02d}e{ep_num:02d}.srt")
+                    with open(local_vtt, "w", encoding="utf-8") as f:
+                        f.write(vtt_text)
+                    with open(local_srt, "w", encoding="utf-8") as f:
+                        f.write(srt_raw)
+
+                    hf_vtt_dest = f"subtitles/shows/stranger-things/s{s_num:02d}e{ep_num:02d}/english.vtt"
+                    hf_srt_dest = f"subtitles/shows/stranger-things/s{s_num:02d}e{ep_num:02d}/english.srt"
+                    hf_batch_uploads.append((local_vtt, hf_vtt_dest))
+                    hf_batch_uploads.append((local_srt, hf_srt_dest))
+
+                    v_entry = vidara_entries.get(stream, {})
+                    b_entry = byse_entries.get(stream, {})
+                    v_code = v_entry.get("file_code")
+                    b_code = b_entry.get("file_code")
+
+                    b_ok = False
+                    if b_code:
+                        b_ok = upload_sub_to_byse(session, b_code, vtt_text, "English")
+                        vtt_proxy_url = f"{PROXY_BASE}/shows/stranger-things/s{s_num:02d}e{ep_num:02d}/english.vtt"
+                        b_entry["embed_url"] = build_enriched_byse_url(b_code, vtt_proxy_url, "English")
+                        b_entry["updated_at"] = now
+
+                    v_ok = False
+                    if v_code:
+                        srt_proxy_url = f"{PROXY_BASE}/shows/stranger-things/s{s_num:02d}e{ep_num:02d}/english.srt"
+                        v_ok = upload_sub_to_vidara(session, v_code, srt_proxy_url, "English")
+
+                    sub_streams[stream] = {
+                        "stream": stream,
+                        "vidara_file_code": v_code,
+                        "byse_file_code": b_code,
+                        "tracks": [{
+                            "language_raw": "English",
+                            "language_clean": "English",
+                            "hf_path": hf_vtt_dest,
+                            "vidara_url": "",
+                            "byse_uploaded": b_ok,
+                            "file_size": len(vtt_text.encode("utf-8")),
+                            "synced_at": now,
+                        }],
+                        "updated_at": now,
+                    }
+                    print(f"  ✓ Stranger Things S{s_num:02d}E{ep_num:02d} | Byse: {'✓' if b_ok else '✗'} | Vidara: {'✓' if v_ok else '✗'}")
+
+    # -----------------------------------------------------------------------
     # STAGE 4: Batch Upload to Hugging Face Bucket
     # -----------------------------------------------------------------------
     print("\n" + "=" * 60)

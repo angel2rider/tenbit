@@ -10,6 +10,7 @@ export default function SubtitlesView() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'with-subs' | 'missing' | 'byse-synced'>('all');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'movie' | 'show'>('all');
   const [expandedStream, setExpandedStream] = useState<string | null>(null);
 
   // Bulk sync controls state
@@ -195,16 +196,20 @@ export default function SubtitlesView() {
       );
     }
 
+    if (mediaFilter !== 'all') {
+      list = list.filter((s) => s.media_type === mediaFilter);
+    }
+
     if (filter === 'with-subs') {
       list = list.filter((s) => s.tracks_count > 0);
     } else if (filter === 'missing') {
-      list = list.filter((s) => s.tracks_count === 0 && s.vidara_file_code);
+      list = list.filter((s) => s.tracks_count === 0 && s.vidara_file_code && s.vidara_ready !== false);
     } else if (filter === 'byse-synced') {
       list = list.filter((s) => s.byse_tracks_count > 0);
     }
 
     return list;
-  }, [streams, query, filter]);
+  }, [streams, query, filter, mediaFilter]);
 
   if (loading) {
     return (
@@ -498,25 +503,49 @@ export default function SubtitlesView() {
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {([
-            ['all', 'All Streams'],
-            ['with-subs', 'With Subtitles'],
-            ['missing', 'Missing Subtitles'],
-            ['byse-synced', 'Synced to Byse'],
-          ] as const).map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setFilter(k)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
-                filter === k
-                  ? 'border border-accent/40 bg-accent/20 text-accent-light'
-                  : 'border border-warm-faint bg-white/[0.02] text-warm-subtle hover:bg-white/[0.05] hover:text-warm'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Media Type Filter */}
+          <div className="flex items-center gap-1 border-r border-warm-faint/60 pr-2">
+            {([
+              ['all', 'All Media'],
+              ['movie', 'Movies'],
+              ['show', 'Shows'],
+            ] as const).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setMediaFilter(k)}
+                className={`rounded-xl px-2.5 py-1 text-xs font-medium transition-all ${
+                  mediaFilter === k
+                    ? 'border border-accent/40 bg-accent/20 text-accent-light'
+                    : 'text-warm-subtle hover:bg-white/[0.04] hover:text-warm'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Subtitle Coverage Status Filter */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              ['all', 'All Status'],
+              ['with-subs', 'With Subtitles'],
+              ['missing', 'Missing Subtitles'],
+              ['byse-synced', 'Synced to Byse'],
+            ] as const).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setFilter(k)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
+                  filter === k
+                    ? 'border border-accent/40 bg-accent/20 text-accent-light'
+                    : 'border border-warm-faint bg-white/[0.02] text-warm-subtle hover:bg-white/[0.05] hover:text-warm'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="relative">
@@ -589,7 +618,7 @@ export default function SubtitlesView() {
                           <span className="text-[10px] text-warm-subtle">Vidara:</span>
                           {item.vidara_file_code ? (
                             <span className="font-mono text-[10px] text-emerald-400">
-                              {item.vidara_file_code}
+                              {item.vidara_file_code} {item.vidara_ready === false ? '(enc)' : ''}
                             </span>
                           ) : (
                             <span className="text-[10px] text-warm-subtle/50">not uploaded</span>

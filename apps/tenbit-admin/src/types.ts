@@ -508,6 +508,7 @@ export interface SubtitleStreamItem {
   resolution: string;
   file_size: number;
   vidara_file_code?: string;
+  vidara_ready?: boolean;
   byse_file_code?: string;
   byse_ready: boolean;
   tracks_count: number;

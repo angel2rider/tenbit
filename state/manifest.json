@@ -1,18 +1,10 @@
 {
   "version": 1,
-<<<<<<< Updated upstream
-  "generated_at": "2026-09-19T18:26:50.770285109+00:00",
+  "generated_at": "2026-09-22T15:59:53.339192104+00:00",
   "total_movies": 62,
-  "total_shows": 5,
-  "total_episodes": 536,
-  "total_size": 1635616081501,
-=======
-  "generated_at": "2026-09-21T17:42:38.823375886+00:00",
-  "total_movies": 60,
   "total_shows": 7,
   "total_episodes": 580,
-  "total_size": 1661000973149,
->>>>>>> Stashed changes
+  "total_size": 1679152026168,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -47,7 +39,7 @@
         }
       ],
       "stream": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
-      "trailer": null,
+      "trailer": "trailers/home.mp4",
       "poster": "https://image.tmdb.org/t/p/w500/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg",
       "backdrop": "https://image.tmdb.org/t/p/w1280/4pmn9WZgoFzXvC9eLEyA5BfMMhr.jpg",
       "tmdbId": 859987,
@@ -268,7 +260,7 @@
         }
       ],
       "stream": "American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/american-psycho.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1359,
@@ -684,7 +676,7 @@
         }
       ],
       "stream": "Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv",
-      "trailer": null,
+      "trailer": "trailers/athiradi.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1510767,
@@ -981,7 +973,7 @@
         }
       ],
       "stream": "Avengers.Age.of.Ultron.2015.1080p.BluRay.x265.10Bit.DD+7.1-Pahe.in.mkv",
-      "trailer": null,
+      "trailer": "trailers/avengers-age-of-ultron.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 99861,
@@ -1225,7 +1217,7 @@
         }
       ],
       "stream": "Avengers Endgame 2019 2160p HDR BluRay 10Bit DDP5.1 Hindi - AAC7.1 English x265 ESUBS Tigole.mkv",
-      "trailer": null,
+      "trailer": "trailers/avengers-endgame.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 299534,
@@ -1408,7 +1400,7 @@
         }
       ],
       "stream": "Avengers - Infinity War 2018 IMAX Enhanced 2160p DSNP WEB-DL x265 HEVC 10bit HDR AC3 5.1 Hindi  Vegamovies.NL.mkv",
-      "trailer": null,
+      "trailer": "trailers/avengers-infinity-war.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 299536,
@@ -1615,7 +1607,7 @@
         }
       ],
       "stream": "Blade Runner 2049 (2017) UHD 2160p 10bit BluRay HDR HEVC [Hindi DDP 2.0 + Tamil-Telugu DDP 5.1 + English TrueHD Atmos 7.1] x265 (Terminal-XDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/blade-runner-2049.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 335984,
@@ -1806,7 +1798,7 @@
         }
       ],
       "stream": "Drishyam.2013.1080p.BluRay.HIN.MAL.2.0.ESub.x264.mkv",
-      "trailer": null,
+      "trailer": "trailers/drishyam.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 244049,
@@ -2008,7 +2000,7 @@
         }
       ],
       "stream": "Drishyam.2.2021.2160p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
-      "trailer": null,
+      "trailer": "trailers/drishyam-2.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 706872,
@@ -2289,7 +2281,7 @@
         }
       ],
       "stream": "Drishyam 3 (2026) DS4K Dual Audio (Hindi (HQ Dub) + Malayalam) Movie HD ESub 1080p HEVC 10bit - MoviesDrives.CV.mkv",
-      "trailer": null,
+      "trailer": "trailers/drishyam-3.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 847742,
@@ -2469,7 +2461,7 @@
         }
       ],
       "stream": "Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/dune.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 438631,
@@ -2582,7 +2574,7 @@
         }
       ],
       "stream": "Dune - Part Two 2024 2160p 10Bit DV HDR BluRay HEVC [Hindi AMZN DDP 5.1 - English DDP Atmos 5.1] x265 Pahe-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/dune-part-two.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 693134,
@@ -2949,7 +2941,7 @@
         }
       ],
       "stream": "Eyes.Wide.Shut.1999.1080p.UHD.Blu-ray.DDP5.1.DV.HDR.x265-SoLaR.mkv",
-      "trailer": null,
+      "trailer": "trailers/eyes-wide-shut.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 345,
@@ -3504,7 +3496,7 @@
         }
       ],
       "stream": "Fight Club (1999) 1080p [Hindi DD 2.0 + English DTS 5.1] x264 (CtrlHD-HiQVE).mkv",
-      "trailer": null,
+      "trailer": "trailers/fight-club.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 550,
@@ -3649,7 +3641,7 @@
         }
       ],
       "stream": "Ford v Ferrari 2019 1080p 10bit DS4K MA WEBRip HEVC x265 [ BD Hindi DD 5.1 ~ 448kbps + English DDP5.1 Atmos ] ESub ~ LUCi ~ StOiC.mkv",
-      "trailer": null,
+      "trailer": "trailers/ford-v-ferrari.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 359724,
@@ -3721,6 +3713,111 @@
       ]
     },
     {
+      "id": "www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv",
+      "title": "Ghajini",
+      "year": 2005,
+      "duration": 10422,
+      "resolution": "3840x2160",
+      "codec": "h264",
+      "bitrate": 6893816,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "matroska,webm",
+      "fileSize": 8981631633,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "eac3",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 192000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [
+        {
+          "index": 0,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": true,
+          "forced": false
+        }
+      ],
+      "stream": "www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv",
+      "trailer": "trailers/ghajini.mp4",
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": 69636,
+      "overview": "After being hit by an iron rod, Sanjay Ramaswamy, a business tycoon, suffers from anterograde amnesia. He is unable to remember anything beyond fifteen minutes. Under such circumstances, he sets out on a quest to find the people who were responsible for his lover Kalpana's murder.",
+      "genres": [
+        "Action",
+        "Romance",
+        "Thriller"
+      ],
+      "rating": 6.879,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/fWCiwGeABg5APrLGHV2IgxoP20N.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/b0Prc4rfqYHwYCPfgQnAj0AUAnC.jpg",
+      "badges": [
+        "4K",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "2160p-2bb9",
+          "label": "4K SDR",
+          "stream": "www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv",
+          "resolution": "3840x2160",
+          "codec": "h264",
+          "bitrate": 6893816,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 8981631633,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
       "id": "Harry Potter and the Chamber of Secrets (2002) [1080p].mkv",
       "title": "Harry Potter and the Chamber of Secrets",
       "year": 2002,
@@ -3761,7 +3858,7 @@
         }
       ],
       "stream": "Harry Potter and the Chamber of Secrets (2002) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-chamber-of-secrets.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 672,
@@ -3968,7 +4065,7 @@
         }
       ],
       "stream": "Harry Potter and the Deathly Hallows - Part 1 (2010) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-deathly-hallows-part-1.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 12444,
@@ -4148,7 +4245,7 @@
         }
       ],
       "stream": "Harry Potter and the Deathly Hallows - Part 2 (2011) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-deathly-hallows-part-2.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 12445,
@@ -4396,7 +4493,7 @@
         }
       ],
       "stream": "Harry Potter and the Goblet of Fire (2005) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-goblet-of-fire.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 674,
@@ -4620,7 +4717,7 @@
         }
       ],
       "stream": "Harry Potter and the Half-Blood Prince (2009) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-half-blood-prince.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 767,
@@ -4896,7 +4993,7 @@
         }
       ],
       "stream": "Harry Potter and the Order of the Phoenix (2007) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-order-of-the-phoenix.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 675,
@@ -5090,7 +5187,7 @@
         }
       ],
       "stream": "Harry Potter and the Philosopher's Stone (2001) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-philosopher-s-stone.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 671,
@@ -5344,7 +5441,7 @@
         }
       ],
       "stream": "Harry Potter and the Prisoner of Azkaban (2004) [1080p].mkv",
-      "trailer": null,
+      "trailer": "trailers/harry-potter-and-the-prisoner-of-azkaban.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 673,
@@ -5542,7 +5639,7 @@
         }
       ],
       "stream": "Inception (2010) 2160p HDR 10bit Bluray  HEVC [DD 5.1 Hindi + DD 7.1 English] x265-UHDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/inception.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 27205,
@@ -5725,7 +5822,7 @@
         }
       ],
       "stream": "Interstellar (2014) IMAX 1080p 10bit BluRay HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (WiKi-XDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/interstellar.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 157336,
@@ -5909,7 +6006,7 @@
         }
       ],
       "stream": "Jawan.2023.2160p.iT.WEB-DL.DD5.1.H.265-Telly.mkv",
-      "trailer": null,
+      "trailer": "trailers/jawan.mp4",
       "poster": "https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg",
       "backdrop": "https://image.tmdb.org/t/p/w1280/5LtSjMNw6j3LkG29Oa4O0iY5U8.jpg",
       "tmdbId": 872906,
@@ -6073,7 +6170,7 @@
         }
       ],
       "stream": "John.Wick.Chapter.4.2023.2160p.AMZN.SDR.WEB-DL.HEVC.[Hindi.DD.5.1.-.Eng.DD.5.1]-Vegamovies.to.mkv",
-      "trailer": null,
+      "trailer": "trailers/john-wick-chapter-4.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 603692,
@@ -6252,7 +6349,7 @@
         }
       ],
       "stream": "K.G.F - Chapter 1 (2018) 1080p AMZN WEB-DL AVC x264 [Tamil DD+ 5.1 - 640kbps)] ESub.mkv",
-      "trailer": null,
+      "trailer": "trailers/k-g-f-chapter-1.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 564147,
@@ -6388,7 +6485,7 @@
         }
       ],
       "stream": "K.G.F- Chapter 2 2022.MULTI.4K.SDR.HEVC.WEBRip.DDP5.1-[Vegamovies.NL] DUS-IcTv_.mkv",
-      "trailer": null,
+      "trailer": "trailers/k-g-f-chapter-2.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 587412,
@@ -6525,7 +6622,7 @@
         }
       ],
       "stream": "Kantara.2022.1080p.DS4K.WEB-DL.HIN-KAN.x264.AAC.5.1.ESub-SkymoviesHD.mkv",
-      "trailer": null,
+      "trailer": "trailers/kantara.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 858485,
@@ -6750,7 +6847,7 @@
         }
       ],
       "stream": "Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv",
-      "trailer": null,
+      "trailer": "trailers/kantara-a-legend-chapter-1.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1083637,
@@ -7180,7 +7277,7 @@
         }
       ],
       "stream": "Mad Max - Fury Road 2015 2160p 4K UHD SDR BluRay x265 10bit HEVC [Org Hindi BD DTS 5.1 ~ 768Kbps + English AAC 7.1] MSubs ~ Vegamovies.NL.mkv",
-      "trailer": null,
+      "trailer": "trailers/mad-max-fury-road.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 76341,
@@ -7457,7 +7554,7 @@
         }
       ],
       "stream": "Manichithrathazhu.1993.1080p.JHS.WEB-DL.AAC2.0.H.264-PMi-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/manichitrathazhu.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 84368,
@@ -7578,7 +7675,7 @@
         }
       ],
       "stream": "Manjummel.Boys.2024.HQ.2160p.DSNP.WEB.DL.DoVi-HDR10.HEVC.Multi.DDP5.1.Atmos.768k-DDH (1).mkv",
-      "trailer": null,
+      "trailer": "trailers/manjummel-boys.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1069945,
@@ -7766,7 +7863,7 @@
       ],
       "subtitleTracks": [],
       "stream": "Marco.2024.HQ.1080p.Hindi.WEB-DL.DD5.1.x264-HDHub4u.Tv.mkv",
-      "trailer": null,
+      "trailer": "trailers/marco.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1186350,
@@ -7855,7 +7952,7 @@
         }
       ],
       "stream": "Michael (2026) 2160p iT WEB-DL SDR 10bit HEVC [Hindi DDP 5.1  English DDP 5.1] x265 (AOC-UHDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/michael.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 936075,
@@ -8010,7 +8107,7 @@
         }
       ],
       "stream": "Obsession (2026) 2160p 10bit HDR DV MA WEBRip HEVC x265 [ AMZN Hindi DDP5.1 + English AAC5.1 ] ESub ~ LUCi ~ PSA.mkv",
-      "trailer": null,
+      "trailer": "trailers/obsession.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1339713,
@@ -8180,7 +8277,7 @@
         }
       ],
       "stream": "Om.Shanti.Om.2007.1080p.NF.WEB-DL.DDP5.1.H.265-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/om-shanti-om.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 8079,
@@ -8368,7 +8465,7 @@
         }
       ],
       "stream": "Oppenheimer.2023.IMAX.2160p.4K.UHD.SDR.BluRay.x265.10bit.HEVC.[Org.AMZN.Hindi.DDP.5.1.~.640Kbps.+.English.AAC.5.1].ESub.Vegamovies.To.mkv",
-      "trailer": null,
+      "trailer": "trailers/oppenheimer.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 872585,
@@ -8525,6 +8622,240 @@
       ]
     },
     {
+      "id": "www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv",
+      "title": "Pallichattambi",
+      "year": 2026,
+      "duration": 7701,
+      "resolution": "3840x2160",
+      "codec": "hevc",
+      "bitrate": 9525365,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "matroska,webm",
+      "fileSize": 9169421386,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "eac3",
+          "language": "tam",
+          "channels": 6,
+          "bitrate": 256000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "eac3",
+          "language": "tel",
+          "channels": 6,
+          "bitrate": 256000,
+          "isDefault": true
+        },
+        {
+          "index": 2,
+          "codec": "eac3",
+          "language": "mal",
+          "channels": 6,
+          "bitrate": 448000,
+          "isDefault": true
+        },
+        {
+          "index": 3,
+          "codec": "eac3",
+          "language": "hin",
+          "channels": 6,
+          "bitrate": 256000,
+          "isDefault": false
+        },
+        {
+          "index": 4,
+          "codec": "eac3",
+          "language": "kan",
+          "channels": 6,
+          "bitrate": 256000,
+          "isDefault": false
+        },
+        {
+          "index": 5,
+          "codec": "aac",
+          "language": "tam",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        },
+        {
+          "index": 6,
+          "codec": "aac",
+          "language": "tel",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        },
+        {
+          "index": 7,
+          "codec": "aac",
+          "language": "mal",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        },
+        {
+          "index": 8,
+          "codec": "aac",
+          "language": "hin",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        },
+        {
+          "index": 9,
+          "codec": "aac",
+          "language": "kan",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [
+        {
+          "index": 0,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        }
+      ],
+      "stream": "www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv",
+      "trailer": "trailers/pallichattambi.mp4",
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": 959894,
+      "overview": "Set in the politically turbulent late 1950s, Krishnan Pillai, a playful ruffian chosen by the Church to lead a defensive force, the Christopher Sena. His mission to resist the Communist government takes a detour when he experiences an ideological awakening and falls in love with a comrade, sparking an epic tale of rebellion against feudal power and oppression.",
+      "genres": [
+        "Action",
+        "Drama"
+      ],
+      "rating": 5.2,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/pEzXdyJhdWc2msM0oBC9N8pKtMY.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/kAJK8Kp6oPYb3T2gIHfp2SNitJ.jpg",
+      "badges": [
+        "4K",
+        "Atmos",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "2160p-a2ef",
+          "label": "4K SDR",
+          "stream": "www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv",
+          "resolution": "3840x2160",
+          "codec": "hevc",
+          "bitrate": 9525365,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 9169421386,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 256000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 256000,
+              "isDefault": true
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 448000,
+              "isDefault": true
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 256000,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "eac3",
+              "language": "kan",
+              "channels": 6,
+              "bitrate": 256000,
+              "isDefault": false
+            },
+            {
+              "index": 5,
+              "codec": "aac",
+              "language": "tam",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            },
+            {
+              "index": 6,
+              "codec": "aac",
+              "language": "tel",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            },
+            {
+              "index": 7,
+              "codec": "aac",
+              "language": "mal",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            },
+            {
+              "index": 8,
+              "codec": "aac",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            },
+            {
+              "index": 9,
+              "codec": "aac",
+              "language": "kan",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "Atmos",
+            "HEVC"
+          ]
+        }
+      ]
+    },
+    {
       "id": "Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
       "title": "Premalu",
       "year": 2024,
@@ -8573,7 +8904,7 @@
         }
       ],
       "stream": "Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/premalu.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1149791,
@@ -8737,7 +9068,7 @@
         }
       ],
       "stream": "Premam.2015.1080p.AMZN.WEB-DL.DDP2.0.H.264-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/premam.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 341895,
@@ -8853,7 +9184,7 @@
         }
       ],
       "stream": "Pulp.Fiction.1994.1080p.AMZN.WEB-DL.DDP5.1.H.264-PrimeFix.mkv",
-      "trailer": null,
+      "trailer": "trailers/pulp-fiction.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 680,
@@ -8963,7 +9294,7 @@
         }
       ],
       "stream": "RRR.2022.1080p.NF.Hindi.TRUE-WEB-DL.5.1.ESub.x264-HDHub4u.Tv.mkv",
-      "trailer": null,
+      "trailer": "trailers/rrr.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 579974,
@@ -9107,7 +9438,7 @@
         }
       ],
       "stream": "Sarvam.Maya.2025.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/sarvam-maya.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1473354,
@@ -9272,7 +9603,7 @@
         }
       ],
       "stream": "Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv",
-      "trailer": null,
+      "trailer": "trailers/terrifier.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 420634,
@@ -9396,7 +9727,7 @@
         }
       ],
       "stream": "Terrifier 2 2022 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ Tigole.mkv",
-      "trailer": null,
+      "trailer": "trailers/terrifier-2.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 663712,
@@ -9548,7 +9879,7 @@
         }
       ],
       "stream": "Terrifier 3 (2024) 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 2.0 + English DDP 5.1] x265 (hallowed-UHDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/terrifier-3.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1034541,
@@ -9746,7 +10077,7 @@
         }
       ],
       "stream": "The Avengers 2012 2160p BluRay x265 HEVC 10bit HDR EAC3 5.1 Hindi Vegamovies.NL.mkv",
-      "trailer": null,
+      "trailer": "trailers/the-avengers.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 24428,
@@ -9875,7 +10206,7 @@
         }
       ],
       "stream": "The Dark Knight 2008 - 4K HDR - IMAX Bluray - Multi Audio - x265 [Tam-Tel-Hin DD+ 2.0 224Kbps] + [Eng DD 5.1 640Kbps] ESubs By ~ Vegamov.mkv",
-      "trailer": null,
+      "trailer": "trailers/the-dark-knight.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 155,
@@ -10081,7 +10412,7 @@
         }
       ],
       "stream": "The.Godfather.1972.1080p.NF.WEB-DL.AAC2.0.DV.HDR.H.265-PrimeFix.mkv",
-      "trailer": null,
+      "trailer": "trailers/the-godfather.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 238,
@@ -10548,7 +10879,7 @@
         }
       ],
       "stream": "The Matrix (1999) 2160p UHD BluRay DV HDR 10bit HEVC [Hindi DDP 5.1 + English DDP 7.1] x265 (HONE-UHDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/the-matrix.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 603,
@@ -11074,7 +11405,7 @@
         }
       ],
       "stream": "The Prestige 2006 2160p MA WEB-DL SDR 10bit HEVC [Hindi DD 2.0 + English DTS-HD MA 5.1] x265-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/the-prestige.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 1124,
@@ -11303,7 +11634,7 @@
         }
       ],
       "stream": "The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/the-shawshank-redemption.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 278,
@@ -11889,7 +12220,7 @@
         }
       ],
       "stream": "The Social Network 2010 UHD 2160p 10bit BluRay DV HDR HEVC [Hindi DDP 5.1 + English TrueHD 7.1] x265 W4NK3R-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/the-social-network.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 37799,
@@ -12386,7 +12717,7 @@
         }
       ],
       "stream": "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv",
-      "trailer": null,
+      "trailer": "trailers/the-terminator.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 218,
@@ -12770,7 +13101,7 @@
         }
       ],
       "stream": "The.Truman.Show.1998.1080p.Bluray.DTS.x264-PerfectionHD.mkv",
-      "trailer": null,
+      "trailer": "trailers/the-truman-show.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 37165,
@@ -12891,7 +13222,7 @@
         }
       ],
       "stream": "The Wolf of Wall Street (2013) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 5.1] x265 (afm72-XDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/the-wolf-of-wall-street.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 106646,
@@ -13171,7 +13502,7 @@
         }
       ],
       "stream": "Thor - Ragnarok (2017) UHD 2160p HDR 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 7.1] x265 (Tigole-XDMovies).mkv",
-      "trailer": null,
+      "trailer": "trailers/thor-ragnarok.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 284053,
@@ -13560,7 +13891,7 @@
         }
       ],
       "stream": "Top.Gun.Maverick.2022.IMAX.2160p.AMZN.WEB-DL.x265.10bit.HDR10Plus.DDP5.1.Atmos-NOGRP.mkv",
-      "trailer": null,
+      "trailer": "trailers/top-gun-maverick.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 361743,
@@ -13950,7 +14281,7 @@
         }
       ],
       "stream": "Vikram.2022.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv",
-      "trailer": null,
+      "trailer": "trailers/vikram.mp4",
       "poster": null,
       "backdrop": null,
       "tmdbId": 743563,
@@ -14090,7 +14421,7 @@
       "rating": 8.95,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
-      "trailer": null,
+      "trailer": "trailers/breaking-bad.mp4",
       "badges": [
         "1080p",
         "HEVC"
@@ -20611,7 +20942,7 @@
       "rating": 8.414,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/m3Jev59mJLyUp5bXhY5SVfIBZI0.jpg",
-      "trailer": null,
+      "trailer": "trailers/friends.mp4",
       "badges": [
         "1080p",
         "HEVC"
@@ -76259,7 +76590,7 @@
       "rating": 8.47,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/2OMB0ynKlyIenMJWI2Dy9IWT4c.jpg",
-      "trailer": null,
+      "trailer": "trailers/game-of-thrones.mp4",
       "badges": [
         "1080p",
         "720p",
@@ -95218,7 +95549,7 @@
       "rating": 8.436,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/in1R2dDc421JxsoRWaIIAqVI2KE.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/n6vVs6z8obNbExdD3QHTr4Utu1Z.jpg",
-      "trailer": null,
+      "trailer": "trailers/the-boys.mp4",
       "badges": [
         "720p",
         "HEVC"
@@ -117953,7 +118284,7 @@
       "rating": 8.393,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/acYXu4KaDj1NIkMgObnhe4C4a0T.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/original/q3pCsNvJ7CmdJUz2sJEEUY3pOPC.jpg",
-      "trailer": null,
+      "trailer": "trailers/the-mentalist.mp4",
       "badges": [
         "1080p",
         "HEVC"

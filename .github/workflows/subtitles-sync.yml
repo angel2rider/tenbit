@@ -115,7 +115,7 @@ jobs:
           [ -f byse.json ] && cp byse.json state/
           git config user.name "tenbit-subtitle-bot"
           git config user.email "bot@tenbit.local"
-          git add state/*.json
+          git add -f state/*.json
           if git diff --cached --quiet; then
             echo "ℹ️ No state changes to commit."
           else
