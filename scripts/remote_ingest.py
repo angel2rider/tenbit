@@ -22,6 +22,18 @@ import time
 import zipfile
 from pathlib import Path
 
+# Import subtitle extraction helper (same scripts/ directory)
+try:
+    from subtitles_extract import extract_and_upload_subtitles, VIDEO_EXTENSIONS as SUB_VIDEO_EXTS
+    SUBTITLES_AVAILABLE = True
+except ImportError:
+    try:
+        sys.path.insert(0, str(Path(__file__).parent))
+        from subtitles_extract import extract_and_upload_subtitles, VIDEO_EXTENSIONS as SUB_VIDEO_EXTS
+        SUBTITLES_AVAILABLE = True
+    except ImportError:
+        SUBTITLES_AVAILABLE = False
+
 # Media file extensions to keep when extracting archives
 MEDIA_EXTENSIONS = {
     ".mkv", ".mp4", ".avi", ".mov", ".webm", ".m4v", ".ts",
@@ -104,6 +116,36 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
         print(f"❌ Upload failed: {e}", flush=True)
 
     return False
+
+def extract_subs_from_video(local_path: str, dest_remote_path: str, target_folder: str, bucket: str, token: str):
+    """
+    Extract embedded subtitle tracks from a local video file, convert to WebVTT,
+    upload to HF bucket, and register in subtitles.json for deferred Vidara/Byse linking.
+    Called automatically during ingest before the local video file is deleted.
+    """
+    if not SUBTITLES_AVAILABLE:
+        return
+
+    local_p = Path(local_path)
+    if local_p.suffix.lower() not in SUB_VIDEO_EXTS:
+        return
+
+    print(f"🔤 Extracting embedded subtitles from {local_p.name}...", flush=True)
+    try:
+        tracks = extract_and_upload_subtitles(
+            local_p,
+            dest_remote_path,
+            target_folder,
+            bucket,
+            token,
+            upload_file_to_hf
+        )
+        if tracks:
+            print(f"🔤 ✅ Extracted {len(tracks)} subtitle track(s) → uploaded to HF for deferred provider linking", flush=True)
+        else:
+            print(f"🔤 ℹ️  No text-based embedded subtitles found in {local_p.name}", flush=True)
+    except Exception as e:
+        print(f"🔤 ⚠️ Subtitle extraction failed (non-fatal): {e}", flush=True)
 
 def get_clean_basename(path_str: str) -> str:
     """Strip query parameters and decode URL escaping to get the filename."""
@@ -258,6 +300,9 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
                 # Upload immediately to Hugging Face
                 success = upload_file_to_hf(str(local_extracted), dest_remote_path, bucket, token)
 
+                # Extract embedded subtitles before deleting the local file
+                extract_subs_from_video(str(local_extracted), dest_remote_path, target_folder, bucket, token)
+
                 # Delete local file immediately to reclaim disk space!
                 if local_extracted.exists():
                     local_extracted.unlink()
@@ -371,6 +416,9 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                     if not up_ok:
                         all_success = False
 
+                    # Extract embedded subtitles before deleting the local file
+                    extract_subs_from_video(str(local_extracted), remote_dest, target_folder, bucket, token)
+
                     # Delete extracted file immediately to minimize peak disk usage
                     if local_extracted.exists():
                         local_extracted.unlink()
@@ -411,6 +459,8 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                 up_ok = upload_file_to_hf(str(file_path), remote_dest, bucket, token)
                 if not up_ok:
                     all_success = False
+                # Extract embedded subtitles before deleting the local file
+                extract_subs_from_video(str(file_path), remote_dest, target_folder, bucket, token)
                 file_path.unlink()
 
             shutil.rmtree(extract_dir, ignore_errors=True)
@@ -421,6 +471,8 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
         # Single video file upload
         remote_dest = f"{target_folder.strip('/')}/{clean_name}"
         success = upload_file_to_hf(str(output_path), remote_dest, bucket, token)
+        # Extract embedded subtitles before deleting the local file
+        extract_subs_from_video(str(output_path), remote_dest, target_folder, bucket, token)
         if output_path.exists():
             output_path.unlink()
         return success

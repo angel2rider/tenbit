@@ -57,6 +57,22 @@ jobs:
           sudo apt-get install -y aria2 p7zip-full unrar
           pip install --upgrade huggingface_hub remotezip requests
 
+      - name: Fetch Existing Subtitles State from VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
+            mkdir -p ~/.ssh
+            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+            echo "📥 Fetching existing subtitles.json from VPS for merge..."
+            scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json" ./subtitles.json 2>/dev/null || echo "ℹ️ No existing subtitles.json on VPS (fresh start)"
+          fi
+          echo "🔤 ffprobe/ffmpeg available: $(which ffprobe) $(which ffmpeg)"
+
       - name: Execute Remote Ingest Pipeline
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -81,7 +97,29 @@ jobs:
             chmod 600 ~/.ssh/id_rsa
             ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
+            # Sync extracted subtitles.json to VPS for deferred provider linking
+            if [ -f "subtitles.json" ]; then
+              echo "🔤 Syncing extracted subtitles state to VPS..."
+              scp -i ~/.ssh/id_rsa subtitles.json "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json" || true
+              echo "✅ Subtitles state synced to VPS"
+            fi
+
             echo "📡 Triggering incremental tenbit sync on the VPS..."
             ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit sync </dev/null > /tmp/tenbit-sync.log 2>&1 &" || true
             echo "✅ Sync dispatched on VPS!"
+          fi
+
+      - name: Backup Subtitles State to Git
+        if: hashFiles('subtitles.json') != ''
+        run: |
+          mkdir -p state
+          cp subtitles.json state/ 2>/dev/null || true
+          git config user.name "tenbit-ingest-bot"
+          git config user.email "bot@tenbit.local"
+          git add -f state/subtitles.json
+          if git diff --cached --quiet; then
+            echo "ℹ️ No subtitles state changes to commit."
+          else
+            git commit -m "chore(subtitles): ingest pipeline extracted subtitles state [skip ci]"
+            git push origin HEAD:state-backups --force || true
           fi
