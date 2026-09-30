@@ -56,6 +56,12 @@ const TRAILER_EXT_RE = /\.(mp4|mkv|mov|webm|m4v)$/i;
 let manifestCache: { at: number; data: unknown } | null = null;
 const MANIFEST_CACHE_TTL_MS = 60_000;
 
+// In-memory cache for provider encode maps (Byse/Vidmoly and Vidara), so polling
+// and parallel requests don't hit KV or D1 repeatedly.
+let vidmolyCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
+let vidaraCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
+const ENCODE_CACHE_TTL_MS = 60_000;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -517,43 +523,30 @@ async function fetchManifestData(env: Env): Promise<unknown> {
   }
 
   // 1. Fetch from KV cache (contains the complete, fast, monolithic manifest.json)
-  let kvManifest: any = null;
+  // KV reads cost 0 D1 rows and return sub-millisecond from Cloudflare's global edge cache.
   try {
     const kvData = await env.MANIFEST.get(MANIFEST_KV_KEY);
     if (kvData) {
-      kvManifest = sanitizeManifest(JSON.parse(kvData));
+      const kvManifest = sanitizeManifest(JSON.parse(kvData));
+      manifestCache = { at: Date.now(), data: kvManifest };
+      return kvManifest;
     }
   } catch (e) {
-    // KV read failed
+    // KV read failed, fall through to D1
   }
 
-  // 2. Fetch from D1 if configured
-  let d1Manifest: any = null;
+  // 2. Fallback to D1 ONLY if KV is not populated or failed
   if (env.DB) {
     try {
       const fromD1 = await fetchManifestFromD1(env.DB);
       if (fromD1) {
-        d1Manifest = sanitizeManifest(fromD1);
+        const d1Manifest = sanitizeManifest(fromD1);
+        manifestCache = { at: Date.now(), data: d1Manifest };
+        return d1Manifest;
       }
     } catch (e) {
       // D1 read failed
     }
-  }
-
-  // Pick the freshest manifest between KV and D1 by generated_at timestamp.
-  // When D1 daily write limit is exceeded during sync, KV is updated while D1 lags behind.
-  let chosen: any = null;
-  if (kvManifest && d1Manifest) {
-    const kvTime = kvManifest.generated_at ? new Date(kvManifest.generated_at).getTime() : 0;
-    const d1Time = d1Manifest.generated_at ? new Date(d1Manifest.generated_at).getTime() : 0;
-    chosen = kvTime >= d1Time ? kvManifest : d1Manifest;
-  } else {
-    chosen = kvManifest || d1Manifest;
-  }
-
-  if (chosen) {
-    manifestCache = { at: Date.now(), data: chosen };
-    return chosen;
   }
 
   // 3. Fallback: fetch from HF bucket
@@ -1362,11 +1355,32 @@ function normalizeEmbedUrl(url: string | undefined): string {
   return url.replace(/^https?:\/\/byse\.sx\/e\//i, "https://bysefujedu.com/e/");
 }
 
-/** Fetch the vidmoly encode map (published by the CLI after every
- *  upload/link/refresh). D1 first (strongly consistent), then KV, then an
- *  empty map. */
+/** Fetch the vidmoly/byse encode map. KV first (zero D1 row reads), then in-memory cache, then D1 fallback. */
 async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>> {
-  // 1. D1
+  // 0. In-memory cache
+  if (vidmolyCache && Date.now() - vidmolyCache.at < ENCODE_CACHE_TTL_MS) {
+    return vidmolyCache.data;
+  }
+
+  // 1. KV first (key 'byse' or 'vidmoly' — single edge key read, 0 D1 rows)
+  try {
+    const kvData = (await env.MANIFEST.get("byse")) || (await env.MANIFEST.get("vidmoly"));
+    if (kvData) {
+      const parsed = JSON.parse(kvData) as VidmolyState;
+      const raw = parsed.entries || {};
+      for (const k of Object.keys(raw)) {
+        if (raw[k]?.embed_url) {
+          raw[k].embed_url = normalizeEmbedUrl(raw[k].embed_url);
+        }
+      }
+      vidmolyCache = { at: Date.now(), data: raw };
+      return raw;
+    }
+  } catch (e) {
+    // KV failed, fall through to D1
+  }
+
+  // 2. D1 fallback (only when KV is unavailable or empty)
   if (env.DB) {
     try {
       const res = await env.DB.prepare(
@@ -1381,28 +1395,13 @@ async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>>
           canplay: !!r.canplay,
         };
       }
+      vidmolyCache = { at: Date.now(), data: entries };
       return entries;
     } catch (e) {
-      // D1 failed — fall through to KV
+      // D1 failed
     }
   }
 
-  // 2. KV
-  try {
-    const kvData = await env.MANIFEST.get("vidmoly");
-    if (kvData) {
-      const parsed = JSON.parse(kvData) as VidmolyState;
-      const raw = parsed.entries || {};
-      for (const k of Object.keys(raw)) {
-        if (raw[k]?.embed_url) {
-          raw[k].embed_url = normalizeEmbedUrl(raw[k].embed_url);
-        }
-      }
-      return raw;
-    }
-  } catch (e) {
-    // KV failed silently
-  }
   return {};
 }
 
@@ -1468,9 +1467,27 @@ async function handleVidmoly(env: Env): Promise<Response> {
   }
 }
 
-/** Fetch the vidara encode map. D1 first (strongly consistent), then KV, then an empty map. */
+/** Fetch the vidara encode map. KV first (zero D1 row reads), then in-memory cache, then D1 fallback. */
 async function fetchVidaraData(env: Env): Promise<Record<string, VidmolyEntry>> {
-  // 1. D1
+  // 0. In-memory cache
+  if (vidaraCache && Date.now() - vidaraCache.at < ENCODE_CACHE_TTL_MS) {
+    return vidaraCache.data;
+  }
+
+  // 1. KV first (key 'vidara' — single edge key read, 0 D1 rows)
+  try {
+    const kvData = await env.MANIFEST.get("vidara");
+    if (kvData) {
+      const parsed = JSON.parse(kvData);
+      const raw = parsed.entries || {};
+      vidaraCache = { at: Date.now(), data: raw };
+      return raw;
+    }
+  } catch (e) {
+    // KV failed, fall through to D1
+  }
+
+  // 2. D1 fallback (only when KV is unavailable or empty)
   if (env.DB) {
     try {
       const res = await env.DB.prepare(
@@ -1485,22 +1502,13 @@ async function fetchVidaraData(env: Env): Promise<Record<string, VidmolyEntry>> 
           canplay: !!r.canplay,
         };
       }
+      vidaraCache = { at: Date.now(), data: entries };
       return entries;
     } catch (e) {
-      // D1 failed — fall through to KV
+      // D1 failed
     }
   }
 
-  // 2. KV
-  try {
-    const kvData = await env.MANIFEST.get("vidara");
-    if (kvData) {
-      const parsed = JSON.parse(kvData);
-      return parsed.entries || {};
-    }
-  } catch (e) {
-    // KV failed silently
-  }
   return {};
 }
 

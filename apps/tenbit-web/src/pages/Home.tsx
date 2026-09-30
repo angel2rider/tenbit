@@ -47,7 +47,9 @@ export default function Home() {
     };
     load();
 
-    const interval = window.setInterval(load, 30_000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, 120_000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') load();
     };

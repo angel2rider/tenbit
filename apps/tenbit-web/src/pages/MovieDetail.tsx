@@ -238,7 +238,9 @@ export default function MovieDetail() {
         })
         .catch(() => {});
     };
-    const interval = window.setInterval(refresh, 15_000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, 60_000);
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
