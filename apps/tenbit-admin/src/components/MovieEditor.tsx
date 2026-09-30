@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { api, ApiError } from '../api';
 import type { MovieView, TmdbSearchHit, TrailersResponse } from '../api';
 import { bustArtwork, formatBytes, formatDuration } from '../lib/format';
+import CookiesModal from './CookiesModal';
 
 interface LocalDraft {
   title: string;
@@ -49,6 +50,7 @@ export default function MovieEditor({
   const [trailerUrl, setTrailerUrl] = useState('');
   const [trailerFetching, setTrailerFetching] = useState(false);
   const [trailerFetchMsg, setTrailerFetchMsg] = useState('');
+  const [showCookiesModal, setShowCookiesModal] = useState(false);
 
   // Delete State
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -541,6 +543,14 @@ export default function MovieEditor({
                 >
                   {trailerFetching ? 'Fetching…' : '⬇️ Fetch'}
                 </button>
+                <button
+                  type="button"
+                  className="rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-xs font-medium text-warm-subtle hover:bg-white/[0.08] hover:text-warm transition-all"
+                  onClick={() => setShowCookiesModal(true)}
+                  title="Update YouTube cookies for yt-dlp trailer downloads"
+                >
+                  🍪 Cookies
+                </button>
               </div>
               {trailerFetchMsg && (
                 <p className="mt-2 text-xs text-accent-light">{trailerFetchMsg}</p>
@@ -723,6 +733,12 @@ export default function MovieEditor({
           </motion.div>
         </div>
       )}
+
+      {/* YouTube Cookies Modal for yt-dlp */}
+      <CookiesModal
+        isOpen={showCookiesModal}
+        onClose={() => setShowCookiesModal(false)}
+      />
     </div>
   );
 }

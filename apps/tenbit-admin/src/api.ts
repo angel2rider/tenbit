@@ -52,9 +52,13 @@ import type {
   WorkflowRunItem,
   RemoteIngestPayload,
   SubtitleDispatchPayload,
+  CookiesStatusResponse,
+  CookiesSaveResponse,
 } from './types';
 
 export type {
+  CookiesStatusResponse,
+  CookiesSaveResponse,
   WorkflowRunItem,
   RemoteIngestPayload,
   SubtitleDispatchPayload,
@@ -472,6 +476,14 @@ export const api = {
     request<{ ok: boolean; runs: WorkflowRunItem[]; total_count: number }>(
       `/api/actions/runs?workflow=${encodeURIComponent(workflow)}`
     ),
+
+  // YouTube Cookies Management
+  getCookiesStatus: () => request<CookiesStatusResponse>('/api/cookies/youtube'),
+  saveCookies: (cookies: string) =>
+    request<CookiesSaveResponse>('/api/cookies/youtube', {
+      method: 'POST',
+      body: JSON.stringify({ cookies }),
+    }),
 };
 
 // Movie ids are file paths (contain slashes) — they ride in the URL as a

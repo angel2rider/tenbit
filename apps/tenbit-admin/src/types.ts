@@ -566,3 +566,20 @@ export interface SubtitleDispatchPayload {
   force?: boolean;
   enrich_only?: boolean;
 }
+
+export interface CookiesStatusResponse {
+  present: boolean;
+  path: string | null;
+  cookie_count: number;
+  byte_size: number;
+  updated_at: string | null;
+}
+
+export interface CookiesSaveResponse {
+  ok: boolean;
+  message: string;
+  path: string;
+  cookie_count: number;
+  byte_size: number;
+  updated_at: string;
+}

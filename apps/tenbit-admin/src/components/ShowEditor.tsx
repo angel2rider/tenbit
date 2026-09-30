@@ -4,6 +4,7 @@ import { api, ApiError } from '../api';
 import type { TvShowView, TmdbSearchHit, ShowOverride, TrailersResponse } from '../api';
 import { bustArtwork, formatBytes, formatDuration, formatResolution } from '../lib/format';
 import { parseHash, updateUrlQueryParam } from '../lib/router';
+import CookiesModal from './CookiesModal';
 
 function slug(s: string): string {
   return s
@@ -57,6 +58,7 @@ export default function ShowEditor({
   const [trailerUrl, setTrailerUrl] = useState('');
   const [trailerFetching, setTrailerFetching] = useState(false);
   const [trailerFetchMsg, setTrailerFetchMsg] = useState('');
+  const [showCookiesModal, setShowCookiesModal] = useState(false);
 
   // Edit Metadata Modal
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -430,6 +432,14 @@ export default function ShowEditor({
               disabled={trailerFetching || !trailerUrl.trim()}
             >
               {trailerFetching ? 'Fetching…' : '⬇️ Fetch'}
+            </button>
+            <button
+              type="button"
+              className="rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-xs font-medium text-warm-subtle hover:bg-white/[0.08] hover:text-warm transition-all"
+              onClick={() => setShowCookiesModal(true)}
+              title="Update YouTube cookies for yt-dlp trailer downloads"
+            >
+              🍪 Cookies
             </button>
           </div>
           {trailerFetchMsg && (
@@ -933,6 +943,12 @@ export default function ShowEditor({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* YouTube Cookies Modal for yt-dlp */}
+      <CookiesModal
+        isOpen={showCookiesModal}
+        onClose={() => setShowCookiesModal(false)}
+      />
     </div>
   );
 }

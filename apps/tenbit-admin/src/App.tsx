@@ -11,6 +11,7 @@ import { ByseView, VidaraView } from './components/EncodeProviderView';
 import Analyze from './components/Analyze';
 import SubtitlesView from './components/SubtitlesView';
 import RemoteIngestModal from './components/RemoteIngestModal';
+import CookiesModal from './components/CookiesModal';
 import { formatBytes } from './lib/format';
 import { parseHash, buildHash, getSavedRoute, setUrlHash, type View } from './lib/router';
 
@@ -19,6 +20,7 @@ export default function App() {
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
   const [showIngestModal, setShowIngestModal] = useState(false);
+  const [showCookiesModal, setShowCookiesModal] = useState(false);
 
   // Initialize view and selected IDs directly from URL hash or persistent localStorage
   const [view, setView] = useState<View>(() => {
@@ -209,6 +211,14 @@ export default function App() {
               <span>📥</span>
               <span>Remote Ingest</span>
             </button>
+            <button
+              onClick={() => setShowCookiesModal(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-sm font-medium text-warm-subtle shadow-sm transition-all hover:bg-white/[0.08] hover:text-warm active:scale-95"
+              title="Update YouTube Cookies for yt-dlp trailer downloads"
+            >
+              <span>🍪</span>
+              <span>Cookies</span>
+            </button>
             {isRunning && (
               <span className="ml-2 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent-light">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
@@ -270,6 +280,12 @@ export default function App() {
         isOpen={showIngestModal}
         onClose={() => setShowIngestModal(false)}
         onSuccess={refreshStatus}
+      />
+
+      {/* YouTube Cookies Modal for yt-dlp */}
+      <CookiesModal
+        isOpen={showCookiesModal}
+        onClose={() => setShowCookiesModal(false)}
       />
 
       <footer className="mx-auto max-w-7xl px-6 pb-8 pt-4 text-center">

@@ -1067,6 +1067,8 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/actions/dispatch-ingest", post(actions_dispatch_ingest_handler))
         .route("/actions/dispatch-subtitles", post(actions_dispatch_subtitles_handler))
         .route("/actions/runs", get(actions_runs_handler))
+        .route("/cookies/youtube", get(cookies_youtube_get_handler))
+        .route("/cookies/youtube", post(cookies_youtube_save_handler))
         .with_state(state.clone());
 
     // Protect the API only if some auth method is configured.
@@ -4914,6 +4916,170 @@ async fn google_logout_handler(
 /// Redirect back to the UI with an error fragment (e.g. /#error=state)
 fn redirect_to_ui(fragment: &str) -> Response {
     Redirect::to(&format!("/#{}", fragment)).into_response()
+}
+
+// ---------------------------------------------------------------------------
+// YouTube Cookies Management
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+pub struct CookiesStatusResponse {
+    pub present: bool,
+    pub path: Option<String>,
+    pub cookie_count: usize,
+    pub byte_size: u64,
+    pub updated_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct CookiesSaveRequest {
+    pub cookies: String,
+}
+
+#[derive(Serialize)]
+pub struct CookiesSaveResponse {
+    pub ok: bool,
+    pub message: String,
+    pub path: String,
+    pub cookie_count: usize,
+    pub byte_size: u64,
+    pub updated_at: String,
+}
+
+fn count_cookie_entries(content: &str) -> usize {
+    content
+        .lines()
+        .filter(|line| {
+            let trimmed = line.trim();
+            !trimmed.is_empty() && !trimmed.starts_with('#')
+        })
+        .count()
+}
+
+fn find_youtube_cookies_file() -> Option<std::path::PathBuf> {
+    for p in &["/opt/tenbit/youtube-cookies.txt", "youtube-cookies.txt"] {
+        let path = std::path::Path::new(p);
+        if path.exists() {
+            return Some(path.to_path_buf());
+        }
+    }
+    None
+}
+
+fn determine_youtube_cookies_save_path() -> std::path::PathBuf {
+    let opt_path = std::path::Path::new("/opt/tenbit/youtube-cookies.txt");
+    if let Some(parent) = opt_path.parent() {
+        if parent.exists() {
+            // Check if we can write to /opt/tenbit or update existing file
+            if opt_path.exists() {
+                if std::fs::OpenOptions::new().write(true).open(opt_path).is_ok() {
+                    return opt_path.to_path_buf();
+                }
+            } else {
+                let test_path = parent.join(".test_cookie_write");
+                if std::fs::write(&test_path, b"").is_ok() {
+                    let _ = std::fs::remove_file(&test_path);
+                    return opt_path.to_path_buf();
+                }
+            }
+        }
+    }
+    std::path::PathBuf::from("youtube-cookies.txt")
+}
+
+async fn cookies_youtube_get_handler() -> Response {
+    if let Some(path) = find_youtube_cookies_file() {
+        let meta = std::fs::metadata(&path).ok();
+        let byte_size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let updated_at = meta
+            .and_then(|m| m.modified().ok())
+            .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+        let content = std::fs::read_to_string(&path).unwrap_or_default();
+        let cookie_count = count_cookie_entries(&content);
+
+        Json(CookiesStatusResponse {
+            present: true,
+            path: Some(path.to_string_lossy().to_string()),
+            cookie_count,
+            byte_size,
+            updated_at,
+        })
+        .into_response()
+    } else {
+        Json(CookiesStatusResponse {
+            present: false,
+            path: None,
+            cookie_count: 0,
+            byte_size: 0,
+            updated_at: None,
+        })
+        .into_response()
+    }
+}
+
+async fn cookies_youtube_save_handler(
+    Json(payload): Json<CookiesSaveRequest>,
+) -> Response {
+    let raw = payload.cookies.trim();
+    if raw.is_empty() {
+        return (
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": "Cookies text cannot be empty"
+            })),
+        )
+            .into_response();
+    }
+
+    let cookie_count = count_cookie_entries(raw);
+    if cookie_count == 0 {
+        return (
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": "No valid cookie lines detected. Please paste cookies in standard Netscape format."
+            })),
+        )
+            .into_response();
+    }
+
+    let target_path = determine_youtube_cookies_save_path();
+    if let Err(e) = std::fs::write(&target_path, raw.as_bytes()) {
+        return (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": format!("Failed to write cookies to {}: {}", target_path.display(), e)
+            })),
+        )
+            .into_response();
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&target_path, std::fs::Permissions::from_mode(0o644));
+    }
+
+    let byte_size = raw.len() as u64;
+    let now = chrono::Utc::now().to_rfc3339();
+    let path_str = target_path.to_string_lossy().to_string();
+
+    crate::log::emit_line(format!(
+        "✓ Updated YouTube cookies at {} ({} cookies, {} bytes)",
+        path_str, cookie_count, byte_size
+    ));
+
+    Json(CookiesSaveResponse {
+        ok: true,
+        message: format!("Successfully saved {} cookies to {}", cookie_count, path_str),
+        path: path_str,
+        cookie_count,
+        byte_size,
+        updated_at: now,
+    })
+    .into_response()
 }
 
 // ---------------------------------------------------------------------------
