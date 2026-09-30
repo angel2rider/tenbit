@@ -1120,6 +1120,14 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
     Ok(())
 }
 
+fn cache_control_for_path(path: &str, is_fallback_html: bool) -> &'static str {
+    if is_fallback_html || path.ends_with(".html") || path == "index.html" {
+        "no-cache, no-store, must-revalidate"
+    } else {
+        "public, max-age=31536000, immutable"
+    }
+}
+
 /// Serve a file from the admin UI (checks on-disk dist first, then embedded fallback).
 /// Falls back to `index.html` for any path without a matching asset (SPA routing).
 async fn serve_embedded_ui(req: axum::extract::Request) -> Response {
@@ -1129,47 +1137,80 @@ async fn serve_embedded_ui(req: axum::extract::Request) -> Response {
     // 1. Optional explicit override via TENBIT_DIST_DIR environment variable
     if let Ok(custom_dir) = std::env::var("TENBIT_DIST_DIR") {
         let p = std::path::Path::new(&custom_dir).join(path);
-        let target = if p.is_file() {
-            Some(p)
+        let (target, is_fallback) = if p.is_file() {
+            (Some(p), false)
         } else {
             let index_p = std::path::Path::new(&custom_dir).join("index.html");
-            if index_p.is_file() { Some(index_p) } else { None }
+            if index_p.is_file() { (Some(index_p), true) } else { (None, false) }
         };
         if let Some(file_path) = target {
             if let Ok(bytes) = std::fs::read(&file_path) {
-                let mime = mime_for_path(path);
-                return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+                let mime = mime_for_path(if is_fallback { "index.html" } else { path });
+                let cc = cache_control_for_path(path, is_fallback);
+                return (
+                    [
+                        (header::CONTENT_TYPE, mime),
+                        (header::CACHE_CONTROL, cc),
+                    ],
+                    bytes,
+                ).into_response();
             }
         }
     }
 
     // 2. Embedded asset (primary source of truth for production binary)
-    let asset = AdminAssets::get(path).or_else(|| AdminAssets::get("index.html"));
+    let (asset, is_fallback) = if let Some(file) = AdminAssets::get(path) {
+        (Some(file), false)
+    } else if let Some(file) = AdminAssets::get("index.html") {
+        (Some(file), true)
+    } else {
+        (None, false)
+    };
     if let Some(file) = asset {
-        let mime = mime_for_path(path);
+        let mime = mime_for_path(if is_fallback { "index.html" } else { path });
+        let cc = cache_control_for_path(path, is_fallback);
         let body = file.data.into_owned();
-        return ([(header::CONTENT_TYPE, mime)], body).into_response();
+        return (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, cc),
+            ],
+            body,
+        ).into_response();
     }
 
     // 3. Local dev fallback (checks on-disk dist folder if embedded assets were not compiled)
     for base in &["../tenbit-admin/dist", "./dist", "dist"] {
         let p = std::path::Path::new(base).join(path);
-        let target = if p.is_file() {
-            Some(p)
+        let (target, is_fallback) = if p.is_file() {
+            (Some(p), false)
         } else {
             let index_p = std::path::Path::new(base).join("index.html");
-            if index_p.is_file() { Some(index_p) } else { None }
+            if index_p.is_file() { (Some(index_p), true) } else { (None, false) }
         };
         if let Some(file_path) = target {
             if let Ok(bytes) = std::fs::read(&file_path) {
-                let mime = mime_for_path(path);
-                return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+                let mime = mime_for_path(if is_fallback { "index.html" } else { path });
+                let cc = cache_control_for_path(path, is_fallback);
+                return (
+                    [
+                        (header::CONTENT_TYPE, mime),
+                        (header::CACHE_CONTROL, cc),
+                    ],
+                    bytes,
+                ).into_response();
             }
         }
     }
 
     let msg = ui_not_built_html();
-    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], msg).into_response()
+    (
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-cache, no-store, must-revalidate"),
+        ],
+        msg,
+    ).into_response()
 }
 
 fn mime_for_path(path: &str) -> &'static str {
