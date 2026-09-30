@@ -1,10 +1,18 @@
 {
   "version": 1,
+<<<<<<< Updated upstream
   "generated_at": "2026-09-22T15:59:53.339192104+00:00",
   "total_movies": 62,
   "total_shows": 7,
   "total_episodes": 580,
   "total_size": 1679152026168,
+=======
+  "generated_at": "2026-09-30T08:22:03.839130955+00:00",
+  "total_movies": 63,
+  "total_shows": 7,
+  "total_episodes": 580,
+  "total_size": 1692970103949,
+>>>>>>> Stashed changes
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -10353,6 +10361,139 @@
           "badges": [
             "4K",
             "HEVC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "movies/The Dictator (2012) Unrated 1080p BluRay [Hindi DDP 5.1 + English DTS] x264 (decibeL-XDMovies).mkv",
+      "title": "The Dictator",
+      "year": 2012,
+      "duration": 5927,
+      "resolution": "1920x800",
+      "codec": "h264",
+      "bitrate": 18650697,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "matroska,webm",
+      "fileSize": 13818077781,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "eac3",
+          "language": "hin",
+          "channels": 6,
+          "bitrate": 640000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "dts",
+          "language": "eng",
+          "channels": 6,
+          "bitrate": 1536000,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [
+        {
+          "index": 0,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": true,
+          "forced": true
+        },
+        {
+          "index": 1,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        },
+        {
+          "index": 2,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        }
+      ],
+      "stream": "movies/The Dictator (2012) Unrated 1080p BluRay [Hindi DDP 5.1 + English DTS] x264 (decibeL-XDMovies).mkv",
+      "trailer": "trailers/the-dictator.mp4",
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": 76493,
+      "overview": "The heroic story of a dictator who risks his life to ensure that democracy would never come to the country he so lovingly oppressed.",
+      "genres": [
+        "Comedy"
+      ],
+      "rating": 6.247,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/n0W7kajF4GFMRk2c0wWwMQqTaDM.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/jWq20KNbg5txb28tLxJl0yLYuxp.jpg",
+      "badges": [
+        "720p",
+        "DTS",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-c65c",
+          "label": "1080p SDR",
+          "stream": "movies/The Dictator (2012) Unrated 1080p BluRay [Hindi DDP 5.1 + English DTS] x264 (decibeL-XDMovies).mkv",
+          "resolution": "1920x800",
+          "codec": "h264",
+          "bitrate": 18650697,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 13818077781,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "dts",
+              "language": "eng",
+              "channels": 6,
+              "bitrate": 1536000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": true,
+              "forced": true
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 2,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "720p",
+            "DTS",
+            "H264"
           ]
         }
       ]
