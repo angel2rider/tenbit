@@ -1376,9 +1376,9 @@ pub async fn push_to_kv(state: &VidmolyState) -> Result<(), anyhow::Error> {
 /// propagate (the caller logs them); D1 is best-effort on top of KV.
 pub async fn publish_state(state: &VidmolyState) -> Result<(), anyhow::Error> {
     push_to_kv(state).await?;
-    if let Err(e) = crate::d1::push_vidmoly_to_d1(state).await {
-        crate::log::emit_line(format!("~ D1 vidmoly write skipped: {}", e));
-    }
+    // NOTE: D1 vidmoly_links writes removed — they caused excessive row writes,
+    // contributing to exceeding Cloudflare's free-plan 100K daily write limit.
+    // The worker reads Vidmoly/Byse data from KV first, so D1 vidmoly_links is redundant.
     Ok(())
 }
 

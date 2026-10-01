@@ -500,6 +500,7 @@ pub async fn push_to_kv(state: &VidaraState) -> Result<()> {
     crate::scanner::push_kv_value("vidara", &json).await
 }
 
+#[allow(dead_code)]
 async fn push_vidara_to_d1(state: &VidaraState) -> Result<()> {
     let mut stmts: Vec<(String, Vec<serde_json::Value>)> = vec![("DELETE FROM vidara_links".to_string(), vec![])];
     for (stream, entry) in &state.entries {
@@ -520,9 +521,10 @@ async fn push_vidara_to_d1(state: &VidaraState) -> Result<()> {
 
 pub async fn publish_state(state: &VidaraState) -> Result<()> {
     push_to_kv(state).await?;
-    if let Err(e) = push_vidara_to_d1(state).await {
-        crate::log::emit_line(format!("~ D1 vidara write skipped: {}", e));
-    }
+    // NOTE: D1 vidara_links writes removed — they caused ~62K+ row writes/day
+    // (DELETE ALL + re-INSERT 643 rows every 30 min), exceeding Cloudflare's
+    // free-plan 100K daily write limit. The worker reads Vidara data from KV
+    // first (always populated), so D1 vidara_links is redundant.
     Ok(())
 }
 

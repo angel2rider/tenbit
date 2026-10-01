@@ -149,6 +149,7 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
 }
 
 /// Replace the vidmoly link rows with the current state (keyed by stream path).
+#[allow(dead_code)]
 pub async fn push_vidmoly_to_d1(state: &VidmolyState) -> Result<()> {
     let mut stmts: Vec<Stmt> = vec![("DELETE FROM vidmoly_links".to_string(), vec![])];
     stmts.push(upsert_meta(

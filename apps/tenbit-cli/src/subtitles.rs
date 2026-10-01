@@ -893,9 +893,9 @@ pub async fn run_enrich_byse_subtitles(dry_run: bool) -> Result<()> {
     if !dry_run {
         byse_state.save()?;
         println!("Saved updated {}", crate::byse::BYSE_STATE_FILE.bright_white());
-        println!("Publishing updated Byse links to Cloudflare KV & D1…");
+        println!("Publishing updated Byse links to Cloudflare KV…");
         crate::byse::publish_state(&byse_state).await?;
-        println!("{}", "✓ Successfully published enriched Byse URLs to KV & D1!".bright_green().bold());
+        println!("{}", "✓ Successfully published enriched Byse URLs to KV!".bright_green().bold());
     } else {
         println!("{}", "[Dry run] No changes saved or published.".yellow());
     }

@@ -293,10 +293,10 @@ pub fn command_catalog() -> Vec<CommandSpec> {
         CommandSpec {
             id: "vidara sync",
             label: "Vidara sync",
-            description: "Fetch file list, auto-link movies, refresh statuses, push to KV + D1.",
+            description: "Fetch file list, auto-link movies, refresh statuses, push to KV.",
             group: "Vidara",
             why: "You want to check all Vidara encodes for updates, auto-link new files to movies, and refresh statuses.",
-            effects: "Fetches the file list, auto-links movies to matching encodes, refreshes statuses, and publishes to KV + D1.",
+            effects: "Fetches the file list, auto-links movies to matching encodes, refreshes statuses, and publishes to KV.",
             cost: "Fast and lightweight via Vidara API.",
             force: true,
             confirm: false,
@@ -367,7 +367,7 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             description: "Re-push the cached Vidara status to the live site (no API calls).",
             group: "Vidara",
             why: "You deployed a new binary or the live site shows a stale Vidara status.",
-            effects: "Loads the persisted vidara.json state and publishes it to Cloudflare KV + D1.",
+            effects: "Loads the persisted vidara.json state and publishes it to Cloudflare KV.",
             cost: "Free — zero API calls.",
             force: false,
             confirm: false,
@@ -417,7 +417,7 @@ pub fn command_catalog() -> Vec<CommandSpec> {
         CommandSpec {
             id: "byse sync",
             label: "Byse sync",
-            description: "Fetch file list, auto-link movies, refresh statuses, push to KV + D1.",
+            description: "Fetch file list, auto-link movies, refresh statuses, push to KV.",
             group: "Byse",
             why: "You want to check all Byse encodes for updates, auto-link new files to movies, and refresh statuses.",
             effects: "Fetches the file list (cached), auto-links movies to matching encodes, refreshes stale statuses, and publishes to KV.",
@@ -491,7 +491,7 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             description: "Re-push the cached Byse status to the live site (no API calls).",
             group: "Byse",
             why: "You deployed a new binary or the live site shows a stale Byse status.",
-            effects: "Loads the persisted byse.json state and publishes it to Cloudflare KV + D1.",
+            effects: "Loads the persisted byse.json state and publishes it to Cloudflare KV.",
             cost: "Free — zero API calls.",
             force: false,
             confirm: false,
@@ -645,8 +645,8 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             label: "Vidmoly republish (legacy)",
             description: "Re-push the cached vidmoly status to the live site (no API calls).",
             group: "Vidmoly",
-            why: "You deployed a new binary or the live site shows a stale 'Watch in browser' status — this re-syncs the source of truth (D1) from the cached local state.",
-            effects: "Loads the persisted vidmoly.json state and publishes it to Cloudflare KV + D1. Statuses themselves only change via vidmoly sync/refresh.",
+            why: "You deployed a new binary or the live site shows a stale 'Watch in browser' status — this re-syncs the live site from the cached local state.",
+            effects: "Loads the persisted vidmoly.json state and publishes it to Cloudflare KV. Statuses themselves only change via vidmoly sync/refresh.",
             cost: "Free — zero vidmoly API calls.",
             force: false,
             confirm: false,
@@ -3008,14 +3008,13 @@ fn build_vidara_overview(state: &vidara::VidaraState) -> Result<VidmolyOverview>
     })
 }
 
-/// Fire-and-forget vidmoly publish: push the vidmoly state to KV (cache) AND
-/// D1 (source of truth) so the live site's "Watch in Browser" button appears
-/// instantly (D1 is strongly consistent — no KV propagation lag).
+/// Fire-and-forget vidmoly publish: push the vidmoly state to KV so the live
+/// site's "Watch in Browser" button appears.
 fn spawn_vidmoly_publish() {
     tokio::spawn(async {
         match vidmoly::VidmolyState::load() {
             Ok(state) => match vidmoly::publish_state(&state).await {
-                Ok(()) => log::emit_line("✓ Published vidmoly state to KV + D1 (live site updated)".to_string()),
+                Ok(()) => log::emit_line("✓ Published vidmoly state to KV (live site updated)".to_string()),
                 Err(e) => log::emit_line(format!("~ vidmoly publish skipped: {}", e)),
             },
             Err(e) => log::emit_line(format!("~ vidmoly state load failed: {}", e)),

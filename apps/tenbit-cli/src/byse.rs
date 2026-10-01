@@ -627,13 +627,14 @@ pub async fn push_to_kv(state: &ByseState) -> Result<()> {
 
 pub async fn publish_state(state: &ByseState) -> Result<()> {
     push_to_kv(state).await?;
-    // Push into D1 vidmoly_links table so worker queries resolve immediately
-    if let Err(e) = push_byse_to_d1(state).await {
-        crate::log::emit_line(format!("~ D1 byse write skipped: {}", e));
-    }
+    // NOTE: D1 vidmoly_links writes removed — they caused ~123K+ row writes/day
+    // (DELETE ALL + re-INSERT 643 rows every 30 min), exceeding Cloudflare's
+    // free-plan 100K daily write limit. The worker reads Byse/Vidmoly data
+    // from KV first (always populated), so D1 vidmoly_links is redundant.
     Ok(())
 }
 
+#[allow(dead_code)]
 async fn push_byse_to_d1(state: &ByseState) -> Result<()> {
     let mut stmts: Vec<(String, Vec<serde_json::Value>)> = vec![("DELETE FROM vidmoly_links".to_string(), vec![])];
     for (stream, entry) in &state.entries {

@@ -532,22 +532,13 @@ async function fetchManifestData(env: Env): Promise<unknown> {
       return kvManifest;
     }
   } catch (e) {
-    // KV read failed, fall through to D1
+    // KV read failed, fall through to bucket
   }
 
-  // 2. Fallback to D1 ONLY if KV is not populated or failed
-  if (env.DB) {
-    try {
-      const fromD1 = await fetchManifestFromD1(env.DB);
-      if (fromD1) {
-        const d1Manifest = sanitizeManifest(fromD1);
-        manifestCache = { at: Date.now(), data: d1Manifest };
-        return d1Manifest;
-      }
-    } catch (e) {
-      // D1 read failed
-    }
-  }
+  // NOTE: D1 full-manifest rebuild removed. Each call read ~19,841 rows across
+  // 9 tables (audio_tracks: 3,814, subtitle_tracks: 14,653, etc.). With cold
+  // isolates this easily caused 100K+ row reads/day. KV is always populated by
+  // the CLI; HF bucket is the last-resort fallback.
 
   // 3. Fallback: fetch from HF bucket
   const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
@@ -586,241 +577,7 @@ function sanitizeManifest(manifest: any): any {
   return manifest;
 }
 
-/**
- * Reassemble the manifest JSON shape (same as the CLI's manifest.json) from
- * the D1 relational rows. Returns null when D1 isn't populated yet, so the
- * caller falls back to KV/bucket.
- */
-async function fetchManifestFromD1(db: any): Promise<any> {
-  const [
-    metaRes,
-    movieRes,
-    versionRes,
-    audioRes,
-    subRes,
-    showRes,
-    seasonRes,
-    episodeRes,
-    epVersionRes,
-  ] = await db.batch([
-    db.prepare("SELECT key, value FROM meta"),
-    db.prepare("SELECT * FROM movies ORDER BY sort_order"),
-    db.prepare("SELECT * FROM versions ORDER BY movie_id, sort_order"),
-    db.prepare(
-      "SELECT owner_type, owner_id, idx, codec, language, channels, bitrate, is_default FROM audio_tracks"
-    ),
-    db.prepare(
-      "SELECT owner_type, owner_id, idx, language, codec, is_default, forced, vtt_url FROM subtitle_tracks"
-    ),
-    db.prepare("SELECT * FROM shows ORDER BY sort_order"),
-    db.prepare("SELECT * FROM seasons ORDER BY show_id, sort_order, season_number"),
-    db.prepare("SELECT * FROM episodes ORDER BY show_id, season_number, sort_order, episode_number"),
-    db.prepare("SELECT * FROM episode_versions ORDER BY episode_id, sort_order"),
-  ]);
 
-  const meta = new Map<string, string>();
-  for (const r of metaRes.results || []) meta.set(r.key, r.value);
-  if (!meta.has("generated_at")) return null; // not published to D1 yet
-
-  const versionRows = versionRes.results || [];
-  const audioRows = audioRes.results || [];
-  const subRows = subRes.results || [];
-  const showRows = showRes?.results || [];
-  const seasonRows = seasonRes?.results || [];
-  const episodeRows = episodeRes?.results || [];
-  const epVersionRows = epVersionRes?.results || [];
-
-  const toAudio = (r: any) => ({
-    index: r.idx,
-    codec: r.codec,
-    language: r.language,
-    channels: r.channels,
-    bitrate: r.bitrate ?? null,
-    isDefault: !!r.is_default,
-  });
-  const toSub = (r: any) => ({
-    index: r.idx,
-    language: r.language,
-    codec: r.codec,
-    isDefault: !!r.is_default,
-    forced: !!r.forced,
-    ...(r.vtt_url ? { vttUrl: r.vtt_url } : {}),
-  });
-
-  // Pre-index audio & sub tracks by "owner_type:owner_id"
-  const audioByOwner = new Map<string, any[]>();
-  for (const a of audioRows) {
-    const key = `${a.owner_type}:${a.owner_id}`;
-    const list = audioByOwner.get(key);
-    if (list) list.push(toAudio(a));
-    else audioByOwner.set(key, [toAudio(a)]);
-  }
-
-  const subByOwner = new Map<string, any[]>();
-  for (const s of subRows) {
-    const key = `${s.owner_type}:${s.owner_id}`;
-    const list = subByOwner.get(key);
-    if (list) list.push(toSub(s));
-    else subByOwner.set(key, [toSub(s)]);
-  }
-
-  // Pre-index versions by movie_id
-  const versionsByMovie = new Map<string, any[]>();
-  for (const v of versionRows) {
-    const item = {
-      id: v.id,
-      label: v.label,
-      stream: v.stream,
-      resolution: v.resolution,
-      codec: v.codec,
-      bitrate: v.bitrate,
-      fps: v.fps,
-      hdr: !!v.hdr,
-      dolbyVision: !!v.dolby_vision,
-      container: v.container,
-      fileSize: v.file_size,
-      audioTracks: audioByOwner.get(`version:${v.id}`) || [],
-      subtitleTracks: subByOwner.get(`version:${v.id}`) || [],
-      badges: v.badges ? JSON.parse(v.badges) : [],
-    };
-    const list = versionsByMovie.get(v.movie_id);
-    if (list) list.push(item);
-    else versionsByMovie.set(v.movie_id, [item]);
-  }
-
-  const movies = (movieRes.results || []).map((r: any) => ({
-    id: r.id,
-    title: r.title,
-    year: r.year,
-    duration: r.duration,
-    resolution: r.resolution,
-    codec: r.codec,
-    bitrate: r.bitrate,
-    fps: r.fps,
-    hdr: !!r.hdr,
-    dolbyVision: !!r.dolby_vision,
-    container: r.container,
-    fileSize: r.file_size,
-    audioTracks: audioByOwner.get(`movie:${r.id}`) || [],
-    subtitleTracks: subByOwner.get(`movie:${r.id}`) || [],
-    stream: r.stream,
-    trailer: r.trailer,
-    poster: r.poster,
-    backdrop: r.backdrop,
-    tmdbId: r.tmdb_id,
-    overview: r.overview,
-    genres: r.genres ? JSON.parse(r.genres) : null,
-    rating: r.rating,
-    tmdbPosterUrl: r.tmdb_poster_url,
-    tmdbBackdropUrl: r.tmdb_backdrop_url,
-    badges: r.badges ? JSON.parse(r.badges) : [],
-    versions: versionsByMovie.get(r.id) || [],
-  }));
-
-  // Pre-index episode versions by episode_id
-  const epVersionsByEp = new Map<string, any[]>();
-  for (const ev of epVersionRows) {
-    const item = {
-      id: ev.id,
-      label: ev.label,
-      stream: ev.stream,
-      resolution: ev.resolution,
-      codec: ev.codec,
-      bitrate: ev.bitrate,
-      fps: ev.fps,
-      hdr: !!ev.hdr,
-      dolbyVision: !!ev.dolby_vision,
-      container: ev.container,
-      fileSize: ev.file_size,
-      audioTracks: audioByOwner.get(`episode_version:${ev.id}`) || [],
-      subtitleTracks: subByOwner.get(`episode_version:${ev.id}`) || [],
-      badges: ev.badges ? JSON.parse(ev.badges) : [],
-    };
-    const list = epVersionsByEp.get(ev.episode_id);
-    if (list) list.push(item);
-    else epVersionsByEp.set(ev.episode_id, [item]);
-  }
-
-  // Pre-index episodes by "show_id:season_number"
-  const episodesBySeason = new Map<string, any[]>();
-  for (const e of episodeRows) {
-    const key = `${e.show_id}:${e.season_number}`;
-    const item = {
-      id: e.id,
-      episodeNumber: e.episode_number,
-      seasonNumber: e.season_number,
-      title: e.title,
-      overview: e.overview,
-      airDate: e.air_date,
-      stillPath: e.still_path,
-      tmdbStillUrl: e.tmdb_still_url,
-      rating: e.rating,
-      duration: e.duration,
-      resolution: e.resolution,
-      codec: e.codec,
-      bitrate: e.bitrate,
-      fps: e.fps,
-      hdr: !!e.hdr,
-      dolbyVision: !!e.dolby_vision,
-      container: e.container,
-      fileSize: e.file_size,
-      stream: e.stream,
-      audioTracks: audioByOwner.get(`episode:${e.id}`) || [],
-      subtitleTracks: subByOwner.get(`episode:${e.id}`) || [],
-      badges: e.badges ? JSON.parse(e.badges) : [],
-      versions: epVersionsByEp.get(e.id) || [],
-    };
-    const list = episodesBySeason.get(key);
-    if (list) list.push(item);
-    else episodesBySeason.set(key, [item]);
-  }
-
-  // Pre-index seasons by show_id
-  const seasonsByShow = new Map<string, any[]>();
-  for (const sn of seasonRows) {
-    const item = {
-      seasonNumber: sn.season_number,
-      title: sn.title || `Season ${sn.season_number}`,
-      overview: sn.overview,
-      poster: sn.poster,
-      tmdbPosterUrl: sn.tmdb_poster_url,
-      episodes: episodesBySeason.get(`${sn.show_id}:${sn.season_number}`) || [],
-    };
-    const list = seasonsByShow.get(sn.show_id);
-    if (list) list.push(item);
-    else seasonsByShow.set(sn.show_id, [item]);
-  }
-
-  const shows = showRows.map((s: any) => ({
-    id: s.id,
-    title: s.title,
-    firstAirYear: s.first_air_year,
-    overview: s.overview,
-    poster: s.poster,
-    backdrop: s.backdrop,
-    tmdbId: s.tmdb_id,
-    genres: s.genres ? JSON.parse(s.genres) : null,
-    rating: s.rating,
-    tmdbPosterUrl: s.tmdb_poster_url,
-    tmdbBackdropUrl: s.tmdb_backdrop_url,
-    trailer: s.trailer,
-    badges: s.badges ? JSON.parse(s.badges) : [],
-    seasons: seasonsByShow.get(s.id) || [],
-  }));
-
-  const totalEpisodes = shows.reduce((sum: number, s: any) => sum + (s.seasons || []).reduce((sSum: number, sn: any) => sSum + (sn.episodes || []).length, 0), 0);
-
-  return {
-    version: Number(meta.get("manifest_version") || 1),
-    generated_at: meta.get("generated_at") || "",
-    total_movies: Number(meta.get("total_movies") || movies.length),
-    total_shows: Number(meta.get("total_shows") || shows.length),
-    total_episodes: Number(meta.get("total_episodes") || totalEpisodes),
-    total_size: Number(meta.get("total_size") || 0),
-    movies,
-    shows,
-  };
-}
 
 async function handleManifest(env: Env): Promise<Response> {
   try {
@@ -1377,31 +1134,11 @@ async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>>
       return raw;
     }
   } catch (e) {
-    // KV failed, fall through to D1
+    // KV failed
   }
 
-  // 2. D1 fallback (only when KV is unavailable or empty)
-  if (env.DB) {
-    try {
-      const res = await env.DB.prepare(
-        "SELECT stream_path, file_code, embed_url, status, canplay FROM vidmoly_links"
-      ).all();
-      const entries: Record<string, VidmolyEntry> = {};
-      for (const r of res.results || []) {
-        entries[r.stream_path] = {
-          file_code: r.file_code,
-          embed_url: normalizeEmbedUrl(r.embed_url),
-          status: r.status,
-          canplay: !!r.canplay,
-        };
-      }
-      vidmolyCache = { at: Date.now(), data: entries };
-      return entries;
-    } catch (e) {
-      // D1 failed
-    }
-  }
-
+  // D1 vidmoly_links is no longer maintained (writes removed to stay under
+  // the free-plan 100K daily row-write limit). Return empty if KV is down.
   return {};
 }
 
@@ -1484,31 +1221,11 @@ async function fetchVidaraData(env: Env): Promise<Record<string, VidmolyEntry>> 
       return raw;
     }
   } catch (e) {
-    // KV failed, fall through to D1
+    // KV failed
   }
 
-  // 2. D1 fallback (only when KV is unavailable or empty)
-  if (env.DB) {
-    try {
-      const res = await env.DB.prepare(
-        "SELECT stream_path, file_code, embed_url, status, canplay FROM vidara_links"
-      ).all();
-      const entries: Record<string, VidmolyEntry> = {};
-      for (const r of res.results || []) {
-        entries[r.stream_path as string] = {
-          file_code: r.file_code as string,
-          embed_url: r.embed_url as string,
-          status: r.status as string,
-          canplay: !!r.canplay,
-        };
-      }
-      vidaraCache = { at: Date.now(), data: entries };
-      return entries;
-    } catch (e) {
-      // D1 failed
-    }
-  }
-
+  // D1 vidara_links is no longer maintained (writes removed to stay under
+  // the free-plan 100K daily row-write limit). Return empty if KV is down.
   return {};
 }
 
