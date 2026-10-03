@@ -1,14 +1,35 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { api, getGithubToken, setGithubToken, clearGithubToken } from '../api';
-import type { WorkflowRunItem } from '../types';
+import type { WorkflowRunItem, IngestProbeResult } from '../types';
 import { timeAgo } from '../lib/format';
+import {
+  CloudDownloadIcon,
+  FilmIcon,
+  TvIcon,
+  BoltIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  XMarkIcon,
+  PlusIcon,
+  TrashIcon,
+  KeyIcon,
+  ArrowPathIcon,
+  ArrowTopRightOnSquareIcon,
+  PlayIcon,
+  FolderIcon,
+} from './Icons';
 
-interface ParsedIngestItem {
+interface IngestLinkItem {
+  id: string;
   url: string;
-  cleanName: string;
-  target: string;
-  seasonNum?: number;
+  probing: boolean;
+  probedFilename: string;
+  fileSize: string;
+  customFilename: string;
+  seasonNumber: number;
+  isArchive: boolean;
+  probeError?: string;
 }
 
 interface RemoteIngestModalProps {
@@ -24,12 +45,46 @@ export default function RemoteIngestModal({
   defaultFolder = '',
   onSuccess,
 }: RemoteIngestModalProps) {
-  const [url, setUrl] = useState('');
-  const [targetFolder, setTargetFolder] = useState(defaultFolder);
-  const [customFilename, setCustomFilename] = useState('');
-  const [extractArchives, setExtractArchives] = useState(true);
-  const [resyncVps, setResyncVps] = useState(true);
+  // Determine initial tab from defaultFolder
+  const initialTab = defaultFolder.toLowerCase().includes('shows') ? 'shows' : 'movies';
+  const [activeTab, setActiveTab] = useState<'movies' | 'shows'>(initialTab);
 
+  // --- Movie State ---
+  const [movieTitle, setMovieTitle] = useState('');
+  const [movieYear, setMovieYear] = useState('');
+  const [movieVersion, setMovieVersion] = useState('');
+  const [movieTargetOverride, setMovieTargetOverride] = useState('');
+  const [movieLinks, setMovieLinks] = useState<IngestLinkItem[]>([
+    {
+      id: 'movie-1',
+      url: '',
+      probing: false,
+      probedFilename: '',
+      fileSize: '',
+      customFilename: '',
+      seasonNumber: 1,
+      isArchive: false,
+    },
+  ]);
+
+  // --- TV Show State ---
+  const [showTitle, setShowTitle] = useState('');
+  const [extractArchives, setExtractArchives] = useState(true);
+  const [showLinks, setShowLinks] = useState<IngestLinkItem[]>([
+    {
+      id: 'show-1',
+      url: '',
+      probing: false,
+      probedFilename: '',
+      fileSize: '',
+      customFilename: '',
+      seasonNumber: 1,
+      isArchive: true,
+    },
+  ]);
+
+  // --- Common Options ---
+  const [resyncVps, setResyncVps] = useState(true);
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -41,6 +96,9 @@ export default function RemoteIngestModal({
   // Recent workflow runs
   const [runs, setRuns] = useState<WorkflowRunItem[]>([]);
   const [loadingRuns, setLoadingRuns] = useState(false);
+
+  // Debounce timers ref
+  const debounceTimers = useRef<Record<string, any>>({});
 
   const fetchRuns = useCallback(async () => {
     setLoadingRuns(true);
@@ -64,104 +122,199 @@ export default function RemoteIngestModal({
     }
   }, [isOpen, fetchRuns]);
 
-  const parsedItems: ParsedIngestItem[] = useMemo(() => {
-    const lines = url
+  // Sync defaultFolder if provided
+  useEffect(() => {
+    if (defaultFolder) {
+      if (defaultFolder.toLowerCase().includes('shows')) {
+        setActiveTab('shows');
+        const clean = defaultFolder.replace(/^shows\/?/i, '').replace(/\/Season.*$/i, '');
+        if (clean) setShowTitle(clean);
+      } else {
+        setActiveTab('movies');
+        setMovieTargetOverride(defaultFolder);
+      }
+    }
+  }, [defaultFolder]);
+
+  // Computed Movie target folder
+  const computedMovieTarget = movieTargetOverride.trim()
+    ? movieTargetOverride.trim()
+    : movieTitle.trim()
+    ? `movies/${movieTitle.trim()}${movieYear.trim() ? ` (${movieYear.trim()})` : ''}`
+    : 'movies/';
+
+  // --- Remote URL Probing ---
+  const executeProbe = useCallback(
+    async (tab: 'movies' | 'shows', cardId: string, urlToProbe: string) => {
+      const trimmed = urlToProbe.trim();
+      if (!trimmed || (!trimmed.startsWith('http://') && !trimmed.startsWith('https://'))) {
+        return;
+      }
+
+      const updateLinks = tab === 'movies' ? setMovieLinks : setShowLinks;
+
+      updateLinks((prev) =>
+        prev.map((item) => (item.id === cardId ? { ...item, probing: true, probeError: undefined } : item))
+      );
+
+      try {
+        const res: IngestProbeResult = await api.probeIngestUrl(trimmed);
+
+        updateLinks((prev) =>
+          prev.map((item) => {
+            if (item.id !== cardId) return item;
+
+            const newCustom =
+              !item.customFilename || item.customFilename === item.probedFilename
+                ? res.filename || item.customFilename
+                : item.customFilename;
+
+            return {
+              ...item,
+              probing: false,
+              probedFilename: res.filename || '',
+              fileSize: res.formatted_size || '',
+              customFilename: newCustom,
+              seasonNumber: res.season ?? item.seasonNumber,
+              isArchive: res.is_archive,
+              probeError: res.ok ? undefined : res.error,
+            };
+          })
+        );
+
+        // Autofill title & year if empty
+        if (tab === 'movies') {
+          if (res.clean_title) {
+            setMovieTitle((curr) => (curr ? curr : res.clean_title || ''));
+          }
+          if (res.year) {
+            setMovieYear((curr) => (curr ? curr : String(res.year)));
+          }
+        } else {
+          if (res.clean_title) {
+            setShowTitle((curr) => (curr ? curr : res.clean_title || ''));
+          }
+        }
+      } catch (err: any) {
+        updateLinks((prev) =>
+          prev.map((item) =>
+            item.id === cardId
+              ? {
+                  ...item,
+                  probing: false,
+                  probeError: err?.message || 'Failed to probe remote headers',
+                }
+              : item
+          )
+        );
+      }
+    },
+    []
+  );
+
+  const scheduleProbe = (tab: 'movies' | 'shows', cardId: string, urlVal: string) => {
+    if (debounceTimers.current[cardId]) {
+      clearTimeout(debounceTimers.current[cardId]);
+    }
+    debounceTimers.current[cardId] = setTimeout(() => {
+      executeProbe(tab, cardId, urlVal);
+    }, 700);
+  };
+
+  // Handle URL change with auto-split support
+  const handleUrlChange = (
+    tab: 'movies' | 'shows',
+    cardId: string,
+    rawVal: string
+  ) => {
+    // Check if user pasted multi-line content
+    const lines = rawVal
       .replace(/,/g, '\n')
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
 
-    if (lines.length === 0) return [];
+    const isCurrentTabMovies = tab === 'movies';
+    const currentLinks = isCurrentTabMovies ? movieLinks : showLinks;
+    const setTargetLinks = isCurrentTabMovies ? setMovieLinks : setShowLinks;
 
-    const baseTarget = targetFolder.trim().replace(/^\/+|\/+$/g, '');
-    const showRoot = baseTarget.replace(/\/Season\s+\d+$/i, '');
-    const isShow = showRoot.toLowerCase().includes('show') || baseTarget.includes('/Season') || lines.length > 1;
+    if (lines.length > 1) {
+      // Split into multiple link items
+      const existingIdx = currentLinks.findIndex((c) => c.id === cardId);
+      const startSeason = existingIdx >= 0 ? currentLinks[existingIdx].seasonNumber : 1;
 
-    return lines.map((line, idx) => {
-      let customTarget: string | undefined;
-      let actualUrl = line;
+      const newItems: IngestLinkItem[] = lines.map((lineUrl, idx) => {
+        const id = `${tab}-${Date.now()}-${idx}`;
+        return {
+          id,
+          url: lineUrl,
+          probing: true,
+          probedFilename: '',
+          fileSize: '',
+          customFilename: '',
+          seasonNumber: startSeason + idx,
+          isArchive: isCurrentTabMovies ? false : true,
+        };
+      });
 
-      if (line.includes('->')) {
-        const parts = line.split('->');
-        actualUrl = parts[0].trim();
-        customTarget = parts[1].trim().replace(/^\/+|\/+$/g, '');
-      } else if (line.includes(' | ')) {
-        const parts = line.split(' | ');
-        actualUrl = parts[0].trim();
-        customTarget = parts[1].trim().replace(/^\/+|\/+$/g, '');
+      // Replace or insert items
+      const updated = [...currentLinks];
+      if (existingIdx >= 0) {
+        updated.splice(existingIdx, 1, ...newItems);
+      } else {
+        updated.push(...newItems);
       }
+      setTargetLinks(updated);
 
-      let cleanName = '';
-      try {
-        const u = new URL(actualUrl);
-        const segments = u.pathname.split('/');
-        cleanName = decodeURIComponent(segments[segments.length - 1] || '');
-      } catch {
-        cleanName = actualUrl.split('/').pop() || actualUrl;
-      }
-
-      let target = baseTarget;
-      let seasonNum: number | undefined;
-
-      if (customTarget) {
-        target = customTarget;
-      } else if (isShow) {
-        const seasonMatch = cleanName.match(/(?:[._\s-]|^)(?:s|season)[._\s]*(\d+)/i);
-        if (seasonMatch) {
-          seasonNum = parseInt(seasonMatch[1], 10);
-          target = `${showRoot}/Season ${seasonNum < 10 ? '0' + seasonNum : seasonNum}`;
-        } else {
-          const baseMatch = baseTarget.match(/Season\s+(\d+)$/i);
-          const startNum = baseMatch ? parseInt(baseMatch[1], 10) : 1;
-          const assigned = startNum + idx;
-          seasonNum = assigned;
-          target = `${showRoot}/Season ${assigned < 10 ? '0' + assigned : assigned}`;
-        }
-      } else if (lines.length > 1 && baseTarget === 'movies') {
-        const cleanStem = cleanName.replace(/\.(mkv|mp4|zip|rar|7z|avi)$/i, '');
-        target = `movies/${cleanStem}`;
-      }
-
-      return {
-        url: actualUrl,
-        cleanName: cleanName || `File ${idx + 1}`,
-        target: target || 'hf-root',
-        seasonNum,
-      };
-    });
-  }, [url, targetFolder]);
-
-  // Try to automatically suggest a target folder when the user pastes URLs
-  const handleUrlChange = (newUrl: string) => {
-    setUrl(newUrl);
-    if (!targetFolder && newUrl.trim()) {
-      try {
-        const firstLine = newUrl.split('\n').map(l => l.trim()).find(l => l.length > 0) || '';
-        const cleanFirst = firstLine.split('->')[0].trim();
-        const u = new URL(cleanFirst);
-        const parts = u.pathname.split('/');
-        const last = decodeURIComponent(parts[parts.length - 1] || '');
-        if (last) {
-          const cleanStem = last.replace(/\.(zip|rar|7z|tar|gz|mkv|mp4|avi)$/i, '');
-          const seasonMatch = cleanStem.match(/(.*?)[._\s]+(?:s|season)[._\s]*(\d+)/i);
-          const linesCount = newUrl.split('\n').filter(l => l.trim()).length;
-          if (seasonMatch) {
-            const showTitle = seasonMatch[1].replace(/[._]/g, ' ').trim();
-            const sNum = parseInt(seasonMatch[2], 10);
-            if (linesCount > 1) {
-              setTargetFolder(`shows/${showTitle}`);
-            } else {
-              setTargetFolder(`shows/${showTitle}/Season ${sNum < 10 ? '0' + sNum : sNum}`);
-            }
-          } else {
-            const movieTitle = cleanStem.replace(/[._]/g, ' ').trim();
-            setTargetFolder(`movies/${movieTitle}`);
-          }
-        }
-      } catch {
-        /* invalid url */
-      }
+      // Trigger probe for all pasted items
+      newItems.forEach((item) => {
+        executeProbe(tab, item.id, item.url);
+      });
+      return;
     }
+
+    // Single line update
+    setTargetLinks((prev) =>
+      prev.map((item) => (item.id === cardId ? { ...item, url: rawVal } : item))
+    );
+
+    scheduleProbe(tab, cardId, rawVal);
+  };
+
+  const handleAddLink = (tab: 'movies' | 'shows') => {
+    const isMovies = tab === 'movies';
+    const links = isMovies ? movieLinks : showLinks;
+    const nextSeason = links.length + 1;
+    const newItem: IngestLinkItem = {
+      id: `${tab}-${Date.now()}`,
+      url: '',
+      probing: false,
+      probedFilename: '',
+      fileSize: '',
+      customFilename: '',
+      seasonNumber: nextSeason,
+      isArchive: !isMovies,
+    };
+    if (isMovies) {
+      setMovieLinks([...movieLinks, newItem]);
+    } else {
+      setShowLinks([...showLinks, newItem]);
+    }
+  };
+
+  const handleRemoveLink = (tab: 'movies' | 'shows', cardId: string) => {
+    const isMovies = tab === 'movies';
+    const links = isMovies ? movieLinks : showLinks;
+    if (links.length <= 1) {
+      // Reset first card instead of removing
+      const reset = [{ ...links[0], url: '', probedFilename: '', fileSize: '', customFilename: '', probeError: undefined }];
+      if (isMovies) setMovieLinks(reset);
+      else setShowLinks(reset);
+      return;
+    }
+    const filtered = links.filter((l) => l.id !== cardId);
+    if (isMovies) setMovieLinks(filtered);
+    else setShowLinks(filtered);
   };
 
   const handleSaveToken = () => {
@@ -180,41 +333,105 @@ export default function RemoteIngestModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) {
-      setStatusMsg({ text: 'Please enter a direct download URL', error: true });
+    setStatusMsg(null);
+
+    const activeLinks = activeTab === 'movies' ? movieLinks : showLinks;
+    const validLinks = activeLinks.filter((l) => l.url.trim().length > 0);
+
+    if (validLinks.length === 0) {
+      setStatusMsg({ text: 'Please enter at least one direct download link', error: true });
       return;
     }
-    if (!targetFolder.trim()) {
-      setStatusMsg({ text: 'Please enter a target folder in the HF bucket', error: true });
-      return;
+
+    let dispatchUrlPayload = '';
+    let targetFolderPayload = '';
+    let customFilenamePayload: string | undefined = undefined;
+
+    if (activeTab === 'movies') {
+      targetFolderPayload = computedMovieTarget.trim().replace(/^\/+|\/+$/g, '');
+      if (!targetFolderPayload || targetFolderPayload === 'movies') {
+        setStatusMsg({ text: 'Please enter a valid movie title or target folder', error: true });
+        return;
+      }
+
+      if (validLinks.length === 1) {
+        dispatchUrlPayload = validLinks[0].url.trim();
+        customFilenamePayload = validLinks[0].customFilename.trim() || undefined;
+      } else {
+        // Multi-link movie files (e.g. editions, parts)
+        dispatchUrlPayload = validLinks
+          .map((l) => {
+            const customPart = l.customFilename.trim() ? ` | ${l.customFilename.trim()}` : '';
+            return `${l.url.trim()} -> ${targetFolderPayload}${customPart}`;
+          })
+          .join('\n');
+      }
+    } else {
+      // TV Shows tab
+      const cleanShowRoot = showTitle.trim() || 'Show';
+      targetFolderPayload = `shows/${cleanShowRoot}`;
+
+      dispatchUrlPayload = validLinks
+        .map((l) => {
+          const sNum = l.seasonNumber || 1;
+          const sFormatted = sNum < 10 ? `0${sNum}` : `${sNum}`;
+          const seasonFolder = `shows/${cleanShowRoot}/Season ${sFormatted}`;
+          const customPart = l.customFilename.trim() ? ` | ${l.customFilename.trim()}` : '';
+          return `${l.url.trim()} -> ${seasonFolder}${customPart}`;
+        })
+        .join('\n');
     }
 
     setLoading(true);
-    setStatusMsg(null);
 
     try {
       const res = await api.dispatchIngest({
-        url: url.trim(),
-        target_folder: targetFolder.trim(),
-        custom_filename: customFilename.trim() || undefined,
-        extract_archives: extractArchives,
+        url: dispatchUrlPayload,
+        target_folder: targetFolderPayload,
+        custom_filename: customFilenamePayload,
+        extract_archives: activeTab === 'shows' ? extractArchives : true,
         resync_vps: resyncVps,
       });
 
       if (res.ok) {
-        setStatusMsg({ text: '✓ Ingest runner dispatched on GitHub Actions! Tracking live progress below.' });
-        setUrl('');
+        setStatusMsg({ text: 'Ingest runner dispatched on GitHub Actions. Tracking execution progress below.' });
+        if (activeTab === 'movies') {
+          setMovieLinks([
+            {
+              id: `movie-${Date.now()}`,
+              url: '',
+              probing: false,
+              probedFilename: '',
+              fileSize: '',
+              customFilename: '',
+              seasonNumber: 1,
+              isArchive: false,
+            },
+          ]);
+        } else {
+          setShowLinks([
+            {
+              id: `show-${Date.now()}`,
+              url: '',
+              probing: false,
+              probedFilename: '',
+              fileSize: '',
+              customFilename: '',
+              seasonNumber: 1,
+              isArchive: true,
+            },
+          ]);
+        }
         onSuccess?.();
-        // Refresh runs after a short delay
         setTimeout(fetchRuns, 2000);
       } else {
-        setStatusMsg({ text: res.message || 'Failed to dispatch runner', error: true });
+        setStatusMsg({ text: res.message || 'Failed to dispatch ingest runner', error: true });
       }
     } catch (err: any) {
       if (err.message && err.message.includes('GITHUB_TOKEN')) {
         setShowTokenInput(true);
       }
-      setStatusMsg({ text: err.message || 'Error dispatching runner', error: true });
+      setStatusMsg({ text: err.message || 'Error communicating with server', error: true });
     } finally {
       setLoading(false);
     }
@@ -223,52 +440,62 @@ export default function RemoteIngestModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-warm-faint bg-surface-500 shadow-2xl my-8"
+        exit={{ opacity: 0, scale: 0.96 }}
+        className="relative w-full max-w-3xl overflow-hidden rounded-3xl border border-warm-faint bg-surface-500 shadow-2xl my-6"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-warm-faint px-6 py-4">
+        <div className="flex items-center justify-between border-b border-warm-faint px-6 py-4 bg-surface-400/40">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">📥</span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 border border-accent/30 text-accent-light">
+              <CloudDownloadIcon className="h-5 w-5" />
+            </div>
             <div>
-              <h3 className="font-display text-lg text-warm font-semibold">Remote Media Ingest</h3>
+              <h3 className="font-display text-base font-semibold text-warm">Remote Media Ingest</h3>
               <p className="text-xs text-warm-subtle">
-                Offload media downloads & zip extractions to GitHub Runners (45 GB SSD, 16 parallel connections)
+                High-speed aria2c download, single-pass subtitle extraction, and direct Hugging Face upload
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="rounded-xl p-2 text-warm-subtle hover:bg-white/5 hover:text-warm transition-colors"
+            title="Close"
           >
-            ✕
+            <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+        {/* Content Body */}
+        <div className="p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+          {/* Status Message */}
           {statusMsg && (
             <div
-              className={`rounded-2xl border p-4 text-sm font-medium ${
+              className={`flex items-center gap-2.5 rounded-2xl border p-4 text-xs font-medium ${
                 statusMsg.error
                   ? 'border-red-400/30 bg-red-500/10 text-red-300'
                   : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
               }`}
             >
-              {statusMsg.text}
+              {statusMsg.error ? (
+                <XCircleIcon className="h-4 w-4 shrink-0 text-red-400" />
+              ) : (
+                <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-400" />
+              )}
+              <span>{statusMsg.text}</span>
             </div>
           )}
 
-          {/* Optional GitHub Token Box */}
+          {/* GitHub Token Config Bar */}
           {showTokenInput ? (
             <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-accent-light">
-                  🔑 GitHub Personal Access Token
+                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent-light">
+                  <KeyIcon className="h-3.5 w-3.5" />
+                  GitHub Personal Access Token
                 </span>
                 <button
                   onClick={() => setShowTokenInput(false)}
@@ -278,7 +505,7 @@ export default function RemoteIngestModal({
                 </button>
               </div>
               <p className="text-xs text-warm-subtle">
-                A token with <code>workflow</code> permission is required to trigger runners.
+                Required for GitHub Actions dispatch with <code>workflow</code> permission.
               </p>
               <div className="flex gap-2">
                 <input
@@ -286,29 +513,29 @@ export default function RemoteIngestModal({
                   placeholder="ghp_..."
                   value={tempToken}
                   onChange={(e) => setTempToken(e.target.value)}
-                  className="input text-xs flex-1"
+                  className="input text-xs flex-1 font-mono"
                 />
                 <button
                   type="button"
                   onClick={handleSaveToken}
-                  className="rounded-xl bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:bg-accent-light"
+                  className="rounded-xl bg-accent px-4 py-1.5 text-xs font-semibold text-surface-600 hover:bg-accent-light"
                 >
                   Save Token
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between text-[11px] text-warm-subtle px-1">
-              <span>
-                GitHub Actions Runner:{' '}
-                <span className="text-emerald-400 font-medium">Connected</span>
-              </span>
+            <div className="flex items-center justify-between rounded-xl border border-white/[0.04] bg-white/[0.02] px-4 py-2 text-[11px] text-warm-subtle">
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                <span>GitHub Actions Runner: Connected</span>
+              </div>
               <div className="flex items-center gap-3">
                 {ghToken && (
                   <button
                     type="button"
                     onClick={handleClearToken}
-                    className="text-red-400 hover:text-red-300 underline"
+                    className="text-red-400 hover:text-red-300 transition-colors"
                   >
                     Clear Token
                   </button>
@@ -319,7 +546,7 @@ export default function RemoteIngestModal({
                     setTempToken(ghToken);
                     setShowTokenInput(true);
                   }}
-                  className="hover:text-warm underline"
+                  className="hover:text-warm transition-colors font-medium text-accent-light"
                 >
                   {ghToken ? 'Update Token' : 'Configure Custom Token'}
                 </button>
@@ -327,135 +554,364 @@ export default function RemoteIngestModal({
             </div>
           )}
 
-          {/* Ingest Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-medium text-warm">
-                  Direct Download URL(s) <span className="text-accent">*</span>
-                </label>
-                {parsedItems.length > 1 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold text-accent-light">
-                    ⚡ Batch Mode ({parsedItems.length} seasons detected)
-                  </span>
-                )}
-              </div>
-              <textarea
-                required
-                rows={parsedItems.length > 1 ? Math.min(parsedItems.length + 1, 6) : 3}
-                placeholder={"https://example.com/Show.S01.zip\nhttps://example.com/Show.S02.zip\nhttps://example.com/Show.S03.zip\n(paste 1 link or multiple season links, one per line)"}
-                value={url}
-                onChange={(e) => handleUrlChange(e.target.value)}
-                className="input text-sm w-full font-mono text-xs leading-relaxed resize-y"
-              />
-              <p className="mt-1 text-[11px] text-warm-subtle">
-                {parsedItems.length > 1 ? (
-                  <span>
-                    ⚡ All <strong>{parsedItems.length} seasons</strong> will download, stream-unzip, and upload sequentially in <strong>1 single runner run</strong>, saving runner minutes and keeping SSD storage under 5 GB!
-                  </span>
-                ) : (
-                  <span>
-                    Paste a direct movie URL or season archive (.zip, .rar, .7z). You can paste multiple links (one per line) to process an entire show in one run.
-                  </span>
-                )}
-              </p>
-            </div>
+          {/* Navigation Tabs (Movies vs TV Shows) */}
+          <div className="flex rounded-2xl border border-warm-faint bg-black/40 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('movies')}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+                activeTab === 'movies'
+                  ? 'bg-surface-400 text-warm shadow-md border border-warm-faint'
+                  : 'text-warm-subtle hover:text-warm hover:bg-white/[0.03]'
+              }`}
+            >
+              <FilmIcon className="h-4 w-4" />
+              <span>Movies</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('shows')}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+                activeTab === 'shows'
+                  ? 'bg-surface-400 text-warm shadow-md border border-warm-faint'
+                  : 'text-warm-subtle hover:text-warm hover:bg-white/[0.03]'
+              }`}
+            >
+              <TvIcon className="h-4 w-4" />
+              <span>TV Shows</span>
+            </button>
+          </div>
 
-            {/* Multi-Season Ingest Schedule Preview */}
-            {parsedItems.length > 1 && (
-              <div className="rounded-2xl border border-accent/30 bg-black/40 p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-accent-light">
-                  <span className="flex items-center gap-1.5">
-                    <span>📋</span>
-                    <span>Multi-Season Ingest Schedule (1 Runner Execution)</span>
-                  </span>
-                  <span className="text-[10px] bg-accent/20 rounded-md px-2 py-0.5">
-                    {parsedItems.length} seasons
-                  </span>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* ================= MOVIES TAB ================= */}
+            {activeTab === 'movies' && (
+              <div className="space-y-5">
+                {/* Movie Metadata Controls */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="label">Movie Title</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Gladiator II"
+                      value={movieTitle}
+                      onChange={(e) => setMovieTitle(e.target.value)}
+                      className="input text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Year</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 2024"
+                      value={movieYear}
+                      onChange={(e) => setMovieYear(e.target.value)}
+                      className="input text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Version Tag</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 1080p SDR"
+                      value={movieVersion}
+                      onChange={(e) => setMovieVersion(e.target.value)}
+                      className="input text-xs"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                  {parsedItems.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between text-[11px] rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-1.5"
-                    >
-                      <div className="flex items-center gap-2 truncate max-w-[280px]">
-                        <span className="text-accent-light font-mono font-bold text-[10px]">
-                          #{idx + 1}
-                        </span>
-                        <span className="truncate font-mono text-warm font-medium">
-                          {item.cleanName}
-                        </span>
-                      </div>
-                      <span className="text-accent-light shrink-0 font-mono text-[10px] bg-white/[0.04] px-2 py-0.5 rounded">
-                        ➔ {item.target}
-                      </span>
+
+                {/* Target Folder Preview */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="label mb-0">Hugging Face Bucket Target Folder</label>
+                    <span className="text-[10px] text-warm-subtle font-mono">
+                      auto-computed
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-1 rounded-xl border border-warm-faint bg-black/40 px-3.5 py-2 text-xs font-mono text-accent-light">
+                      <FolderIcon className="h-4 w-4 text-warm-subtle shrink-0" />
+                      <span className="truncate">{computedMovieTarget}</span>
                     </div>
-                  ))}
+                  </div>
                 </div>
-                <p className="text-[10px] text-warm-subtle leading-tight pt-1">
-                  💡 Real-time unzipping progress, MB/s decompression speed, and ETAs will be streamed live in the GitHub Actions runner log.
-                </p>
+
+                {/* Movie Link Cards */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="label mb-0">Direct Download Link(s)</label>
+                    <span className="text-[10px] text-warm-subtle">
+                      Paste a URL or multiple lines to split
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {movieLinks.map((card, idx) => (
+                      <div
+                        key={card.id}
+                        className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-3 transition-colors hover:border-warm-faint"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-warm-subtle uppercase tracking-wider">
+                            Link #{idx + 1}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {card.probing && (
+                              <span className="flex items-center gap-1.5 text-[10px] text-accent-light">
+                                <span className="h-2 w-2 animate-spin rounded-full border border-accent border-t-transparent" />
+                                Probing remote headers…
+                              </span>
+                            )}
+                            {card.fileSize && (
+                              <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
+                                {card.fileSize}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLink('movies', card.id)}
+                              className="rounded-lg p-1 text-warm-subtle hover:bg-white/10 hover:text-red-400 transition-colors"
+                              title="Remove link"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* URL Input */}
+                        <div>
+                          <input
+                            type="url"
+                            required
+                            placeholder="https://example.com/movie.1080p.mkv"
+                            value={card.url}
+                            onChange={(e) => handleUrlChange('movies', card.id, e.target.value)}
+                            className="input text-xs font-mono"
+                          />
+                        </div>
+
+                        {/* Probe Result & Custom Filename Fields */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-[10px] font-semibold text-warm-subtle uppercase">
+                                Probed Remote Filename
+                              </span>
+                            </div>
+                            <div className="rounded-xl border border-white/[0.06] bg-black/40 px-3 py-2 text-xs font-mono text-warm-subtle truncate select-all">
+                              {card.probedFilename || (card.probing ? 'Probing…' : 'Awaiting URL…')}
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-[10px] font-semibold text-warm uppercase">
+                                Filename Override
+                              </span>
+                              <span className="text-[9px] text-warm-subtle">
+                                (optional override)
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder="e.g. Gladiator.II.2024.mkv"
+                              value={card.customFilename}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setMovieLinks((prev) =>
+                                  prev.map((c) => (c.id === card.id ? { ...c, customFilename: val } : c))
+                                );
+                              }}
+                              className="input text-xs font-mono"
+                            />
+                          </div>
+                        </div>
+
+                        {card.probeError && (
+                          <p className="text-[10px] text-red-400 font-mono">
+                            {card.probeError}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAddLink('movies')}
+                    className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 py-2.5 text-xs text-warm-subtle hover:border-accent/40 hover:text-warm transition-colors"
+                  >
+                    <PlusIcon className="h-3.5 w-3.5" />
+                    <span>Add Another Movie Link / Edition</span>
+                  </button>
+                </div>
               </div>
             )}
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-medium text-warm">
-                  Target Folder in Hugging Face Bucket <span className="text-accent">*</span>
-                </label>
-                <div className="flex gap-1.5">
+            {/* ================= TV SHOWS TAB ================= */}
+            {activeTab === 'shows' && (
+              <div className="space-y-5">
+                {/* Show Title & Root Settings */}
+                <div>
+                  <label className="label">Show Title</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Loki or The Boys"
+                    value={showTitle}
+                    onChange={(e) => setShowTitle(e.target.value)}
+                    className="input text-xs"
+                  />
+                </div>
+
+                {/* Batch Mode Explanatory Notice */}
+                <div className="rounded-2xl border border-accent/25 bg-accent/5 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-accent-light">
+                      <BoltIcon className="h-4 w-4" />
+                      Multi-Season Ingest Schedule (1 Runner Run)
+                    </span>
+                    <span className="text-[10px] bg-accent/20 text-accent-light rounded-md px-2 py-0.5 font-mono">
+                      {showLinks.length} season{showLinks.length > 1 ? 's' : ''} queued
+                    </span>
+                  </div>
+                  <p className="text-xs text-warm-subtle leading-relaxed">
+                    All seasons stream-unzip and upload sequentially in 1 single runner execution,
+                    keeping runner disk usage under 5 GB and saving GitHub compute minutes.
+                  </p>
+                </div>
+
+                {/* Show Season Link Cards */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="label mb-0">Season Archive Links</label>
+                    <span className="text-[10px] text-warm-subtle">
+                      Paste 1 link or multiple season URLs (one per line)
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {showLinks.map((card) => {
+                      const seasonNumFormatted =
+                        card.seasonNumber < 10 ? `0${card.seasonNumber}` : `${card.seasonNumber}`;
+                      const showTargetPreview = `shows/${showTitle.trim() || 'Show'}/Season ${seasonNumFormatted}`;
+
+                      return (
+                        <div
+                          key={card.id}
+                          className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-3 transition-colors hover:border-warm-faint"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-md bg-accent/20 text-accent-light font-mono text-[10px] font-bold px-2 py-0.5">
+                                Season {seasonNumFormatted}
+                              </span>
+                              <span className="text-[11px] text-warm-subtle font-mono truncate max-w-[200px]">
+                                {showTargetPreview}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {card.probing && (
+                                <span className="flex items-center gap-1.5 text-[10px] text-accent-light">
+                                  <span className="h-2 w-2 animate-spin rounded-full border border-accent border-t-transparent" />
+                                  Probing…
+                                </span>
+                              )}
+                              {card.fileSize && (
+                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
+                                  {card.fileSize}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveLink('shows', card.id)}
+                                className="rounded-lg p-1 text-warm-subtle hover:bg-white/10 hover:text-red-400 transition-colors"
+                                title="Remove season link"
+                              >
+                                <TrashIcon className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* URL Input */}
+                          <div>
+                            <input
+                              type="url"
+                              required
+                              placeholder="https://example.com/Show.S01.720p.zip"
+                              value={card.url}
+                              onChange={(e) => handleUrlChange('shows', card.id, e.target.value)}
+                              className="input text-xs font-mono"
+                            />
+                          </div>
+
+                          {/* Card Controls: Season Selector & Filename Details */}
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                            <div>
+                              <span className="text-[10px] font-semibold text-warm-subtle uppercase block mb-1">
+                                Season Number
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={99}
+                                value={card.seasonNumber}
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value, 10) || 1;
+                                  setShowLinks((prev) =>
+                                    prev.map((c) => (c.id === card.id ? { ...c, seasonNumber: val } : c))
+                                  );
+                                }}
+                                className="input text-xs font-mono"
+                              />
+                            </div>
+
+                            <div className="md:col-span-2">
+                              <span className="text-[10px] font-semibold text-warm-subtle uppercase block mb-1">
+                                Probed Remote Archive Name
+                              </span>
+                              <div className="rounded-xl border border-white/[0.06] bg-black/40 px-3 py-2 text-xs font-mono text-warm-subtle truncate select-all">
+                                {card.probedFilename || (card.probing ? 'Probing headers…' : 'Awaiting URL…')}
+                              </div>
+                            </div>
+                          </div>
+
+                          {card.probeError && (
+                            <p className="text-[10px] text-red-400 font-mono">
+                              {card.probeError}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setTargetFolder('movies/')}
-                    className="text-[10px] rounded bg-white/5 px-2 py-0.5 text-warm-subtle hover:text-warm"
+                    onClick={() => handleAddLink('shows')}
+                    className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 py-2.5 text-xs text-warm-subtle hover:border-accent/40 hover:text-warm transition-colors"
                   >
-                    + movies/
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTargetFolder('shows/')}
-                    className="text-[10px] rounded bg-white/5 px-2 py-0.5 text-warm-subtle hover:text-warm"
-                  >
-                    + shows/
+                    <PlusIcon className="h-3.5 w-3.5" />
+                    <span>Add Another Season Link</span>
                   </button>
                 </div>
               </div>
-              <input
-                type="text"
-                required
-                placeholder="e.g. movies/Gladiator II (2024) or shows/Loki or shows/Loki/Season 01"
-                value={targetFolder}
-                onChange={(e) => setTargetFolder(e.target.value)}
-                className="input text-sm w-full font-mono text-xs"
-              />
-            </div>
-
-            {parsedItems.length <= 1 && (
-              <div>
-                <label className="block text-xs font-medium text-warm mb-1.5">
-                  Custom Filename Override <span className="text-warm-subtle">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Inception.2010.1080p.mkv (leave blank to auto-detect)"
-                  value={customFilename}
-                  onChange={(e) => setCustomFilename(e.target.value)}
-                  className="input text-sm w-full text-xs font-mono"
-                />
-              </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-6 pt-1">
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-warm">
-                <input
-                  type="checkbox"
-                  checked={extractArchives}
-                  onChange={(e) => setExtractArchives(e.target.checked)}
-                  className="rounded border-warm-faint bg-surface-400 text-accent focus:ring-accent"
-                />
-                <span>Extract archive files (.zip, .rar, .7z)</span>
-              </label>
+            {/* Checkbox Options */}
+            <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-warm-faint">
+              {activeTab === 'shows' && (
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-warm">
+                  <input
+                    type="checkbox"
+                    checked={extractArchives}
+                    onChange={(e) => setExtractArchives(e.target.checked)}
+                    className="rounded border-warm-faint bg-surface-400 text-accent focus:ring-accent"
+                  />
+                  <span>Extract archive files (.zip, .rar, .7z)</span>
+                </label>
+              )}
 
               <label className="flex items-center gap-2 cursor-pointer text-xs text-warm">
                 <input
@@ -468,26 +924,27 @@ export default function RemoteIngestModal({
               </label>
             </div>
 
-            <div className="pt-3">
+            {/* Submit Action */}
+            <div className="pt-2">
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-accent px-6 py-3 font-semibold text-white transition-all duration-300 hover:bg-accent-light disabled:opacity-50 shadow-lg shadow-accent/20"
+                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-accent px-6 py-3.5 font-semibold text-surface-600 transition-all duration-300 hover:bg-accent-light disabled:opacity-50 shadow-lg shadow-accent/20"
               >
                 {loading ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-                    Dispatching Runner…
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-surface-600/30 border-t-surface-600" />
+                    <span>Dispatching Runner…</span>
                   </>
-                ) : parsedItems.length > 1 ? (
+                ) : activeTab === 'shows' && showLinks.length > 1 ? (
                   <>
-                    <span>🚀</span>
-                    Launch Batch Ingest Runner ({parsedItems.length} Seasons in 1 Run)
+                    <PlayIcon className="h-4 w-4" />
+                    <span>Launch Batch Ingest Runner ({showLinks.length} Seasons in 1 Run)</span>
                   </>
                 ) : (
                   <>
-                    <span>🚀</span>
-                    Launch Ingest Runner
+                    <PlayIcon className="h-4 w-4" />
+                    <span>Launch Ingest Runner</span>
                   </>
                 )}
               </button>
@@ -504,9 +961,10 @@ export default function RemoteIngestModal({
                 type="button"
                 onClick={fetchRuns}
                 disabled={loadingRuns}
-                className="text-xs text-warm-subtle hover:text-warm"
+                className="flex items-center gap-1.5 text-xs text-warm-subtle hover:text-warm transition-colors"
               >
-                {loadingRuns ? 'Refreshing…' : '↻ Refresh'}
+                <ArrowPathIcon className={`h-3.5 w-3.5 ${loadingRuns ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
               </button>
             </div>
 
@@ -522,20 +980,18 @@ export default function RemoteIngestModal({
                   return (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between rounded-xl border border-warm-faint bg-black/20 p-3 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-warm-faint bg-black/30 p-3 text-xs"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="text-base">
-                          {isRunning ? (
-                            <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
-                          ) : isSuccess ? (
-                            '✓'
-                          ) : isFailed ? (
-                            '✗'
-                          ) : (
-                            '—'
-                          )}
-                        </span>
+                        {isRunning ? (
+                          <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
+                        ) : isSuccess ? (
+                          <CheckCircleIcon className="h-4 w-4 text-emerald-400" />
+                        ) : isFailed ? (
+                          <XCircleIcon className="h-4 w-4 text-red-400" />
+                        ) : (
+                          <span className="text-warm-subtle">—</span>
+                        )}
                         <div>
                           <p className="font-medium text-warm">
                             {r.display_title || `Run #${r.id}`}
@@ -550,9 +1006,10 @@ export default function RemoteIngestModal({
                         href={r.html_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="rounded-lg border border-warm-faint bg-white/[0.03] px-2.5 py-1 text-[11px] text-warm hover:border-accent/40 transition-colors"
+                        className="flex items-center gap-1 rounded-lg border border-warm-faint bg-white/[0.03] px-2.5 py-1 text-[11px] text-warm hover:border-accent/40 transition-colors"
                       >
-                        Logs ↗
+                        <span>Logs</span>
+                        <ArrowTopRightOnSquareIcon className="h-3 w-3" />
                       </a>
                     </div>
                   );

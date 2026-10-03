@@ -12,6 +12,7 @@ import Analyze from './components/Analyze';
 import SubtitlesView from './components/SubtitlesView';
 import RemoteIngestModal from './components/RemoteIngestModal';
 import CookiesModal from './components/CookiesModal';
+import { FilmIcon, CloudDownloadIcon, KeyIcon } from './components/Icons';
 import { formatBytes } from './lib/format';
 import { parseHash, buildHash, getSavedRoute, setUrlHash, type View } from './lib/router';
 
@@ -149,7 +150,9 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="text-center">
-          <div className="animate-slow-pulse text-4xl">🎬</div>
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent/20 text-accent-light mx-auto animate-pulse">
+            <FilmIcon className="h-8 w-8" />
+          </div>
           <p className="mt-4 text-sm tracking-widest text-warm-subtle uppercase">Tenbit Admin</p>
         </div>
       </div>
@@ -173,7 +176,9 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-warm-faint bg-surface-500/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
           <div className="flex items-center gap-3">
-            <span className="text-xl">🎛️</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/20 text-accent-light">
+              <FilmIcon className="h-5 w-5" />
+            </div>
             <div>
               <h1 className="font-display text-lg tracking-wider text-warm">Tenbit Admin</h1>
               <p className="text-[10px] uppercase tracking-widest text-warm-subtle">
@@ -208,7 +213,7 @@ export default function App() {
               className="flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/15 px-3 py-2 text-sm font-semibold text-accent-light shadow-sm transition-all hover:bg-accent/25 active:scale-95 ml-1"
               title="Remote Media Ingest (GitHub Actions runner)"
             >
-              <span>📥</span>
+              <CloudDownloadIcon className="h-4 w-4" />
               <span>Remote Ingest</span>
             </button>
             <button
@@ -216,7 +221,7 @@ export default function App() {
               className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-sm font-medium text-warm-subtle shadow-sm transition-all hover:bg-white/[0.08] hover:text-warm active:scale-95"
               title="Update YouTube Cookies for yt-dlp trailer downloads"
             >
-              <span>🍪</span>
+              <KeyIcon className="h-4 w-4" />
               <span>Cookies</span>
             </button>
             {isRunning && (

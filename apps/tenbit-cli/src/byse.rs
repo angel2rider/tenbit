@@ -1409,7 +1409,7 @@ pub async fn mark_ready(query: Option<&str>) -> Result<usize> {
 // ---------------------------------------------------------------------------
 
 pub async fn run_status() -> Result<()> {
-    println!("{}", "🎥 Byse (byse.sx) Status".bright_cyan().bold());
+    println!("{}", "Byse (byse.sx) Status".bright_cyan().bold());
     println!();
 
     let state = ByseState::load().unwrap_or_default();

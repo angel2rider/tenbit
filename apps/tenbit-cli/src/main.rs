@@ -24,7 +24,7 @@ use colored::*;
 #[derive(Parser)]
 #[command(
     name = "tenbit",
-    about = "🎬 Tenbit - A personal movie library companion",
+    about = "Tenbit - A personal movie library companion",
     version,
     long_about = "Scan Hugging Face buckets, probe media files, enrich with TMDb metadata, and generate manifests for your personal movie library."
 )]
@@ -354,7 +354,7 @@ async fn main() -> Result<()> {
     println!();
     println!(
         "{} {}",
-        "🎬".bright_cyan(),
+        "[FILM]".bright_cyan(),
         "tenbit".bright_white().bold()
     );
     println!(
@@ -459,7 +459,7 @@ async fn main() -> Result<()> {
 }
 
 async fn run_doctor() -> Result<()> {
-    println!("{}", "🏥 System Doctor".bright_cyan().bold());
+    println!("{}", "System Doctor".bright_cyan().bold());
     println!();
 
     // Check HF token

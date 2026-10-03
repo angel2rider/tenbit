@@ -3,6 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { api, ApiError, getGithubToken, setGithubToken, clearGithubToken } from '../api';
 import type { SubtitlesOverview, SubtitleSyncProgress, WorkflowRunItem } from '../types';
 import { formatBytes, timeAgo } from '../lib/format';
+import {
+  ArrowPathIcon,
+  CloudDownloadIcon,
+  LinkIcon,
+  BoltIcon,
+  XMarkIcon,
+  CheckIcon,
+  KeyIcon,
+  ServerIcon,
+  CheckCircleIcon,
+  ChatBubbleBottomCenterTextIcon,
+  ArrowTopRightOnSquareIcon,
+} from './Icons';
 
 export default function SubtitlesView() {
   const [overview, setOverview] = useState<SubtitlesOverview | null>(null);
@@ -131,8 +144,8 @@ export default function SubtitlesView() {
         if (res.ok) {
           setDispatchSuccessMsg(
             opts.enrich_only || isEnrichOnly
-              ? '✓ Byse embed URL enrichment dispatched to GitHub Actions!'
-              : '✓ Subtitle sync workflow dispatched to GitHub Actions cloud runner!'
+              ? 'Byse embed URL enrichment dispatched to GitHub Actions!'
+              : 'Subtitle sync workflow dispatched to GitHub Actions cloud runner!'
           );
           setShowBulkModal(false);
           fetchCloudRuns();
@@ -161,7 +174,7 @@ export default function SubtitlesView() {
       if (useCloud) {
         const res = await api.dispatchSubtitles({ stream, limit: 1, force: true });
         if (res.ok) {
-          setDispatchSuccessMsg(`✓ Cloud subtitle sync dispatched for stream "${stream}"`);
+          setDispatchSuccessMsg(`Cloud subtitle sync dispatched for stream "${stream}"`);
           fetchCloudRuns();
           setTimeout(() => setDispatchSuccessMsg(null), 8000);
         } else {
@@ -230,7 +243,9 @@ export default function SubtitlesView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <span className="text-2xl">💬</span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 border border-accent/30 text-accent-light">
+              <ChatBubbleBottomCenterTextIcon className="h-5 w-5" />
+            </div>
             <h1 className="font-display text-2xl font-bold tracking-wide text-warm">
               Subtitles & Redundancy
             </h1>
@@ -249,7 +264,7 @@ export default function SubtitlesView() {
             className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-warm transition-all hover:bg-white/[0.07]"
             title="Refresh overview"
           >
-            <span>🔄</span> Refresh
+            <ArrowPathIcon className="h-3.5 w-3.5" /> Refresh
           </button>
 
           <button
@@ -260,7 +275,7 @@ export default function SubtitlesView() {
             className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-warm transition-all hover:bg-white/[0.07]"
             title="View recent GitHub Actions workflow runs for subtitle sync"
           >
-            <span>☁️</span> Cloud Runs
+            <CloudDownloadIcon className="h-3.5 w-3.5" /> Cloud Runs
             {activeCloudRun && (
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
@@ -280,7 +295,7 @@ export default function SubtitlesView() {
                   setIsSubmittingSync(true);
                   const res = await api.dispatchSubtitles({ enrich_only: true });
                   if (res.ok) {
-                    setDispatchSuccessMsg('✓ Byse URL enrichment workflow dispatched on GitHub Actions!');
+                    setDispatchSuccessMsg('Byse URL enrichment workflow dispatched on GitHub Actions!');
                     fetchCloudRuns();
                     setTimeout(() => setDispatchSuccessMsg(null), 8000);
                   } else {
@@ -297,7 +312,7 @@ export default function SubtitlesView() {
             className="flex items-center gap-1.5 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-1.5 text-xs font-semibold text-yellow-300 hover:bg-yellow-500/20 transition-all disabled:opacity-50"
             title="Update all Byse embed URLs with subtitles parameters in Cloudflare KV & D1"
           >
-            <span>🔗</span> Enrich Byse URLs
+            <LinkIcon className="h-3.5 w-3.5" /> Enrich Byse URLs
           </button>
 
           <button
@@ -309,19 +324,22 @@ export default function SubtitlesView() {
                 : 'border border-accent/40 bg-accent/20 text-accent-light hover:bg-accent/30'
             }`}
           >
-            <span>⚡</span> Bulk Sync Subtitles
+            <BoltIcon className="h-3.5 w-3.5" /> Bulk Sync Subtitles
           </button>
         </div>
       </div>
 
       {dispatchSuccessMsg && (
         <div className="flex items-center justify-between rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-300">
-          <span>{dispatchSuccessMsg}</span>
+          <div className="flex items-center gap-2">
+            <CheckCircleIcon className="h-4 w-4" />
+            <span>{dispatchSuccessMsg}</span>
+          </div>
           <button
             onClick={() => setDispatchSuccessMsg(null)}
-            className="text-xs opacity-70 hover:opacity-100"
+            className="rounded-lg p-1 text-emerald-300/70 hover:text-emerald-300 hover:bg-emerald-500/20"
           >
-            ✕
+            <XMarkIcon className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -354,10 +372,10 @@ export default function SubtitlesView() {
                 href={activeCloudRun.html_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-xl border border-accent/40 bg-accent/20 px-3 py-1.5 text-xs font-semibold text-accent-light hover:bg-accent/30"
+                className="flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/20 px-3 py-1.5 text-xs font-semibold text-accent-light hover:bg-accent/30"
               >
                 <span>View Live Logs</span>
-                <span>↗</span>
+                <ArrowTopRightOnSquareIcon className="h-3 w-3" />
               </a>
               <button
                 onClick={() => {
@@ -559,9 +577,9 @@ export default function SubtitlesView() {
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-warm-subtle hover:text-warm"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-warm-subtle hover:text-warm"
             >
-              ×
+              <XMarkIcon className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
@@ -628,7 +646,7 @@ export default function SubtitlesView() {
                           <span className="text-[10px] text-warm-subtle">Byse:</span>
                           {item.byse_file_code ? (
                             <span className="font-mono text-[10px] text-yellow-400">
-                              {item.byse_file_code} {item.byse_ready ? '✓' : '(enc)'}
+                              {item.byse_file_code} {item.byse_ready ? '(ready)' : '(enc)'}
                             </span>
                           ) : (
                             <span className="text-[10px] text-warm-subtle/50">not uploaded</span>
@@ -640,7 +658,7 @@ export default function SubtitlesView() {
                     <td className="px-4 py-3">
                       <div>
                         {item.tracks_count > 0 ? (
-                          <div className="flex flex-wrap gap-1 max-w-xs">
+                           <div className="flex flex-wrap gap-1 max-w-xs">
                             {item.languages.slice(0, 5).map((l, i) => (
                               <span
                                 key={i}
@@ -675,7 +693,12 @@ export default function SubtitlesView() {
                               : 'border-warm-faint bg-white/[0.02] text-warm-subtle/50'
                           }`}
                         >
-                          <span>{item.tracks_count > 0 ? '✓' : '•'}</span> HF Bucket
+                          {item.tracks_count > 0 ? (
+                            <CheckIcon className="h-3 w-3 text-emerald-400" />
+                          ) : (
+                            <span className="h-1.5 w-1.5 rounded-full bg-warm-subtle/40" />
+                          )}
+                          <span>HF Bucket</span>
                         </span>
 
                         <span
@@ -685,7 +708,12 @@ export default function SubtitlesView() {
                               : 'border-warm-faint bg-white/[0.02] text-warm-subtle/50'
                           }`}
                         >
-                          <span>{item.byse_tracks_count > 0 ? '✓' : '•'}</span> Byse Player
+                          {item.byse_tracks_count > 0 ? (
+                            <CheckIcon className="h-3 w-3 text-yellow-400" />
+                          ) : (
+                            <span className="h-1.5 w-1.5 rounded-full bg-warm-subtle/40" />
+                          )}
+                          <span>Byse Player</span>
                         </span>
                       </div>
                     </td>
@@ -756,7 +784,7 @@ export default function SubtitlesView() {
                   onClick={() => setExpandedStream(null)}
                   className="rounded-lg p-1 text-warm-subtle hover:bg-white/[0.05] hover:text-warm"
                 >
-                  ✕
+                  <XMarkIcon className="h-4 w-4" />
                 </button>
               </div>
 
@@ -793,7 +821,7 @@ export default function SubtitlesView() {
                               : 'bg-white/[0.03] text-warm-subtle border border-warm-faint'
                           }`}
                         >
-                          {track.byse_uploaded ? '✓ Synced to Byse' : 'HF Bucket Only'}
+                          {track.byse_uploaded ? 'Synced to Byse' : 'HF Bucket Only'}
                         </span>
                         <p className="mt-1 text-[10px] text-warm-subtle">
                           {timeAgo(track.synced_at)}
@@ -832,8 +860,10 @@ export default function SubtitlesView() {
               className="w-full max-w-md rounded-2xl border border-warm-faint bg-surface-500 p-6 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-warm-faint pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">⚡</span>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent/20 text-accent-light">
+                    <BoltIcon className="h-4 w-4" />
+                  </div>
                   <h3 className="font-display text-lg font-bold text-warm">
                     Bulk Subtitle Sync
                   </h3>
@@ -842,7 +872,7 @@ export default function SubtitlesView() {
                   onClick={() => setShowBulkModal(false)}
                   className="rounded-lg p-1 text-warm-subtle hover:bg-white/[0.05] hover:text-warm"
                 >
-                  ✕
+                  <XMarkIcon className="h-4 w-4" />
                 </button>
               </div>
 
@@ -867,7 +897,8 @@ export default function SubtitlesView() {
                       }`}
                     >
                       <div className="flex items-center gap-1.5 font-semibold text-xs text-accent-light">
-                        <span>☁️</span> GitHub Runner (Cloud)
+                        <CloudDownloadIcon className="h-4 w-4" />
+                        <span>GitHub Runner (Cloud)</span>
                       </div>
                       <p className="mt-1 text-[10px] text-warm-subtle leading-tight">
                         Zero VPS load. Ephemeral 4-core runner with high bandwidth.
@@ -884,7 +915,8 @@ export default function SubtitlesView() {
                       }`}
                     >
                       <div className="flex items-center gap-1.5 font-semibold text-xs text-warm">
-                        <span>🖥️</span> Local Oracle VPS
+                        <ServerIcon className="h-4 w-4" />
+                        <span>Local Oracle VPS</span>
                       </div>
                       <p className="mt-1 text-[10px] text-warm-subtle leading-tight">
                         Runs on local background worker thread on the VPS.
@@ -1035,8 +1067,10 @@ export default function SubtitlesView() {
               className="w-full max-w-2xl rounded-2xl border border-warm-faint bg-surface-500 p-6 shadow-2xl max-h-[85vh] flex flex-col"
             >
               <div className="flex items-center justify-between border-b border-warm-faint pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">☁️</span>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent/20 text-accent-light">
+                    <CloudDownloadIcon className="h-4 w-4" />
+                  </div>
                   <div>
                     <h3 className="font-display text-lg font-bold text-warm">
                       GitHub Actions Subtitle Runs
@@ -1053,13 +1087,13 @@ export default function SubtitlesView() {
                     className="rounded-lg p-1.5 text-xs text-warm-subtle hover:bg-white/[0.05] hover:text-warm"
                     title="Refresh runs"
                   >
-                    {loadingCloudRuns ? '🔄…' : '🔄'}
+                    <ArrowPathIcon className={`h-4 w-4 ${loadingCloudRuns ? 'animate-spin' : ''}`} />
                   </button>
                   <button
                     onClick={() => setShowRunsModal(false)}
                     className="rounded-lg p-1 text-warm-subtle hover:bg-white/[0.05] hover:text-warm"
                   >
-                    ✕
+                    <XMarkIcon className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -1067,7 +1101,7 @@ export default function SubtitlesView() {
               {/* GitHub Token Config Banner */}
               <div className="mt-3 flex items-center justify-between rounded-xl border border-warm-faint bg-black/30 p-2.5 text-xs">
                 <div className="flex items-center gap-2 text-warm-subtle">
-                  <span>🔑</span>
+                  <KeyIcon className="h-4 w-4 text-warm-subtle" />
                   <span>
                     {ghToken
                       ? 'Custom GITHUB_TOKEN configured in browser localStorage.'
@@ -1129,17 +1163,17 @@ export default function SubtitlesView() {
                         {/* Status Icon */}
                         {run.status === 'completed' && run.conclusion === 'success' && (
                           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs">
-                            ✓
+                            <CheckIcon className="h-3.5 w-3.5" />
                           </span>
                         )}
                         {run.status === 'completed' && run.conclusion === 'failure' && (
                           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/20 text-red-400 font-bold text-xs">
-                            ✕
+                            <XMarkIcon className="h-3.5 w-3.5" />
                           </span>
                         )}
                         {(run.status === 'in_progress' || run.status === 'queued') && (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 text-accent-light font-bold text-xs animate-pulse">
-                            ●
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 text-accent-light">
+                            <span className="h-2 w-2 rounded-full bg-accent-light animate-pulse" />
                           </span>
                         )}
                         {run.status === 'completed' &&
@@ -1187,10 +1221,10 @@ export default function SubtitlesView() {
                           href={run.html_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1 rounded-lg border border-warm-faint bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-warm hover:bg-white/[0.08]"
+                          className="flex items-center gap-1.5 rounded-lg border border-warm-faint bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-warm hover:bg-white/[0.08]"
                         >
                           <span>Logs</span>
-                          <span>↗</span>
+                          <ArrowTopRightOnSquareIcon className="h-3 w-3" />
                         </a>
                       </div>
                     </div>
@@ -1205,9 +1239,10 @@ export default function SubtitlesView() {
                     setShowRunsModal(false);
                     setShowBulkModal(true);
                   }}
-                  className="rounded-xl border border-accent/40 bg-accent/20 px-3.5 py-1.5 text-xs font-semibold text-accent-light hover:bg-accent/30"
+                  className="flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/20 px-3.5 py-1.5 text-xs font-semibold text-accent-light hover:bg-accent/30"
                 >
-                  ⚡ Dispatch New Sync
+                  <BoltIcon className="h-3.5 w-3.5" />
+                  <span>Dispatch New Sync</span>
                 </button>
                 <button
                   type="button"

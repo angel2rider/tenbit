@@ -963,7 +963,7 @@ pub struct VidmolyUnlinkRequest {
 pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Result<()> {
     log::reset();
     log::emit_line(format!(
-        "🎬 tenbit admin server starting (v{})",
+        "tenbit admin server starting (v{})",
         env!("CARGO_PKG_VERSION")
     ));
 
@@ -1069,6 +1069,8 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/actions/runs", get(actions_runs_handler))
         .route("/cookies/youtube", get(cookies_youtube_get_handler))
         .route("/cookies/youtube", post(cookies_youtube_save_handler))
+        .route("/actions/probe-url", post(actions_probe_url_handler))
+        .route("/ingest/probe-url", post(actions_probe_url_handler))
         .with_state(state.clone());
 
     // Protect the API only if some auth method is configured.
@@ -1112,7 +1114,7 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
     } else {
         log::emit_line("Auth: none (set TENBIT_ADMIN_TOKEN or GOOGLE_CLIENT_ID to protect the API)".to_string());
     }
-    log::emit_line("Ready. 🍿".to_string());
+    log::emit_line("Ready.".to_string());
 
     axum::serve(listener, app)
         .await
@@ -1233,7 +1235,7 @@ fn mime_for_path(path: &str) -> &'static str {
 }
 
 fn ui_not_built_html() -> String {
-    "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Tenbit Admin</title>\n<style>body{font-family:system-ui;background:#0c0a09;color:#f0ede8;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}\n.card{text-align:center;padding:40px;border:1px solid rgba(200,148,92,.2);border-radius:20px;background:rgba(200,148,92,.04)}\nh1{color:#c8945c;margin-top:0}code{background:rgba(255,255,255,.06);padding:2px 8px;border-radius:6px}</style></head>\n<body><div class=\"card\"><h1>🎬 Tenbit Admin</h1>\n<p>The admin UI is not built yet — rebuild it and recompile:</p>\n<p><code>cd apps/tenbit-admin && npm install && npm run build</code></p>\n</div></body></html>".to_string()
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Tenbit Admin</title>\n<style>body{font-family:system-ui;background:#0c0a09;color:#f0ede8;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}\n.card{text-align:center;padding:40px;border:1px solid rgba(200,148,92,.2);border-radius:20px;background:rgba(200,148,92,.04)}\nh1{color:#c8945c;margin-top:0}code{background:rgba(255,255,255,.06);padding:2px 8px;border-radius:6px}</style></head>\n<body><div class=\"card\"><h1>Tenbit Admin</h1>\n<p>The admin UI is not built yet — rebuild it and recompile:</p>\n<p><code>cd apps/tenbit-admin && npm install && npm run build</code></p>\n</div></body></html>".to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -1404,9 +1406,9 @@ async fn run_handler(
         ));
         let result = spawn_and_stream(&state_for_task, &command_for_task, &args).await;
         log::emit_line(if result {
-            "✅ Command finished OK".to_string()
+            "[OK] Command finished OK".to_string()
         } else {
-            "❌ Command finished with errors".to_string()
+            "[ERROR] Command finished with errors".to_string()
         });
 
         let mut sync = state_for_task.sync.lock().await;
@@ -3908,7 +3910,7 @@ async fn vidmoly_refresh_handler(
     }
     spawn_vidmoly_publish();
     log::emit_line(format!(
-        "🔗 vidmoly refresh: linked {}, {} newly ready, pruned {}",
+        "vidmoly refresh: linked {}, {} newly ready, pruned {}",
         linked, became_ready, pruned
     ));
 
@@ -4015,7 +4017,7 @@ async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
     }
     spawn_vidmoly_publish();
     log::emit_line(format!(
-        "🔗 Linked {} to vidmoly file {}",
+        "Linked {} to vidmoly file {}",
         title, req.file_code
     ));
     Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "stream": stream })).into_response()
@@ -4457,7 +4459,7 @@ async fn subtitles_sync_handler(Json(req): Json<SubtitlesSyncRequest>) -> Respon
             prog.running = false;
             prog.error = Some(e.to_string());
         } else {
-            log::emit_line("✅ Subtitle sync task finished successfully".to_string());
+            log::emit_line("[OK] Subtitle sync task finished successfully".to_string());
         }
     });
 
@@ -4561,7 +4563,7 @@ async fn actions_dispatch_ingest_handler(
     };
 
     if resp.status().is_success() {
-        log::emit_line(format!("🚀 Dispatched remote-ingest.yml runner for: {}", req.url));
+        log::emit_line(format!("[ACTIONS] Dispatched remote-ingest.yml runner for: {}", req.url));
         Json(serde_json::json!({
             "ok": true,
             "message": "Remote ingest workflow dispatched successfully on GitHub Actions!"
@@ -4577,6 +4579,339 @@ async fn actions_dispatch_ingest_handler(
             })),
         )
             .into_response()
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct ProbeUrlRequest {
+    url: String,
+}
+
+#[derive(serde::Serialize)]
+struct ProbeUrlResponse {
+    ok: bool,
+    url: String,
+    filename: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    formatted_size: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clean_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    year: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    season: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    episode: Option<u32>,
+    is_archive: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    suggested_folder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+fn percent_decode_str(input: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut chars = input.bytes();
+    while let Some(b) = chars.next() {
+        if b == b'%' {
+            if let (Some(h1), Some(h2)) = (chars.next(), chars.next()) {
+                let hex_str = format!("{}{}", h1 as char, h2 as char);
+                if let Ok(num) = u8::from_str_radix(&hex_str, 16) {
+                    bytes.push(num);
+                    continue;
+                }
+            }
+        }
+        bytes.push(b);
+    }
+    String::from_utf8_lossy(&bytes).to_string()
+}
+
+fn extract_filename_from_header(disposition: &str) -> Option<String> {
+    // 1. Check RFC 5987 / 6266 filename*=UTF-8''...
+    if let Some(pos) = disposition.to_lowercase().find("filename*=") {
+        let after = &disposition[pos + 10..];
+        let val = after.split(';').next().unwrap_or(after).trim();
+        let encoded = if val.to_lowercase().starts_with("utf-8''") {
+            &val[7..]
+        } else {
+            val
+        };
+        let decoded = percent_decode_str(encoded.trim_matches('"'));
+        if !decoded.is_empty() {
+            return Some(decoded);
+        }
+    }
+
+    // 2. Check standard filename="..." or filename=...
+    if let Some(pos) = disposition.to_lowercase().find("filename=") {
+        let after = &disposition[pos + 9..];
+        let val = after.split(';').next().unwrap_or(after).trim();
+        let clean = val.trim_matches('"').trim_matches('\'').trim();
+        if !clean.is_empty() {
+            return Some(clean.to_string());
+        }
+    }
+
+    None
+}
+
+fn extract_filename_from_url(url_str: &str) -> String {
+    let url_clean = url_str.split('#').next().unwrap_or(url_str);
+    let path = url_clean.split('?').next().unwrap_or(url_clean);
+    let last = path.split('/').filter(|s| !s.is_empty()).last().unwrap_or("");
+    let decoded = percent_decode_str(last);
+    if decoded.is_empty() {
+        "media-file.mkv".to_string()
+    } else {
+        decoded
+    }
+}
+
+fn parse_media_metadata(
+    filename: &str,
+) -> (
+    Option<String>,
+    Option<u32>,
+    Option<u32>,
+    Option<u32>,
+    bool,
+    Option<String>,
+) {
+    let lower = filename.to_lowercase();
+    let is_archive = lower.ends_with(".zip")
+        || lower.ends_with(".rar")
+        || lower.ends_with(".7z")
+        || lower.ends_with(".tar")
+        || lower.ends_with(".gz");
+
+    let sxe_re = regex::Regex::new(r"(?i)[sS](\d{1,2})[.\s_\-]*[eE](\d{1,3})").ok();
+    let season_re =
+        regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])(?:s|season)[.\s_\-]*(\d{1,2})(?:[.\s_\-\)\]]|$)")
+            .ok();
+    let ep_re =
+        regex::Regex::new(r"(?i)(?:^|[.\s_\-\(\[])(?:ep|episode|e)[.\s_\-]*(\d{1,3})(?:[.\s_\-\)\]]|$)")
+            .ok();
+    let year_re = regex::Regex::new(r"\b(19\d\d|20\d\d)\b").ok();
+
+    let mut season: Option<u32> = None;
+    let mut episode: Option<u32> = None;
+
+    if let Some(re) = &sxe_re {
+        if let Some(caps) = re.captures(filename) {
+            season = caps.get(1).and_then(|m| m.as_str().parse().ok());
+            episode = caps.get(2).and_then(|m| m.as_str().parse().ok());
+        }
+    }
+
+    if season.is_none() {
+        if let Some(re) = &season_re {
+            if let Some(caps) = re.captures(filename) {
+                season = caps.get(1).and_then(|m| m.as_str().parse().ok());
+            }
+        }
+    }
+
+    if episode.is_none() {
+        if let Some(re) = &ep_re {
+            if let Some(caps) = re.captures(filename) {
+                episode = caps.get(1).and_then(|m| m.as_str().parse().ok());
+            }
+        }
+    }
+
+    let year: Option<u32> = year_re.and_then(|re| {
+        re.captures(filename)
+            .and_then(|c| c.get(1))
+            .and_then(|m| m.as_str().parse().ok())
+    });
+
+    let mut title_part = filename;
+    if let Some(dot_pos) = title_part.rfind('.') {
+        title_part = &title_part[..dot_pos];
+    }
+
+    if let Some(re) = &sxe_re {
+        if let Some(m) = re.find(title_part) {
+            title_part = &title_part[..m.start()];
+        }
+    } else if let Some(re) = &season_re {
+        if let Some(m) = re.find(title_part) {
+            title_part = &title_part[..m.start()];
+        }
+    }
+
+    let clean_tags_re = regex::Regex::new(
+        r"(?i)\b(1080p|720p|2160p|4k|uhd|bluray|web-dl|webrip|hevc|x264|x265|ddp5\.1|10bit|hdr|dv|remux|proper|repack)\b",
+    )
+    .ok();
+    if let Some(re) = &clean_tags_re {
+        if let Some(m) = re.find(title_part) {
+            title_part = &title_part[..m.start()];
+        }
+    }
+
+    if season.is_none() {
+        if let Some(y) = year {
+            let y_str = y.to_string();
+            if let Some(pos) = title_part.find(&y_str) {
+                title_part = &title_part[..pos];
+            }
+        }
+    }
+
+    let clean_name = title_part
+        .replace('.', " ")
+        .replace('_', " ")
+        .replace('-', " ")
+        .trim()
+        .to_string();
+
+    let clean_title = if clean_name.is_empty() {
+        None
+    } else {
+        Some(clean_name.clone())
+    };
+
+    let suggested_folder = if season.is_some() || (is_archive && lower.contains("season")) {
+        let s = season.unwrap_or(1);
+        let show = clean_title.as_deref().unwrap_or("Show");
+        Some(format!("shows/{}/Season {:02}", show, s))
+    } else if let Some(title) = &clean_title {
+        if let Some(y) = year {
+            Some(format!("movies/{} ({})", title, y))
+        } else {
+            Some(format!("movies/{}", title))
+        }
+    } else {
+        None
+    };
+
+    (clean_title, year, season, episode, is_archive, suggested_folder)
+}
+
+async fn actions_probe_url_handler(
+    Json(req): Json<ProbeUrlRequest>,
+) -> Response {
+    let raw_url = req.url.trim().to_string();
+    if raw_url.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "ok": false,
+                "error": "URL cannot be empty"
+            })),
+        )
+            .into_response();
+    }
+
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::limited(10))
+        .timeout(std::time::Duration::from_secs(12))
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    // 1. Try HEAD first
+    let mut resp = client.head(&raw_url)
+        .header("Accept", "*/*")
+        .send()
+        .await;
+
+    // 2. Fallback to GET with 1 byte Range if HEAD is not supported or missing metadata
+    let head_insufficient = match &resp {
+        Ok(r) => !r.status().is_success() || (r.headers().get("content-disposition").is_none() && r.headers().get("content-length").is_none()),
+        Err(_) => true,
+    };
+
+    if head_insufficient {
+        if let Ok(get_resp) = client.get(&raw_url)
+            .header("Range", "bytes=0-0")
+            .header("Accept", "*/*")
+            .send()
+            .await
+        {
+            resp = Ok(get_resp);
+        }
+    }
+
+    match resp {
+        Ok(r) => {
+            let final_url = r.url().to_string();
+            let headers = r.headers();
+
+            let mut file_size: Option<u64> = None;
+            if let Some(cr) = headers.get("content-range").and_then(|v| v.to_str().ok()) {
+                if let Some(total_str) = cr.split('/').last() {
+                    if let Ok(sz) = total_str.trim().parse::<u64>() {
+                        file_size = Some(sz);
+                    }
+                }
+            }
+            if file_size.is_none() {
+                if let Some(cl) = headers.get("content-length").and_then(|v| v.to_str().ok()) {
+                    if let Ok(sz) = cl.trim().parse::<u64>() {
+                        file_size = Some(sz);
+                    }
+                }
+            }
+
+            let content_type = headers.get("content-type").and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+
+            let filename = headers
+                .get("content-disposition")
+                .and_then(|v| v.to_str().ok())
+                .and_then(extract_filename_from_header)
+                .unwrap_or_else(|| extract_filename_from_url(&final_url));
+
+            let formatted_size = file_size.map(crate::analyze::format_size);
+
+            let (clean_title, year, season, episode, is_archive, suggested_folder) = parse_media_metadata(&filename);
+
+            log::emit_line(format!("[INGEST] Probed remote URL: {} -> {} ({})", raw_url, filename, formatted_size.as_deref().unwrap_or("unknown size")));
+
+            Json(ProbeUrlResponse {
+                ok: true,
+                url: final_url,
+                filename,
+                file_size,
+                formatted_size,
+                content_type,
+                clean_title,
+                year,
+                season,
+                episode,
+                is_archive,
+                suggested_folder,
+                error: None,
+            })
+            .into_response()
+        }
+        Err(e) => {
+            let fallback_filename = extract_filename_from_url(&raw_url);
+            let (clean_title, year, season, episode, is_archive, suggested_folder) = parse_media_metadata(&fallback_filename);
+
+            Json(ProbeUrlResponse {
+                ok: false,
+                url: raw_url,
+                filename: fallback_filename,
+                file_size: None,
+                formatted_size: None,
+                content_type: None,
+                clean_title,
+                year,
+                season,
+                episode,
+                is_archive,
+                suggested_folder,
+                error: Some(format!("Failed to probe URL: {}", e)),
+            })
+            .into_response()
+        }
     }
 }
 
@@ -4636,7 +4971,7 @@ async fn actions_dispatch_subtitles_handler(
 
     if resp.status().is_success() {
         log::emit_line(format!(
-            "🚀 Dispatched subtitles-sync.yml runner (stream: {:?})",
+            "[DISPATCH] Dispatched subtitles-sync.yml runner (stream: {:?})",
             req.stream
         ));
         Json(serde_json::json!({

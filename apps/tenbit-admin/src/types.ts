@@ -560,6 +560,22 @@ export interface RemoteIngestPayload {
   resync_vps?: boolean;
 }
 
+export interface IngestProbeResult {
+  ok: boolean;
+  url: string;
+  filename: string;
+  file_size?: number;
+  formatted_size?: string;
+  content_type?: string;
+  clean_title?: string;
+  year?: number;
+  season?: number;
+  episode?: number;
+  is_archive: boolean;
+  suggested_folder?: string;
+  error?: string;
+}
+
 export interface SubtitleDispatchPayload {
   stream?: string;
   limit?: number;

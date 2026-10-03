@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { bustArtwork, formatBytes } from '../lib/format';
 import { parseHash, updateUrlQueryParam } from '../lib/router';
+import { BoltIcon, ArrowPathIcon, ShieldCheckIcon, FilmIcon, TvIcon } from './Icons';
 
 export const MAX_ENCODE_SIZE_BYTES = 15 * 1024 * 1024 * 1024; // 15 GB
 
@@ -486,15 +487,17 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
             onClick={handleUploadDailyBatch}
             title={`Queue next batch of uploads <= 15 GB to ${config.name}`}
           >
-            ⚡ Upload Next Batch
+            <BoltIcon className="h-4 w-4" />
+            <span>Upload Next Batch</span>
           </button>
           <button
-            className="btn-ghost"
+            className="btn-ghost flex items-center gap-1.5"
             disabled={busy || refreshing || (!!overview?.quota?.exhausted && !overview.quota.stale)}
             onClick={() => handleRefresh(false)}
             title="Refresh statuses"
           >
-            {refreshing ? 'Refreshing…' : '⟳ Refresh'}
+            <ArrowPathIcon className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
           <button
             className="btn-ghost"
@@ -502,7 +505,7 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
             onClick={() => handleRefresh(true)}
             title="Force re-check ALL entries"
           >
-            ⟳ Force
+            Force Re-check
           </button>
           <button
             className="btn-ghost"
@@ -510,21 +513,21 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
             onClick={handleRemoveFailed}
             title="Remove all failed entries"
           >
-            ✗ Remove failed{failedCount > 0 ? ` (${failedCount})` : ''}
+            Remove failed{failedCount > 0 ? ` (${failedCount})` : ''}
           </button>
           <button
             className="btn-ghost"
             disabled={busy || refreshing}
             onClick={() => handleMarkReady(undefined)}
           >
-            ✓ Mark all ready
+            Mark all ready
           </button>
         </div>
       </div>
 
       {/* 15 GB Limit Advisory Banner */}
       <div className="mb-6 flex items-center gap-3 rounded-2xl border border-amber-400/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-200/90">
-        <span className="text-base">🛡️</span>
+        <ShieldCheckIcon className="h-5 w-5 text-amber-400 shrink-0" />
         <div className="flex-1">
           <span className="font-semibold text-amber-300">15 GB File Size Limit Enforced: </span>
           Files exceeding 15 GB are excluded from single and batch uploads to protect encoding workers. Smaller versions are automatically preferred.
@@ -630,7 +633,9 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
                     {(s.poster || s.tmdbPosterUrl) ? (
                       <img src={bustArtwork(s.poster || s.tmdbPosterUrl!)} alt={s.title} className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-lg">📺</div>
+                      <div className="flex h-full items-center justify-center text-warm-subtle/50">
+                        <TvIcon className="h-5 w-5" />
+                      </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -813,7 +818,9 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
                     {(m.poster || m.tmdbPosterUrl) ? (
                       <img src={bustArtwork(m.poster || m.tmdbPosterUrl!)} alt={m.title} className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-lg">🎬</div>
+                      <div className="flex h-full items-center justify-center text-warm-subtle/50">
+                        <FilmIcon className="h-5 w-5" />
+                      </div>
                     )}
                   </div>
 

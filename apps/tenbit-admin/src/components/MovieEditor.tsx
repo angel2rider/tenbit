@@ -4,6 +4,16 @@ import { api, ApiError } from '../api';
 import type { MovieView, TmdbSearchHit, TrailersResponse } from '../api';
 import { bustArtwork, formatBytes, formatDuration } from '../lib/format';
 import CookiesModal from './CookiesModal';
+import {
+  FilmIcon,
+  StarIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  ArrowPathIcon,
+  ScissorsIcon,
+  CloudDownloadIcon,
+  KeyIcon,
+} from './Icons';
 
 interface LocalDraft {
   title: string;
@@ -279,7 +289,9 @@ export default function MovieEditor({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full items-center justify-center text-5xl">🎬</div>
+                <div className="flex h-full items-center justify-center text-warm-subtle/40">
+                  <FilmIcon className="h-16 w-16" />
+                </div>
               )}
             </div>
             <div className="p-4">
@@ -291,8 +303,10 @@ export default function MovieEditor({
                 ))}
               </div>
               {movie.rating ? (
-                <p className="mt-3 text-sm text-warm">
-                  ⭐ {movie.rating.toFixed(1)} <span className="text-warm-subtle">TMDb</span>
+                <p className="mt-3 text-sm text-warm flex items-center gap-1.5">
+                  <StarIcon className="h-4 w-4 text-amber-400 fill-amber-400" />
+                  <span>{movie.rating.toFixed(1)}</span>
+                  <span className="text-warm-subtle">TMDb</span>
                 </p>
               ) : null}
             </div>
@@ -305,24 +319,44 @@ export default function MovieEditor({
             </p>
             <div className="space-y-2">
               <button
-                className={`w-full rounded-xl border px-4 py-2 text-sm transition-all duration-300 ${
+                className={`w-full rounded-xl border px-4 py-2 text-sm flex items-center justify-center gap-2 transition-all duration-300 ${
                   hidden
                     ? 'border-red-400/40 bg-red-500/15 text-red-300'
                     : 'border-warm-faint bg-white/[0.03] text-warm hover:bg-white/[0.07]'
                 }`}
                 onClick={toggleHidden}
               >
-                {hidden ? '👁 Un-hide from library' : '🙈 Hide from library'}
+                {hidden ? (
+                  <>
+                    <EyeIcon className="h-4 w-4" />
+                    <span>Un-hide from library</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeSlashIcon className="h-4 w-4" />
+                    <span>Hide from library</span>
+                  </>
+                )}
               </button>
               <button
-                className={`w-full rounded-xl border px-4 py-2 text-sm transition-all duration-300 ${
+                className={`w-full rounded-xl border px-4 py-2 text-sm flex items-center justify-center gap-2 transition-all duration-300 ${
                   noMerge
                     ? 'border-accent/50 bg-accent/15 text-accent-light'
                     : 'border-warm-faint bg-white/[0.03] text-warm hover:bg-white/[0.07]'
                 }`}
                 onClick={toggleNoMerge}
               >
-                {noMerge ? '⇄ Allow merging again' : '✂ Split (no-merge)'}
+                {noMerge ? (
+                  <>
+                    <ArrowPathIcon className="h-4 w-4" />
+                    <span>Allow merging again</span>
+                  </>
+                ) : (
+                  <>
+                    <ScissorsIcon className="h-4 w-4" />
+                    <span>Split (no-merge)</span>
+                  </>
+                )}
               </button>
               {overridden && (
                 <button
@@ -489,7 +523,9 @@ export default function MovieEditor({
                     {hit.poster ? (
                       <img src={hit.poster} alt="" className="h-16 w-11 shrink-0 rounded-lg object-cover" />
                     ) : (
-                      <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-300 text-lg">🎬</div>
+                      <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-300 text-warm-subtle/50">
+                        <FilmIcon className="h-5 w-5" />
+                      </div>
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-warm">
@@ -497,9 +533,12 @@ export default function MovieEditor({
                       </p>
                       <p className="line-clamp-2 text-xs text-warm-subtle">{hit.overview}</p>
                     </div>
-                    <span className="shrink-0 text-xs text-warm-subtle">
-                      {hit.rating ? `⭐ ${hit.rating.toFixed(1)}` : ''}
-                    </span>
+                    {hit.rating ? (
+                      <span className="shrink-0 text-xs text-amber-400 flex items-center gap-1">
+                        <StarIcon className="h-3 w-3 fill-amber-400" />
+                        <span>{hit.rating.toFixed(1)}</span>
+                      </span>
+                    ) : null}
                     <button className="btn-primary shrink-0 !py-1.5 text-xs" onClick={() => doRematch(hit)}>
                       Use
                     </button>
@@ -519,8 +558,9 @@ export default function MovieEditor({
 
             {/* Fetch from YouTube — downloads, uploads as trailers/<slug>.mp4, no manual steps */}
             <div className="mb-4 rounded-xl border border-warm-faint bg-white/[0.03] p-4">
-              <p className="mb-2 text-xs text-warm/85">
-                <span className="font-semibold text-accent-light">⬇️ Fetch from YouTube</span> — paste a trailer
+              <p className="mb-2 text-xs text-warm/85 flex items-center gap-1.5">
+                <CloudDownloadIcon className="h-4 w-4 text-accent-light" />
+                <span className="font-semibold text-accent-light">Fetch from YouTube</span> — paste a trailer
                 URL and it's downloaded (max 1080p, mp4), uploaded as{' '}
                 <span className="font-mono text-accent-light">
                   trailers/{movie ? slug(movie.title) : ''}.mp4
@@ -537,19 +577,21 @@ export default function MovieEditor({
                   disabled={trailerFetching}
                 />
                 <button
-                  className="btn-primary"
+                  className="btn-primary flex items-center gap-1.5"
                   onClick={doFetchTrailer}
                   disabled={trailerFetching || !trailerUrl.trim()}
                 >
-                  {trailerFetching ? 'Fetching…' : '⬇️ Fetch'}
+                  <CloudDownloadIcon className="h-4 w-4" />
+                  <span>{trailerFetching ? 'Fetching…' : 'Fetch'}</span>
                 </button>
                 <button
                   type="button"
-                  className="rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-xs font-medium text-warm-subtle hover:bg-white/[0.08] hover:text-warm transition-all"
+                  className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-xs font-medium text-warm-subtle hover:bg-white/[0.08] hover:text-warm transition-all"
                   onClick={() => setShowCookiesModal(true)}
                   title="Update YouTube cookies for yt-dlp trailer downloads"
                 >
-                  🍪 Cookies
+                  <KeyIcon className="h-3.5 w-3.5" />
+                  <span>Cookies</span>
                 </button>
               </div>
               {trailerFetchMsg && (

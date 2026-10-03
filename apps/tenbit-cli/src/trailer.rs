@@ -24,7 +24,7 @@ pub async fn run_trailer_fetch(
     cookies: Option<&str>,
 ) -> Result<()> {
     println!();
-    println!("{}", "🎞️  Fetching trailer".bright_cyan().bold());
+    println!("{}", "Fetching trailer".bright_cyan().bold());
     println!();
 
     if url.trim().is_empty() {
@@ -111,7 +111,7 @@ pub async fn run_trailer_fetch(
         if std::path::Path::new(cp).exists() {
             println!(
                 "  {} Using cookies file {}",
-                "🍪".bright_yellow(),
+                "[COOKIE]".bright_yellow(),
                 cp.bright_white()
             );
             cmd.arg("--cookies").arg(cp);
@@ -131,7 +131,7 @@ pub async fn run_trailer_fetch(
         if cookies_path.is_none() {
             eprintln!(
                 "{}",
-                "\n  💡 YouTube often blocks datacenter IPs. Export cookies from a logged-in \n     browser (e.g. 'Get cookies.txt LOCALLY' extension), save as \n     youtube-cookies.txt next to the CLI (or /opt/tenbit/youtube-cookies.txt \n     on the server), and retry."
+                "\n  Note: YouTube often blocks datacenter IPs. Export cookies from a logged-in \n     browser (e.g. 'Get cookies.txt LOCALLY' extension), save as \n     youtube-cookies.txt next to the CLI (or /opt/tenbit/youtube-cookies.txt \n     on the server), and retry."
                     .bright_yellow()
             );
         }

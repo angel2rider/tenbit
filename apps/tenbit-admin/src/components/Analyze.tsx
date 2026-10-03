@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import type { AnalyzeResult } from '../api';
+import { MagnifyingGlassIcon } from './Icons';
 
 /**
  * Analyze — paste a video filename (+ optional size/duration) and get a
@@ -190,7 +191,9 @@ export default function Analyze() {
       <div className="rounded-2xl border border-warm-faint bg-surface-500/60 p-6 backdrop-blur-xl">
         {!result && !loading && (
           <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center">
-            <div className="text-4xl opacity-40">🔍</div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-warm-subtle/50">
+              <MagnifyingGlassIcon className="h-6 w-6" />
+            </div>
             <p className="mt-3 text-sm text-warm-subtle">
               Results will appear here.
             </p>

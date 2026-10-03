@@ -99,9 +99,9 @@ fn is_movie_complete(movie: &Movie) -> bool {
 
 /// Run the full sync process — probes via CDN URLs, no file downloads
 pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
-    println!("{}", "📡 Syncing library...".bright_cyan().bold());
+    println!("{}", "Syncing library...".bright_cyan().bold());
     println!();
-    log::emit_line("📡 Syncing library...".to_string());
+    log::emit_line("Syncing library...".to_string());
 
     // Pull the latest shared state (overrides.json, vidmoly.json) from the
     // bucket so this machine starts from the freshest data — a machine that
@@ -493,12 +493,12 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
                                     details = Some(found);
                                     println!(
                                         "    {} {} — Gemini matched \"{}\"",
-                                        "🤖".bright_magenta(),
+                                        "[AI]".bright_magenta(),
                                         folder_name.bright_white(),
                                         ai_title.bright_cyan()
                                     );
                                     log::emit_line(format!(
-                                        "🤖 {} — Gemini matched \"{}\"",
+                                        "[AI] {} — Gemini matched \"{}\"",
                                         folder_name, ai_title
                                     ));
                                 }
@@ -881,7 +881,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     }
 
     // Summary
-    println!("{}", "✨ Sync complete!".bright_green().bold());
+    println!("{}", "Sync complete!".bright_green().bold());
     let tv_summary = if manifest.total_shows > 0 {
         format!(
             ", {} TV shows ({} episodes)",
@@ -906,7 +906,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         format_bytes(manifest.total_size).bright_cyan()
     );
     log::emit_line(format!(
-        "✨ Sync complete! {} movies{}, {} total",
+        "Sync complete! {} movies{}, {} total",
         manifest.total_movies,
         tv_log,
         format_bytes(manifest.total_size)
@@ -917,7 +917,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
 
 /// Generate manifest without the full sync (reuse existing data)
 pub async fn generate_manifest(output: &str) -> Result<(), anyhow::Error> {
-    println!("{}", "📝 Generating manifest...".bright_cyan().bold());
+    println!("{}", "Generating manifest...".bright_cyan().bold());
     run_sync(false).await?;
     // `run_sync` writes to manifest.json in place; honor the requested output
     // path (if different) so `tenbit manifest -o out.json` doesn't silently
@@ -938,7 +938,7 @@ pub async fn generate_manifest(output: &str) -> Result<(), anyhow::Error> {
 /// Shows which trailers are matched and, for missing ones, the exact
 /// filename to use — "the CLI gives you the name, you rename & upload".
 pub async fn run_trailer_list() -> Result<(), anyhow::Error> {
-    println!("{}", "🎬 Trailer status".bright_cyan().bold());
+    println!("{}", "Trailer status".bright_cyan().bold());
     println!();
 
     let manifest = manifest::read_manifest("manifest.json")?;

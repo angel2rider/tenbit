@@ -46,9 +46,9 @@ def main():
 
     admin_url = args.admin_url.rstrip("/")
     print("=" * 70)
-    print("🎬 Tenbit Vidmoly Daily Batch Uploader")
-    print(f"📡 Admin Server: {admin_url}")
-    print(f"🎯 Target Batch Size: {args.batch_size}")
+    print("[MEDIA] Tenbit Vidmoly Daily Batch Uploader")
+    print(f"[UPLOAD] Admin Server: {admin_url}")
+    print(f"[TARGET] Target Batch Size: {args.batch_size}")
     print("=" * 70)
 
     # 1. Get current Vidmoly overview & quota
@@ -56,7 +56,7 @@ def main():
         overview = fetch_json(f"{admin_url}/api/vidmoly", args.token)
         movies_data = fetch_json(f"{admin_url}/api/movies", args.token).get("movies", [])
     except Exception as e:
-        print(f"❌ Failed to reach admin API at {admin_url}: {e}")
+        print(f"[FAIL] Failed to reach admin API at {admin_url}: {e}")
         sys.exit(1)
 
     quota = overview.get("quota") or {}
@@ -65,7 +65,7 @@ def main():
     limit = quota.get("limit", 50)
     date = quota.get("date", "unknown")
 
-    print(f"📊 Vidmoly Quota for {date}: {used}/{limit} used ({remaining} remaining)")
+    print(f"[STATS] Vidmoly Quota for {date}: {used}/{limit} used ({remaining} remaining)")
 
     if remaining <= 2 and not args.dry_run:
         print("⚠️ Daily API quota is almost or completely exhausted for today.")
@@ -146,18 +146,18 @@ def main():
                     "size_bytes": size_bytes
                 })
 
-    print(f"📦 Total unuploaded items in catalog: {len(candidates)}")
+    print(f"[BATCH] Total unuploaded items in catalog: {len(candidates)}")
     if not candidates:
-        print("🎉 All catalog movies and episodes are already uploaded to Vidmoly!")
+        print("[COMPLETE] All catalog movies and episodes are already uploaded to Vidmoly!")
         sys.exit(0)
 
     selected = candidates[:allowed_uploads]
-    print(f"🚀 Selected {len(selected)} items for this batch (Quota budget: {allowed_uploads}):")
+    print(f"[START] Selected {len(selected)} items for this batch (Quota budget: {allowed_uploads}):")
     for i, it in enumerate(selected, 1):
         print(f"  {i:02d}. [{it['type'].upper()}] {it['title']} ({it['size_gb']} GB, {it['resolution']})")
 
     if args.dry_run:
-        print("\n🔍 Dry-run complete. Run without --dry-run to trigger uploads.")
+        print("\n[SEARCH] Dry-run complete. Run without --dry-run to trigger uploads.")
         sys.exit(0)
 
     # 3. Trigger bulk upload via admin API
@@ -173,12 +173,12 @@ def main():
     try:
         res = fetch_json(f"{admin_url}/api/vidmoly/bulk-upload", args.token, method="POST", body=payload)
         duration = time.time() - start_time
-        print(f"\n✅ Bulk upload completed in {duration:.1f}s!")
+        print(f"\n[OK] Bulk upload completed in {duration:.1f}s!")
         print(f"   Queued: {res.get('queued', 0)} | Failed: {res.get('failed', 0)} | Total: {res.get('total', 0)}")
         
         # Display file codes
         results = res.get("results", [])
-        print("\n📋 Upload Results:")
+        print("\n[LIST] Upload Results:")
         for r in results:
             if r.get("status") == "queued":
                 print(f"  ✓ {r.get('title')} -> File Code: {r.get('file_code')}")
@@ -186,7 +186,7 @@ def main():
                 print(f"  ✗ {r.get('title')} -> Error: {r.get('error')}")
 
     except Exception as e:
-        print(f"❌ Upload error: {e}")
+        print(f"[FAIL] Upload error: {e}")
         sys.exit(1)
 
 if __name__ == "__main__":

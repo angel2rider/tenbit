@@ -51,6 +51,7 @@ import type {
   SubtitleSyncProgress,
   WorkflowRunItem,
   RemoteIngestPayload,
+  IngestProbeResult,
   SubtitleDispatchPayload,
   CookiesStatusResponse,
   CookiesSaveResponse,
@@ -61,6 +62,7 @@ export type {
   CookiesSaveResponse,
   WorkflowRunItem,
   RemoteIngestPayload,
+  IngestProbeResult,
   SubtitleDispatchPayload,
   AudioTrack,
   CommandSpec,
@@ -462,6 +464,11 @@ export const api = {
     }),
 
   // GitHub Actions Cloud Automation
+  probeIngestUrl: (url: string) =>
+    request<IngestProbeResult>('/api/actions/probe-url', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
   dispatchIngest: (payload: RemoteIngestPayload) =>
     request<{ ok: boolean; message: string }>('/api/actions/dispatch-ingest', {
       method: 'POST',

@@ -45,7 +45,7 @@ HF_BUCKET = os.environ.get("HF_BUCKET")
 BYSE_API_KEY = os.environ.get("BYSE_API_KEY")
 
 if not HF_TOKEN or not HF_BUCKET or not BYSE_API_KEY:
-    print(f"❌ Missing required environment variables:")
+    print(f"[FAIL] Missing required environment variables:")
     print(f"   HF_TOKEN: {'set' if HF_TOKEN else 'MISSING'}")
     print(f"   HF_BUCKET: {'set' if HF_BUCKET else 'MISSING'}")
     print(f"   BYSE_API_KEY: {'set' if BYSE_API_KEY else 'MISSING'}")
@@ -108,13 +108,13 @@ def main():
     if not manifest:
         print("⚠ No manifest.json found, will skip stream matching")
     else:
-        print(f"✅ Loaded manifest with {len(manifest.get('shows', []))} shows")
+        print(f"[OK] Loaded manifest with {len(manifest.get('shows', []))} shows")
 
     if byse_entries:
-        print(f"✅ Loaded {len(byse_entries)} Byse entries")
+        print(f"[OK] Loaded {len(byse_entries)} Byse entries")
 
     # 1. Discover all subtitle IDs for Friends across seasons 1-10
-    print("\n📡 Scraping tvsubtitles.net for Friends English subtitles...")
+    print("\n[UPLOAD] Scraping tvsubtitles.net for Friends English subtitles...")
     sub_tasks = []  # (season, reported_ep, sub_id)
     for season in SEASONS:
         url = f"http://www.tvsubtitles.net/tvshow-{TVSUBTITLES_SHOW_ID}-{season}.html"
@@ -137,10 +137,10 @@ def main():
         except Exception as e:
             print(f"  ✗ Season {season:02d} scrape failed: {e}")
 
-    print(f"\n✅ Total subtitle download tasks: {len(sub_tasks)}")
+    print(f"\n[OK] Total subtitle download tasks: {len(sub_tasks)}")
 
     # 2. Download ZIPs, extract SRT, convert to VTT
-    print("\n📥 Downloading and converting subtitles...")
+    print("\n[DOWNLOAD] Downloading and converting subtitles...")
     os.makedirs("vtt_output", exist_ok=True)
     results = []  # (season, ep, vtt_path, stream, byse_code)
 
@@ -200,10 +200,10 @@ def main():
     for r in results:
         dedup[(r[0], r[1])] = r
     final_results = sorted(dedup.values(), key=lambda x: (x[0], x[1]))
-    print(f"\n✅ Converted {len(final_results)} unique VTT files for Friends!")
+    print(f"\n[OK] Converted {len(final_results)} unique VTT files for Friends!")
 
     # 3. Upload to Hugging Face bucket
-    print("\n☁️  Uploading to Hugging Face bucket...")
+    print("\n[CLOUD]️  Uploading to Hugging Face bucket...")
     api = HfApi(token=HF_TOKEN)
     adds = []
     for season, ep, vtt_path, stream, byse_code in final_results:
@@ -213,12 +213,12 @@ def main():
     if adds:
         try:
             api.batch_bucket_files(HF_BUCKET, add=adds, token=HF_TOKEN)
-            print(f"  ✅ Uploaded {len(adds)} files to HF bucket: {HF_BUCKET}")
+            print(f"  [OK] Uploaded {len(adds)} files to HF bucket: {HF_BUCKET}")
         except Exception as e:
             print(f"  ✗ HF batch upload failed: {e}")
 
     # 4. Upload to Byse
-    print("\n🎬 Uploading subtitles to Byse...")
+    print("\n[MEDIA] Uploading subtitles to Byse...")
     byse_ok = 0
     byse_fail = 0
     byse_skip = 0
@@ -248,10 +248,10 @@ def main():
 
         time.sleep(0.1)  # courteous rate limit
 
-    print(f"  ✅ Byse: {byse_ok} uploaded, {byse_fail} failed, {byse_skip} skipped")
+    print(f"  [OK] Byse: {byse_ok} uploaded, {byse_fail} failed, {byse_skip} skipped")
 
     # 5. Generate patch and update subtitles.json
-    print("\n📝 Updating subtitles state...")
+    print("\n[WRITE] Updating subtitles state...")
     now = datetime.now(timezone.utc).isoformat()
     patch = {"streams": {}, "updated_at": now}
 
@@ -289,18 +289,18 @@ def main():
             state["updated_at"] = now
             with open(vps_subtitles_path, "w") as f:
                 json.dump(state, f, indent=2)
-            print(f"  ✅ Merged {len(patch['streams'])} streams into {vps_subtitles_path}")
+            print(f"  [OK] Merged {len(patch['streams'])} streams into {vps_subtitles_path}")
 
             # Run enrich-byse
             tenbit_bin = "/opt/tenbit/tenbit"
             if os.path.exists(tenbit_bin):
-                print("  🔄 Running tenbit subtitles enrich-byse...")
+                print("  [SYNC] Running tenbit subtitles enrich-byse...")
                 subprocess.run([tenbit_bin, "subtitles", "enrich-byse"], check=True)
-                print("  ✅ Enriched Byse embed URLs with subtitles!")
+                print("  [OK] Enriched Byse embed URLs with subtitles!")
         except Exception as e:
             print(f"  ✗ Failed merging state on VPS: {e}")
 
-    print(f"\n🎉 Friends subtitle ingest complete!")
+    print(f"\n[COMPLETE] Friends subtitle ingest complete!")
     print(f"   Total VTT files: {len(final_results)}")
     print(f"   HF uploads: {len(adds)}")
     print(f"   Byse uploads: {byse_ok}")

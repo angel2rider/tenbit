@@ -60,7 +60,7 @@ pub async fn delete_from_hf_bucket(path: &str, recursive: bool) -> Result<()> {
 
 /// Delete a movie from the entire service (HF storage, manifest, overrides, vidmoly, D1, KV).
 pub async fn remove_movie(movie_id: &str, delete_storage: bool) -> Result<RemoveResult> {
-    log::emit_line(format!("🗑️ Starting removal of movie: {}", movie_id));
+    log::emit_line(format!("[DELETE] Starting removal of movie: {}", movie_id));
 
     let manifest_path = "manifest.json";
     let mut manifest = manifest::read_manifest(manifest_path)?;
@@ -107,7 +107,7 @@ pub async fn remove_movie(movie_id: &str, delete_storage: bool) -> Result<Remove
     // 3. Delete from HF storage bucket if requested
     if delete_storage {
         for file in &files_to_delete {
-            log::emit_line(format!("  🗑️ Deleting storage file: {}", file));
+            log::emit_line(format!("  [DELETE] Deleting storage file: {}", file));
             match delete_from_hf_bucket(file, false).await {
                 Ok(()) => {
                     log::emit_line(format!("  ✓ Deleted from bucket: {}", file));
@@ -156,7 +156,7 @@ pub async fn remove_movie(movie_id: &str, delete_storage: bool) -> Result<Remove
     let _ = crate::state_backup::push_state_to_bucket().await;
     let _ = crate::state_backup::git_backup().await;
 
-    log::emit_line(format!("✨ Successfully removed movie: {}", title));
+    log::emit_line(format!("[OK] Successfully removed movie: {}", title));
 
     Ok(RemoveResult {
         ok: true,
@@ -172,7 +172,7 @@ pub async fn remove_movie(movie_id: &str, delete_storage: bool) -> Result<Remove
 
 /// Delete a TV show from the entire service (HF storage, manifest, overrides, vidmoly, D1, KV).
 pub async fn remove_show(show_id: &str, delete_storage: bool) -> Result<RemoveResult> {
-    log::emit_line(format!("🗑️ Starting removal of TV show: {}", show_id));
+    log::emit_line(format!("[DELETE] Starting removal of TV show: {}", show_id));
 
     let manifest_path = "manifest.json";
     let mut manifest = manifest::read_manifest(manifest_path)?;
@@ -233,7 +233,7 @@ pub async fn remove_show(show_id: &str, delete_storage: bool) -> Result<RemoveRe
     if delete_storage {
         if !folder_prefixes.is_empty() {
             for folder in &folder_prefixes {
-                log::emit_line(format!("  🗑️ Deleting show folder recursively: {}/", folder));
+                log::emit_line(format!("  [DELETE] Deleting show folder recursively: {}/", folder));
                 match delete_from_hf_bucket(&format!("{}/", folder), true).await {
                     Ok(()) => {
                         log::emit_line(format!("  ✓ Deleted folder from bucket: {}/", folder));
@@ -247,7 +247,7 @@ pub async fn remove_show(show_id: &str, delete_storage: bool) -> Result<RemoveRe
             }
         } else {
             for file in &files_to_delete {
-                log::emit_line(format!("  🗑️ Deleting episode file: {}", file));
+                log::emit_line(format!("  [DELETE] Deleting episode file: {}", file));
                 match delete_from_hf_bucket(file, false).await {
                     Ok(()) => {
                         log::emit_line(format!("  ✓ Deleted from bucket: {}", file));
@@ -297,7 +297,7 @@ pub async fn remove_show(show_id: &str, delete_storage: bool) -> Result<RemoveRe
     let _ = crate::state_backup::push_state_to_bucket().await;
     let _ = crate::state_backup::git_backup().await;
 
-    log::emit_line(format!("✨ Successfully removed TV show: {}", title));
+    log::emit_line(format!("[OK] Successfully removed TV show: {}", title));
 
     Ok(RemoveResult {
         ok: true,

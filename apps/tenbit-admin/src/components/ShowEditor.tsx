@@ -5,6 +5,19 @@ import type { TvShowView, TmdbSearchHit, ShowOverride, TrailersResponse } from '
 import { bustArtwork, formatBytes, formatDuration, formatResolution } from '../lib/format';
 import { parseHash, updateUrlQueryParam } from '../lib/router';
 import CookiesModal from './CookiesModal';
+import {
+  MagnifyingGlassIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  TvIcon,
+  FilmIcon,
+  StarIcon,
+  KeyIcon,
+  FolderIcon,
+  SpeakerWaveIcon,
+  ChatBubbleBottomCenterTextIcon,
+  CloudDownloadIcon,
+} from './Icons';
 
 function slug(s: string): string {
   return s
@@ -275,19 +288,30 @@ export default function ShowEditor({
               setSearchYear(show.firstAirYear > 0 ? String(show.firstAirYear) : '');
               setRematchModalOpen(true);
             }}
-            className="rounded-xl border border-warm-faint bg-surface-300 px-4 py-2 text-xs font-semibold text-warm transition-all hover:bg-surface-400"
+            className="rounded-xl border border-warm-faint bg-surface-300 px-4 py-2 text-xs font-semibold text-warm transition-all hover:bg-surface-400 flex items-center gap-1.5"
           >
-            🔍 TMDb Rematch
+            <MagnifyingGlassIcon className="h-3.5 w-3.5" />
+            <span>TMDb Rematch</span>
           </button>
           <button
             onClick={() => patch({ hidden: !hidden })}
-            className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-all ${
+            className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-all flex items-center gap-1.5 ${
               hidden
                 ? 'border-red-400/50 bg-red-500/20 text-red-300'
                 : 'border-warm-faint bg-surface-300 text-warm-subtle hover:text-warm'
             }`}
           >
-            {hidden ? '👁 Hidden (click to unhide)' : 'Hide from site'}
+            {hidden ? (
+              <>
+                <EyeIcon className="h-3.5 w-3.5" />
+                <span>Hidden (click to unhide)</span>
+              </>
+            ) : (
+              <>
+                <EyeSlashIcon className="h-3.5 w-3.5" />
+                <span>Hide from site</span>
+              </>
+            )}
           </button>
           {overridden && (
             <button
@@ -325,7 +349,9 @@ export default function ShowEditor({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-4xl">📺</div>
+              <div className="flex h-full items-center justify-center text-warm-subtle/40">
+                <TvIcon className="h-16 w-16" />
+              </div>
             )}
           </div>
 
@@ -354,7 +380,10 @@ export default function ShowEditor({
               {show.rating ? (
                 <>
                   <span>•</span>
-                  <span className="text-yellow-400">⭐ {show.rating.toFixed(1)} TMDb</span>
+                  <span className="inline-flex items-center gap-1 text-amber-400">
+                    <StarIcon className="h-3.5 w-3.5 fill-amber-400" />
+                    <span>{show.rating.toFixed(1)} TMDb</span>
+                  </span>
                 </>
               ) : null}
               {show.tmdbId ? (
@@ -409,8 +438,9 @@ export default function ShowEditor({
 
         {/* Fetch from YouTube — downloads, uploads as trailers/<slug>.mp4, no manual steps */}
         <div className="mb-4 rounded-xl border border-warm-faint bg-white/[0.03] p-4">
-          <p className="mb-2 text-xs text-warm/85">
-            <span className="font-semibold text-accent-light">⬇️ Fetch from YouTube</span> — paste a trailer
+          <p className="mb-2 text-xs text-warm/85 flex items-center gap-1.5">
+            <CloudDownloadIcon className="h-4 w-4 text-accent-light" />
+            <span className="font-semibold text-accent-light">Fetch from YouTube</span> — paste a trailer
             URL and it's downloaded (max 1080p, mp4), uploaded as{' '}
             <span className="font-mono text-accent-light">
               trailers/{show ? slug(show.title) : ''}.mp4
@@ -427,19 +457,21 @@ export default function ShowEditor({
               disabled={trailerFetching}
             />
             <button
-              className="btn-primary"
+              className="btn-primary flex items-center gap-1.5"
               onClick={doFetchTrailer}
               disabled={trailerFetching || !trailerUrl.trim()}
             >
-              {trailerFetching ? 'Fetching…' : '⬇️ Fetch'}
+              <CloudDownloadIcon className="h-4 w-4" />
+              <span>{trailerFetching ? 'Fetching…' : 'Fetch'}</span>
             </button>
             <button
               type="button"
-              className="rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-xs font-medium text-warm-subtle hover:bg-white/[0.08] hover:text-warm transition-all"
+              className="flex items-center gap-1.5 rounded-xl border border-warm-faint bg-white/[0.04] px-3 py-2 text-xs font-medium text-warm-subtle hover:bg-white/[0.08] hover:text-warm transition-all"
               onClick={() => setShowCookiesModal(true)}
               title="Update YouTube cookies for yt-dlp trailer downloads"
             >
-              🍪 Cookies
+              <KeyIcon className="h-3.5 w-3.5" />
+              <span>Cookies</span>
             </button>
           </div>
           {trailerFetchMsg && (
@@ -459,7 +491,7 @@ export default function ShowEditor({
                 }`}
                 onClick={() =>
                   api.assignShowTrailer(showId, t).then(() => {
-                    setFlash('Trailer assigned ✓');
+                    setFlash('Trailer assigned');
                     setTimeout(() => setFlash(''), 1800);
                     load();
                   })
@@ -525,7 +557,9 @@ export default function ShowEditor({
                         loading="lazy"
                       />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-2xl opacity-20">🎬</div>
+                      <div className="flex h-full items-center justify-center text-warm-subtle/30">
+                        <FilmIcon className="h-8 w-8" />
+                      </div>
                     )}
                     <span className="absolute bottom-2 left-2 rounded-md bg-black/80 px-2 py-0.5 font-mono text-[10px] font-bold text-accent-light">
                       E{String(ep.episodeNumber).padStart(2, '0')}
@@ -565,7 +599,10 @@ export default function ShowEditor({
                         </span>
                       )}
                       {ep.rating ? (
-                        <span className="text-xs text-yellow-400">⭐ {ep.rating.toFixed(1)}</span>
+                        <span className="inline-flex items-center gap-1 text-xs text-amber-400">
+                          <StarIcon className="h-3 w-3 fill-amber-400" />
+                          <span>{ep.rating.toFixed(1)}</span>
+                        </span>
                       ) : null}
                     </div>
 
@@ -575,27 +612,28 @@ export default function ShowEditor({
 
                     {/* Stream file info */}
                     <div className="pt-2">
-                      <p className="truncate font-mono text-[10px] text-warm-subtle/70">
-                        📁 {ep.stream}
+                      <p className="truncate font-mono text-[10px] text-warm-subtle/70 flex items-center gap-1.5">
+                        <FolderIcon className="h-3.5 w-3.5 text-warm-subtle" />
+                        <span>{ep.stream}</span>
                       </p>
                     </div>
 
                     {/* Audio & Subtitle summary */}
                     <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-warm-subtle">
                       {ep.audioTracks.length > 0 && (
-                        <span>
-                          🔊 Audio:{' '}
-                          <b className="text-warm">
-                            {ep.audioTracks.map((a) => `${a.language.toUpperCase()} (${a.codec})`).join(', ')}
-                          </b>
+                        <span className="inline-flex items-center gap-1.5">
+                          <SpeakerWaveIcon className="h-3.5 w-3.5 text-warm-subtle" />
+                          <span>
+                            Audio: <b className="text-warm">{ep.audioTracks.map((a) => `${a.language.toUpperCase()} (${a.codec})`).join(', ')}</b>
+                          </span>
                         </span>
                       )}
                       {ep.subtitleTracks.length > 0 && (
-                        <span>
-                          💬 Subs:{' '}
-                          <b className="text-warm">
-                            {ep.subtitleTracks.map((s) => s.language.toUpperCase()).join(', ')}
-                          </b>
+                        <span className="inline-flex items-center gap-1.5">
+                          <ChatBubbleBottomCenterTextIcon className="h-3.5 w-3.5 text-warm-subtle" />
+                          <span>
+                            Subs: <b className="text-warm">{ep.subtitleTracks.map((s) => s.language.toUpperCase()).join(', ')}</b>
+                          </span>
                         </span>
                       )}
                     </div>
@@ -909,16 +947,23 @@ export default function ShowEditor({
                           {hit.poster ? (
                             <img src={hit.poster} alt="" className="h-16 w-11 rounded-lg object-cover" />
                           ) : (
-                            <div className="flex h-16 w-11 items-center justify-center rounded-lg bg-surface-400">
-                              📺
+                            <div className="flex h-16 w-11 items-center justify-center rounded-lg bg-surface-400 text-warm-subtle/50">
+                              <TvIcon className="h-5 w-5" />
                             </div>
                           )}
                           <div>
                             <p className="font-semibold text-warm">
                               {hit.title} {hit.year ? `(${hit.year})` : ''}
                             </p>
-                            <p className="text-xs text-warm-subtle">
-                              TMDb #{hit.id} {hit.rating ? `· ⭐ ${hit.rating.toFixed(1)}` : ''}
+                            <p className="text-xs text-warm-subtle flex items-center gap-1">
+                              <span>TMDb #{hit.id}</span>
+                              {hit.rating ? (
+                                <span className="inline-flex items-center gap-0.5 text-amber-400">
+                                  <span>·</span>
+                                  <StarIcon className="h-3 w-3 fill-amber-400" />
+                                  <span>{hit.rating.toFixed(1)}</span>
+                                </span>
+                              ) : null}
                             </p>
                             {hit.overview && (
                               <p className="mt-1 line-clamp-2 max-w-md text-xs text-warm/70">

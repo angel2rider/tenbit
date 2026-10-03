@@ -99,7 +99,7 @@ pub async fn run_analyze_cli(
     let res = analyze(filename, size, duration, no_ai).await?;
 
     println!();
-    println!("{}", "🔬 Filename Analysis".bright_cyan().bold());
+    println!("{}", "Filename Analysis".bright_cyan().bold());
     println!();
     println!("  {}", res.filename.dimmed());
     println!();
@@ -177,7 +177,7 @@ pub async fn run_analyze_cli(
     }
     if let Some(note) = &res.ai_notes {
         println!();
-        println!("  {} {}", "💡".bright_black(), note.dimmed());
+        println!("  {} {}", "[NOTE]".bright_black(), note.dimmed());
     }
     println!();
     Ok(())
@@ -524,7 +524,7 @@ fn size_tier_note(mbps: f64, res_tier: &str, codec: &str, hdr: &str) -> Option<S
     }
 }
 
-fn format_size(bytes: u64) -> String {
+pub fn format_size(bytes: u64) -> String {
     const GB: f64 = 1_000_000_000.0;
     const MB: f64 = 1_000_000.0;
     const KB: f64 = 1_000.0;

@@ -613,7 +613,7 @@ pub async fn run_subtitles_sync(
                         "tools/external_subtitles_pipeline.py",
                     ];
                     if let Some(script) = fallback_candidates.iter().find(|p| std::path::Path::new(p).exists()) {
-                        crate::log::emit_line(format!("  ⚡ 0 subtitles for {} — triggering external fallback pipeline…", vidara_file_code));
+                        crate::log::emit_line(format!("  [SUB] 0 subtitles for {} — triggering external fallback pipeline…", vidara_file_code));
                         let mut cmd = tokio::process::Command::new("python3");
                         cmd.args([script, "--stream", &stream]);
                         if let Ok(st) = cmd.status().await {

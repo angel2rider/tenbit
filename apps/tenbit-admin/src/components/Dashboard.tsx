@@ -1,18 +1,36 @@
+import type { ComponentType } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { api, ApiError, LogLine } from '../api';
 import type { CommandSpec, StatusResponse, VidmolySummary } from '../api';
 import { formatBytes, timeAgo } from '../lib/format';
 import { parseHash, updateUrlQueryParam } from '../lib/router';
+import {
+  CloudDownloadIcon,
+  SparklesIcon,
+  WrenchIcon,
+  HeartPulseIcon,
+  FilmIcon,
+  BoltIcon,
+  ArrowPathIcon,
+  SignalIcon,
+  PlayIcon,
+  ChatBubbleBottomCenterTextIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  CurrencyDollarIcon,
+  MagnifyingGlassIcon,
+  XMarkIcon,
+} from './Icons';
 
 /**
  * Common tasks mapped to catalog commands. These are the plain-language
- * \"what do you want to do?\" entries — the user picks the outcome they want
+ * "what do you want to do?" entries — the user picks the outcome they want
  * instead of the raw CLI command.
  */
 interface Scenario {
   id: string;
-  icon: string;
+  icon: ComponentType<{ className?: string }>;
   title: string;
   sub: string;
   command: string;
@@ -21,105 +39,105 @@ interface Scenario {
 const SCENARIOS: Scenario[] = [
   {
     id: 'remote-ingest',
-    icon: '📥',
+    icon: CloudDownloadIcon,
     title: 'Remote Video Ingest',
     sub: 'Cloud download direct links & season archives via GitHub Actions',
     command: 'ingest',
   },
   {
     id: 'add',
-    icon: '🆕',
+    icon: SparklesIcon,
     title: 'I added a movie',
     sub: 'Scan the bucket, enrich metadata, update the live site',
     command: 'sync',
   },
   {
     id: 'wrong',
-    icon: '🔧',
+    icon: WrenchIcon,
     title: 'A movie looks wrong',
     sub: 'See the raw technical details of a specific movie',
     command: 'inspect',
   },
   {
     id: 'health',
-    icon: '🩺',
+    icon: HeartPulseIcon,
     title: 'Is everything healthy?',
     sub: 'Verify HF token, bucket, TMDb and ffprobe are working',
     command: 'doctor',
   },
   {
     id: 'broken',
-    icon: '🧹',
+    icon: MagnifyingGlassIcon,
     title: 'Check for problems',
     sub: 'Scan the library for broken entries and missing assets',
     command: 'validate',
   },
   {
     id: 'trailers',
-    icon: '🎬',
+    icon: FilmIcon,
     title: 'Trailer status',
     sub: 'See which movies need a trailer and the exact filename',
     command: 'trailers',
   },
   {
     id: 'fetch-trailer',
-    icon: '⬇️',
+    icon: CloudDownloadIcon,
     title: 'Fetch a trailer',
     sub: 'Paste a YouTube URL — download at 1080p & upload automatically',
     command: 'trailer fetch',
   },
   {
     id: 'vidara-status',
-    icon: '⚡',
+    icon: BoltIcon,
     title: 'Vidara encodes',
     sub: 'Multi-audio in-browser encodes on vidara.to (JWPlayer)',
     command: 'vidara status',
   },
   {
     id: 'byse-status',
-    icon: '🎞',
+    icon: FilmIcon,
     title: 'Byse encodes',
     sub: 'Fast CDN in-browser encodes on Byse (bysefujedu.com)',
     command: 'byse status',
   },
   {
     id: 'vidara-sync',
-    icon: '🔄',
+    icon: ArrowPathIcon,
     title: 'Sync Vidara',
     sub: 'Auto-link & refresh encode statuses on Vidara',
     command: 'vidara sync',
   },
   {
     id: 'byse-sync',
-    icon: '♻️',
+    icon: ArrowPathIcon,
     title: 'Sync Byse',
     sub: 'Auto-link & refresh encode statuses on Byse',
     command: 'byse sync',
   },
   {
     id: 'vidara-publish',
-    icon: '📡',
+    icon: SignalIcon,
     title: 'Publish Vidara',
     sub: 'Push cached Vidara status to live site — zero API calls',
     command: 'vidara publish',
   },
   {
     id: 'byse-publish',
-    icon: '🚀',
+    icon: PlayIcon,
     title: 'Publish Byse',
     sub: 'Push cached Byse status to live site — zero API calls',
     command: 'byse publish',
   },
   {
     id: 'subtitles-status',
-    icon: '💬',
+    icon: ChatBubbleBottomCenterTextIcon,
     title: 'Subtitle Coverage',
     sub: 'Check multi-language subtitle tracks backed up to HF & Byse',
     command: 'subtitles status',
   },
   {
     id: 'subtitles-sync',
-    icon: '⚡',
+    icon: BoltIcon,
     title: 'Sync Subtitles',
     sub: 'Extract from Vidara, backup to HF bucket, and upload to Byse',
     command: 'subtitles sync',
@@ -360,22 +378,22 @@ export default function Dashboard({
         <StatCard label="Last sync" value={manifest ? timeAgo(manifest.generated_at) : 'never'} sub={manifest ? new Date(manifest.generated_at).toLocaleTimeString() : ''} />
         <StatCard
           label="Environment"
-          value={status?.hf_token_set ? 'HF ✓' : 'HF ✗'}
-          sub={`${status?.hf_bucket ?? ''}${status?.tmdb_configured ? ' · TMDb ✓' : ' · TMDb ✗'}`}
+          value={status?.hf_token_set ? 'Connected' : 'Missing'}
+          sub={`${status?.hf_bucket ?? ''}${status?.tmdb_configured ? ' · TMDb configured' : ' · TMDb missing'}`}
           tone={status?.hf_token_set ? 'ok' : 'warn'}
         />
         <StatCard
           label="Overrides"
           value={String(status?.overrides_count ?? 0)}
-          sub={status?.ffprobe_present ? 'ffprobe ✓' : 'ffprobe ✗'}
+          sub={status?.ffprobe_present ? 'ffprobe ready' : 'ffprobe missing'}
         />
       </div>
 
       {/* Cloud Automation & Ingest Quick Banner */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-accent/30 bg-accent/5 p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-xl">
-            📥
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-accent-light">
+            <CloudDownloadIcon className="h-5 w-5" />
           </div>
           <div>
             <h4 className="text-sm font-semibold text-warm">Remote Media Ingest (GitHub Actions)</h4>
@@ -388,7 +406,7 @@ export default function Dashboard({
           onClick={() => onOpenIngest?.()}
           className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-stone-950 shadow-md shadow-accent/20 transition-all hover:bg-accent-light active:scale-95 shrink-0"
         >
-          <span>🚀</span>
+          <PlayIcon className="h-3.5 w-3.5" />
           <span>Launch Ingest Runner</span>
         </button>
       </div>
@@ -422,23 +440,25 @@ export default function Dashboard({
             </span>
           )}
           <button
-            className="btn-ghost shrink-0"
+            className="btn-ghost shrink-0 flex items-center gap-1.5"
             disabled={publishing}
             onClick={republish}
             title="Push the current manifest + metadata edits to the live site immediately — no sync needed"
           >
-            {publishing ? 'Publishing…' : '🔄 Republish site'}
+            <ArrowPathIcon className={`h-3.5 w-3.5 ${publishing ? 'animate-spin' : ''}`} />
+            <span>{publishing ? 'Publishing…' : 'Republish site'}</span>
           </button>
           <div className="ml-auto flex rounded-xl border border-warm-faint bg-black/30 p-1">
             {(['tasks', 'all'] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => handleModeChange(m)}
-                className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+                className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
                   mode === m ? 'bg-accent/20 text-accent-light' : 'text-warm-subtle hover:text-warm'
                 }`}
               >
-                {m === 'tasks' ? '✨ What do you want to do?' : 'All commands'}
+                {m === 'tasks' && <SparklesIcon className="h-3.5 w-3.5" />}
+                <span>{m === 'tasks' ? 'What do you want to do?' : 'All commands'}</span>
               </button>
             ))}
           </div>
@@ -449,7 +469,8 @@ export default function Dashboard({
           <div className="border-b border-warm-faint bg-sky-950/10 px-5 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-sky-400">
-                <span>⚡</span> Vidara (vidara.to)
+                <BoltIcon className="h-3.5 w-3.5" />
+                <span>Vidara (vidara.to)</span>
               </span>
               <span className="text-xs text-warm">
                 <b className="text-emerald-300">{vidara.ready}</b>
@@ -481,10 +502,11 @@ export default function Dashboard({
                   pickCommand('vidara publish', 'vidara-publish');
                   runCommand('vidara publish');
                 }}
-                className="ml-auto rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/20"
+                className="ml-auto flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/20"
                 title="Re-push cached Vidara status to live site — zero API calls"
               >
-                📡 Republish Vidara
+                <SignalIcon className="h-3.5 w-3.5" />
+                <span>Republish Vidara</span>
               </button>
             </div>
           </div>
@@ -495,7 +517,8 @@ export default function Dashboard({
           <div className="border-b border-warm-faint bg-emerald-950/10 px-5 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                <span>🎞</span> Byse (bysefujedu.com)
+                <FilmIcon className="h-3.5 w-3.5" />
+                <span>Byse (bysefujedu.com)</span>
               </span>
               <span className="text-xs text-warm">
                 <b className="text-emerald-300">{byse.ready}</b>
@@ -536,10 +559,11 @@ export default function Dashboard({
                   pickCommand('byse publish', 'byse-publish');
                   runCommand('byse publish');
                 }}
-                className="ml-auto rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                className="ml-auto flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
                 title="Re-push cached Byse status to live site — zero API calls"
               >
-                🚀 Republish Byse
+                <PlayIcon className="h-3.5 w-3.5" />
+                <span>Republish Byse</span>
               </button>
             </div>
           </div>
@@ -561,9 +585,10 @@ export default function Dashboard({
             </span>
             <button
               onClick={dismissGuide}
-              className="ml-auto text-[11px] text-warm-subtle transition-colors hover:text-warm"
+              className="ml-auto flex items-center gap-1 text-[11px] text-warm-subtle transition-colors hover:text-warm"
             >
-              Dismiss ✕
+              <span>Dismiss</span>
+              <XMarkIcon className="h-3 w-3" />
             </button>
           </div>
         )}
@@ -597,10 +622,16 @@ export default function Dashboard({
                         : 'border-warm-faint bg-white/[0.03] hover:-translate-y-0.5 hover:border-accent/40 hover:bg-white/[0.06]'
                     }`}
                   >
-                    <span className={`block text-2xl transition-transform duration-200 ${active ? 'scale-110' : 'group-hover:scale-110'}`}>
-                      {s.icon}
-                    </span>
-                    <span className={`mt-2 block text-sm font-semibold ${active ? 'text-accent-light' : 'text-warm'}`}>
+                    <div
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${
+                        active
+                          ? 'scale-110 bg-accent/25 text-accent-light'
+                          : 'bg-white/[0.05] text-warm group-hover:scale-110 group-hover:text-accent-light'
+                      }`}
+                    >
+                      <s.icon className="h-5 w-5" />
+                    </div>
+                    <span className={`mt-2.5 block text-sm font-semibold ${active ? 'text-accent-light' : 'text-warm'}`}>
                       {s.title}
                     </span>
                     <span className="mt-1 block text-[11px] leading-snug text-warm-subtle">
@@ -684,7 +715,10 @@ export default function Dashboard({
                 </div>
 
                 <div className="w-full rounded-xl border border-accent/20 bg-accent/[0.06] px-4 py-3 text-[13px] leading-relaxed text-warm/90 sm:w-auto sm:max-w-[340px]">
-                  <span className="font-semibold text-accent-light">💰 Cost: </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-accent-light">
+                    <CurrencyDollarIcon className="h-4 w-4" />
+                    <span>Cost:</span>
+                  </span>{' '}
                   {selected.cost}
                 </div>
               </div>
@@ -785,9 +819,21 @@ export default function Dashboard({
                 ? `Live — ${status?.sync?.command ?? 'running'}`
                 : lastResult === null || lastResult === undefined
                   ? 'Console'
-                  : lastResult
-                    ? '✅ Last run finished OK'
-                    : '❌ Last run finished with errors'}
+                  : (
+                    <span className="inline-flex items-center gap-1.5">
+                      {lastResult ? (
+                        <>
+                          <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-400" />
+                          <span>Last run finished OK</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircleIcon className="h-3.5 w-3.5 text-red-400" />
+                          <span>Last run finished with errors</span>
+                        </>
+                      )}
+                    </span>
+                  )}
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -807,11 +853,11 @@ export default function Dashboard({
               <span className="shrink-0 text-accent/50">{l.ts.slice(11, 19)}</span>
               <span
                 className={
-                  l.text.startsWith('✗') || l.text.startsWith('❌')
+                  l.text.startsWith('✗') || l.text.startsWith('[ERROR]') || l.text.startsWith('[FAIL]')
                     ? 'text-red-300'
-                    : l.text.startsWith('✓') || l.text.startsWith('✅')
+                    : l.text.startsWith('✓') || l.text.startsWith('[OK]') || l.text.startsWith('[SUCCESS]')
                       ? 'text-emerald-300'
-                      : l.text.startsWith('~') || l.text.startsWith('⚠')
+                      : l.text.startsWith('~') || l.text.startsWith('⚠') || l.text.startsWith('[WARN]')
                         ? 'text-yellow-300/80'
                         : 'text-warm/85'
                 }

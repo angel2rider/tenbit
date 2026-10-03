@@ -1474,7 +1474,7 @@ pub fn hmac_sha256_hex(secret: &str, msg: &str) -> String {
 
 /// `tenbit vidmoly status` — show account + per-movie vidmoly state.
 pub async fn run_status() -> Result<()> {
-    println!("{}", "🎥 Vidmoly status".bright_cyan().bold());
+    println!("{}", "Vidmoly status".bright_cyan().bold());
     println!();
 
     let manifest = match crate::manifest::read_manifest("manifest.json") {
@@ -1624,7 +1624,7 @@ pub async fn run_status() -> Result<()> {
 /// movies, refresh stale statuses (batched), then push to KV. Budget-aware:
 /// never spends more API requests than the daily budget allows.
 pub async fn run_sync(force: bool) -> Result<()> {
-    println!("{}", "🔗 Syncing vidmoly...".bright_cyan().bold());
+    println!("{}", "Syncing vidmoly...".bright_cyan().bold());
     println!();
 
     let client = VidmolyClient::new()?;
@@ -1808,7 +1808,7 @@ pub async fn run_sync(force: bool) -> Result<()> {
 
     println!();
     println!(
-        "  ✨ Linked {}, probed {}, {} newly ready, pruned {}",
+        "  [SYNC] Linked {}, probed {}, {} newly ready, pruned {}",
         linked.to_string().bright_green().bold(),
         probed.to_string().bright_yellow().bold(),
         became_ready.to_string().bright_green().bold(),
@@ -2050,7 +2050,7 @@ pub async fn run_publish() -> Result<()> {
     let state = VidmolyState::load().unwrap_or_default();
     let ready = state.entries.values().filter(|e| e.canplay).count();
     println!(
-        "  📦 Republishing vidmoly state ({} entries, {} ready)...",
+        "  [PUBLISH] Republishing vidmoly state ({} entries, {} ready)...",
         state.entries.len().to_string().bright_yellow(),
         ready.to_string().bright_green()
     );

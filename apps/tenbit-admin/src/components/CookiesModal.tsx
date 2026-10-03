@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../api';
 import type { CookiesStatusResponse } from '../types';
 import { timeAgo } from '../lib/format';
+import { ServerIcon, XMarkIcon, ArrowPathIcon, CheckIcon, PlusIcon } from './Icons';
 
 interface CookiesModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
       const res = await api.saveCookies(trimmed);
       if (res.ok) {
         setFeedback({
-          text: `✓ ${res.message}! yt-dlp on the server will automatically use these cookies for all future trailer downloads.`,
+          text: `${res.message}! yt-dlp on the server will automatically use these cookies for all future trailer downloads.`,
         });
         setCookiesText('');
         fetchStatus();
@@ -90,7 +91,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -100,7 +101,9 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
         {/* Header */}
         <div className="flex items-center justify-between border-b border-warm-faint px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">🍪</span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 border border-accent/30 text-accent-light">
+              <ServerIcon className="h-5 w-5" />
+            </div>
             <div>
               <h3 className="font-display text-lg text-warm font-semibold">YouTube Cookies (yt-dlp)</h3>
               <p className="text-xs text-warm-subtle">
@@ -112,7 +115,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
             onClick={onClose}
             className="rounded-xl p-2 text-warm-subtle hover:bg-white/5 hover:text-warm transition-colors"
           >
-            ✕
+            <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
 
@@ -127,9 +130,10 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
               <button
                 onClick={fetchStatus}
                 disabled={loading}
-                className="text-xs text-accent-light hover:underline disabled:opacity-50"
+                className="flex items-center gap-1 text-xs text-accent-light hover:underline disabled:opacity-50"
               >
-                {loading ? 'Checking…' : '↻ Refresh'}
+                <ArrowPathIcon className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
+                <span>{loading ? 'Checking…' : 'Refresh'}</span>
               </button>
             </div>
 
@@ -156,7 +160,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
             ) : (
               <div className="flex items-center gap-2 text-xs text-amber-300">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 font-medium">
-                  ⚠️ No cookies installed
+                  No cookies installed
                 </span>
                 <span className="text-warm-subtle">
                   YouTube may block datacenter IPs with "Sign in to confirm you're not a bot"
@@ -173,7 +177,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
               className="w-full flex items-center justify-between px-4 py-2.5 text-xs text-warm-subtle hover:text-warm transition-colors"
             >
               <span className="font-semibold text-accent-light">
-                {showGuide ? '▾ Hide instructions' : '▸ How to export cookies from your browser'}
+                {showGuide ? 'Hide instructions' : 'How to export cookies from your browser'}
               </span>
               <span className="text-[11px] opacity-70">Takes ~30 seconds</span>
             </button>
@@ -217,7 +221,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
                   onClick={handlePasteClipboard}
                   className="rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent-light hover:bg-accent/20 active:scale-95 transition-all flex items-center gap-1"
                 >
-                  <span>📋</span>
+                  <PlusIcon className="h-3 w-3" />
                   <span>Paste from Clipboard</span>
                 </button>
                 {cookiesText && (
@@ -278,7 +282,7 @@ export default function CookiesModal({ isOpen, onClose, onSuccess }: CookiesModa
               disabled={saving || !cookiesText.trim()}
               className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2 text-sm font-semibold text-surface-900 shadow-md transition-all hover:bg-accent-light active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
             >
-              <span>💾</span>
+              <CheckIcon className="h-4 w-4" />
               <span>{saving ? 'Saving to VPS…' : 'Save Cookies to VPS'}</span>
             </button>
           </div>

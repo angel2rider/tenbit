@@ -1230,7 +1230,7 @@ pub async fn queue_batch(
 // ---------------------------------------------------------------------------
 
 pub async fn run_status() -> Result<()> {
-    println!("{}", "🎥 Vidara (vidara.to) Status".bright_cyan().bold());
+    println!("{}", "Vidara (vidara.to) Status".bright_cyan().bold());
     println!();
 
     let state = VidaraState::load().unwrap_or_default();

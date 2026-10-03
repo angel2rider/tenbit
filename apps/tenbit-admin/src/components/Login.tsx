@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { FilmIcon } from './Icons';
 
 export default function Login({
   onLogin,
@@ -35,8 +36,8 @@ export default function Login({
       >
         <div className="card p-8">
           <div className="mb-6 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-accent/25 bg-accent/10 text-3xl shadow-[0_0_40px_rgba(200,148,92,0.15)]">
-              🎛️
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-accent/25 bg-accent/10 text-accent-light shadow-[0_0_40px_rgba(200,148,92,0.15)]">
+              <FilmIcon className="h-8 w-8" />
             </div>
             <h1 className="font-display text-2xl text-warm">Tenbit Admin</h1>
             <p className="mt-1 text-sm text-warm-subtle">

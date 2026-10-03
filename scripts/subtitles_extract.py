@@ -13,6 +13,7 @@ import json
 import shutil
 import tempfile
 import subprocess
+import time
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -90,14 +91,18 @@ def clean_title(title: str) -> str:
     s = re.sub(r'[._]', ' ', s)
     return s.strip()
 
-def normalize_language(raw_code: str, title: str) -> tuple[str, str, str]:
+def normalize_language(raw_code: str, title: str, disposition: dict = None) -> tuple[str, str, str, bool, bool]:
     """
-    Derive (clean_lang, raw_lang, lang_slug) from ffprobe tags.
-    Example: raw_code='eng', title='English [SDH]' -> ('English', 'English (SDH)', 'english-sdh')
+    Derive (clean_lang, raw_lang, lang_slug, is_forced, is_sdh) from ffprobe tags & disposition.
+    Example: raw_code='eng', title='English [SDH]' -> ('English', 'English (SDH)', 'english-sdh', False, True)
     """
     code_lower = (raw_code or "").strip().lower()
     title_strip = (title or "").strip()
     title_lower = title_strip.lower()
+    disp = disposition or {}
+
+    is_forced = bool(disp.get("forced") == 1 or "forced" in title_lower)
+    is_sdh = bool("sdh" in title_lower or "cc" in title_lower or "hearing" in title_lower)
 
     clean_lang = None
     if code_lower in LANGUAGE_MAP:
@@ -112,15 +117,23 @@ def normalize_language(raw_code: str, title: str) -> tuple[str, str, str]:
         clean_lang = "English" if "default" in title_lower else "Unknown"
 
     raw_lang = title_strip if title_strip else clean_lang
-    # Slugify from original title (with brackets intact) to match Rust slugify_language
-    # which strips [Default]/[default] before slugifying
     lang_slug = slugify_language(title_strip if title_strip else clean_lang)
     if not lang_slug or lang_slug == "sub":
         lang_slug = slugify_language(clean_lang)
 
+    # Ensure forced and sdh are reflected in slug and raw_lang
+    if is_forced and "forced" not in lang_slug:
+        lang_slug = f"{lang_slug}-forced"
+        if "forced" not in raw_lang.lower():
+            raw_lang = f"{raw_lang} (Forced)"
+    elif is_sdh and "sdh" not in lang_slug:
+        lang_slug = f"{lang_slug}-sdh"
+        if "sdh" not in raw_lang.lower():
+            raw_lang = f"{raw_lang} (SDH)"
+
     # Convert brackets to parens for the display raw_lang (after slug is computed)
     raw_lang = re.sub(r'\[.*?\]', lambda m: f"({m.group(0)[1:-1]})", raw_lang).strip()
-    return clean_lang, raw_lang, lang_slug
+    return clean_lang, raw_lang, lang_slug, is_forced, is_sdh
 
 def determine_hf_sub_path(dest_remote_path: str, target_folder: str, lang_slug: str) -> str:
     """
@@ -224,7 +237,7 @@ def save_subtitles_state(state: dict, primary_path: str = "subtitles.json"):
             with open(p, "w", encoding="utf-8") as f:
                 f.write(json_bytes)
         except Exception as e:
-            print(f"⚠️ Failed to save subtitles state to {p}: {e}", flush=True)
+            print(f"   [SUB] [WARN] Failed to save subtitles state to {p}: {e}", flush=True)
 
 def extract_and_upload_subtitles(
     local_video_path: Path,
@@ -235,8 +248,8 @@ def extract_and_upload_subtitles(
     upload_fn
 ) -> list[dict]:
     """
-    Probe a local video file for subtitle streams, extract with ffmpeg to WebVTT,
-    upload to Hugging Face bucket, and append tracks to subtitles.json.
+    Ultra-efficient subtitle extraction using single-pass ffmpeg demuxing
+    and concurrent parallel uploads to Hugging Face bucket.
     """
     if not local_video_path.exists():
         return []
@@ -258,36 +271,37 @@ def extract_and_upload_subtitles(
             return []
         data = json.loads(res.stdout)
     except Exception as e:
-        print(f"   ⚠️ ffprobe failed for {local_video_path.name}: {e}", flush=True)
+        print(f"   [SUB] [WARN] ffprobe failed for {local_video_path.name}: {e}", flush=True)
         return []
 
     streams = data.get("streams", [])
     if not streams:
         return []
 
-    print(f"   🔍 Found {len(streams)} embedded subtitle stream(s) in {local_video_path.name}", flush=True)
+    print(f"   [SUB] Probing found {len(streams)} embedded subtitle stream(s) in {local_video_path.name}", flush=True)
 
-    extracted_tracks = []
-    temp_dir = Path(tempfile.mkdtemp(prefix="tenbit_subs_"))
+    plan = []
     used_slugs = set()
+    temp_dir = Path(tempfile.mkdtemp(prefix="tenbit_subs_"))
 
     try:
         for s in streams:
             stream_idx = s.get("index")
             codec = (s.get("codec_name") or "").lower()
             tags = s.get("tags") or {}
+            disp = s.get("disposition") or {}
             raw_lang_code = tags.get("language") or ""
             title = tags.get("title") or ""
 
             if codec in BITMAP_SUB_CODECS:
-                print(f"   ℹ️ Stream #{stream_idx} is bitmap ({codec}) — skipped for text extraction", flush=True)
+                print(f"   [SUB] Stream #{stream_idx} is bitmap ({codec}) — skipping text conversion", flush=True)
                 continue
 
             if codec not in TEXT_SUB_CODECS:
-                print(f"   ℹ️ Stream #{stream_idx} has unsupported codec ({codec}) — skipped", flush=True)
+                print(f"   [SUB] Stream #{stream_idx} has unsupported codec ({codec}) — skipping", flush=True)
                 continue
 
-            clean_lang, raw_lang, lang_slug = normalize_language(raw_lang_code, title)
+            clean_lang, raw_lang, lang_slug, is_forced, is_sdh = normalize_language(raw_lang_code, title, disp)
 
             # Avoid collision if multiple tracks share the same slug
             base_slug = lang_slug
@@ -298,40 +312,92 @@ def extract_and_upload_subtitles(
             used_slugs.add(lang_slug)
 
             temp_vtt = temp_dir / f"stream_{stream_idx}_{lang_slug}.vtt"
-
-            ffmpeg_cmd = [
-                "ffmpeg", "-y", "-v", "error",
-                "-i", str(local_video_path),
-                "-map", f"0:{stream_idx}",
-                "-c:s", "webvtt",
-                str(temp_vtt)
-            ]
-
-            ff_res = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
-            if ff_res.returncode != 0 or not temp_vtt.exists() or temp_vtt.stat().st_size < 10:
-                print(f"   ⚠️ Extraction failed for stream #{stream_idx} ({raw_lang})", flush=True)
-                continue
-
-            file_size = temp_vtt.stat().st_size
             hf_dest = determine_hf_sub_path(dest_remote_path, target_folder, lang_slug)
 
-            print(f"   💬 Extracted [{clean_lang}] -> {hf_dest} ({file_size} bytes)", flush=True)
+            plan.append({
+                "stream_idx": stream_idx,
+                "clean_lang": clean_lang,
+                "raw_lang": raw_lang,
+                "lang_slug": lang_slug,
+                "is_forced": is_forced,
+                "is_sdh": is_sdh,
+                "temp_vtt": temp_vtt,
+                "hf_dest": hf_dest
+            })
 
-            # Upload to Hugging Face bucket
-            up_ok = upload_fn(str(temp_vtt), hf_dest, bucket, token)
-            if up_ok:
+        if not plan:
+            return []
+
+        # SINGLE-PASS ffmpeg extraction for all subtitle streams at once!
+        # -vn -an prevents video/audio demuxing & decoding overhead
+        batch_cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(local_video_path), "-vn", "-an"]
+        for item in plan:
+            batch_cmd.extend(["-map", f"0:{item['stream_idx']}", "-c:s", "webvtt", str(item["temp_vtt"])])
+
+        t0 = time.time()
+        ff_res = subprocess.run(batch_cmd, capture_output=True, text=True, timeout=180)
+        batch_duration = max(time.time() - t0, 0.001)
+
+        # Fallback to per-stream if batch ffmpeg fails
+        if ff_res.returncode != 0:
+            print(f"   [SUB] [WARN] Batch extraction returned {ff_res.returncode}, attempting per-stream fallback...", flush=True)
+            for item in plan:
+                single_cmd = [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-i", str(local_video_path),
+                    "-vn", "-an",
+                    "-map", f"0:{item['stream_idx']}",
+                    "-c:s", "webvtt",
+                    str(item["temp_vtt"])
+                ]
+                subprocess.run(single_cmd, capture_output=True, text=True, timeout=60)
+        else:
+            print(f"   [SUB] Single-pass demuxed {len(plan)} track(s) in {batch_duration:.2f}s", flush=True)
+
+        # Filter successfully extracted files
+        valid_items = []
+        for item in plan:
+            tv = item["temp_vtt"]
+            if tv.exists() and tv.stat().st_size >= 10:
+                item["file_size"] = tv.stat().st_size
+                valid_items.append(item)
+            else:
+                print(f"   [SUB] [WARN] Empty or failed extraction for #{item['stream_idx']} ({item['raw_lang']})", flush=True)
+
+        if not valid_items:
+            return []
+
+        # Concurrent upload using thread pool for maximum speed
+        from concurrent.futures import ThreadPoolExecutor
+
+        extracted_tracks = []
+
+        def do_upload(item):
+            print(f"   [SUB] Extracted [{item['clean_lang']}] -> {item['hf_dest']} ({item['file_size']} B)", flush=True)
+            ok = upload_fn(str(item["temp_vtt"]), item["hf_dest"], bucket, token)
+            if ok:
                 now_iso = datetime.now(timezone.utc).isoformat()
-                extracted_tracks.append({
-                    "language_raw": raw_lang,
-                    "language_clean": clean_lang,
-                    "hf_path": hf_dest,
+                return {
+                    "language_raw": item["raw_lang"],
+                    "language_clean": item["clean_lang"],
+                    "hf_path": item["hf_dest"],
                     "vidara_url": "",
                     "byse_uploaded": False,
-                    "file_size": file_size,
+                    "file_size": item["file_size"],
+                    "is_forced": item["is_forced"],
+                    "is_sdh": item["is_sdh"],
                     "synced_at": now_iso
-                })
+                }
             else:
-                print(f"   ❌ Failed to upload subtitle to HF: {hf_dest}", flush=True)
+                print(f"   [SUB] [ERROR] Failed to upload {item['hf_dest']} to HF", flush=True)
+                return None
+
+        max_workers = min(len(valid_items), 4)
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            results = list(executor.map(do_upload, valid_items))
+            for r in results:
+                if r:
+                    extracted_tracks.append(r)
 
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
@@ -342,7 +408,6 @@ def extract_and_upload_subtitles(
 
         existing_entry = state["streams"].get(stream_key)
         if existing_entry:
-            # Merge tracks without duplicates
             existing_tracks = existing_entry.get("tracks", [])
             seen_hf = {t["hf_path"] for t in existing_tracks}
             for t in extracted_tracks:
@@ -360,6 +425,6 @@ def extract_and_upload_subtitles(
             }
 
         save_subtitles_state(state, state_path)
-        print(f"   ✅ Recorded {len(extracted_tracks)} subtitle track(s) in subtitles.json for deferred provider linking!", flush=True)
+        print(f"   [SUB] [OK] Recorded {len(extracted_tracks)} subtitle track(s) in subtitles.json for deferred provider linking!", flush=True)
 
     return extracted_tracks

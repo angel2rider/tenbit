@@ -5,6 +5,7 @@ import type { MovieView, TvShowView } from '../types';
 import { bustArtwork, formatBytes, formatResolution } from '../lib/format';
 import { parseHash, updateUrlQueryParam } from '../lib/router';
 import RemoteIngestModal from './RemoteIngestModal';
+import { CloudDownloadIcon, FilmIcon, TvIcon, StarIcon } from './Icons';
 
 export default function Movies({
   onOpen,
@@ -199,7 +200,7 @@ export default function Movies({
             className="flex items-center gap-2 rounded-xl border border-accent/40 bg-accent/15 px-3.5 py-2 text-xs font-semibold text-accent-light shadow-sm transition-all hover:bg-accent/25 active:scale-95"
             title="Ingest media files or season archives directly from the cloud using GitHub Actions runners"
           >
-            <span>📥</span>
+            <CloudDownloadIcon className="h-4 w-4" />
             <span>Remote Ingest</span>
           </button>
         </div>
@@ -233,7 +234,7 @@ export default function Movies({
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-gradient-to-br from-surface-300 to-surface-500">
-                      <span className="text-3xl">🎬</span>
+                      <FilmIcon className="h-10 w-10 text-warm-subtle/40" />
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
@@ -267,10 +268,18 @@ export default function Movies({
                 {/* Info */}
                 <div onClick={() => onOpen(m.id)} className="cursor-pointer p-3">
                   <p className="truncate text-sm font-semibold text-warm">{m.title}</p>
-                  <p className="mt-0.5 text-xs text-warm-subtle">
-                    {m.year > 0 ? `${m.year} · ` : ''}
-                    {formatResolution(m.resolution)}
-                    {m.rating ? ` · ⭐ ${m.rating.toFixed(1)}` : ''}
+                  <p className="mt-0.5 text-xs text-warm-subtle flex items-center gap-1">
+                    <span>
+                      {m.year > 0 ? `${m.year} · ` : ''}
+                      {formatResolution(m.resolution)}
+                    </span>
+                    {m.rating ? (
+                      <span className="inline-flex items-center gap-0.5 text-amber-400">
+                        <span>·</span>
+                        <StarIcon className="h-3 w-3 inline fill-amber-400" />
+                        <span>{m.rating.toFixed(1)}</span>
+                      </span>
+                    ) : null}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {m.badges.slice(0, 3).map((b) => (
@@ -315,7 +324,7 @@ export default function Movies({
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center bg-gradient-to-br from-surface-300 to-surface-500">
-                        <span className="text-3xl">📺</span>
+                        <TvIcon className="h-10 w-10 text-warm-subtle/40" />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
@@ -351,10 +360,18 @@ export default function Movies({
                   {/* Info */}
                   <div onClick={() => onOpenShow?.(s.id)} className="cursor-pointer p-3">
                     <p className="truncate text-sm font-semibold text-warm">{s.title}</p>
-                    <p className="mt-0.5 text-xs text-warm-subtle">
-                      {s.firstAirYear > 0 ? `${s.firstAirYear} · ` : ''}
-                      {s.seasons.length} Season{s.seasons.length === 1 ? '' : 's'}
-                      {s.rating ? ` · ⭐ ${s.rating.toFixed(1)}` : ''}
+                    <p className="mt-0.5 text-xs text-warm-subtle flex items-center gap-1">
+                      <span>
+                        {s.firstAirYear > 0 ? `${s.firstAirYear} · ` : ''}
+                        {s.seasons.length} Season{s.seasons.length === 1 ? '' : 's'}
+                      </span>
+                      {s.rating ? (
+                        <span className="inline-flex items-center gap-0.5 text-amber-400">
+                          <span>·</span>
+                          <StarIcon className="h-3 w-3 inline fill-amber-400" />
+                          <span>{s.rating.toFixed(1)}</span>
+                        </span>
+                      ) : null}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1">
                       <span className="chip !text-[9px] !bg-purple-500/10 !text-purple-300 !border-purple-500/20">

@@ -205,7 +205,7 @@ pub fn read_manifest(path: &str) -> Result<Manifest> {
 
 /// Validate manifest and detect issues
 pub async fn run_validate(_repair: bool) -> Result<()> {
-    println!("{}", "🔍 Validating manifest...".bright_cyan().bold());
+    println!("{}", "Validating manifest...".bright_cyan().bold());
     println!();
 
     let manifest = read_manifest("manifest.json")?;
@@ -314,7 +314,7 @@ pub async fn run_inspect(movie_id: &str) -> Result<()> {
 
     println!(
         "{} {} ({})",
-        "🎬".bright_cyan(),
+        "[FILM]".bright_cyan(),
         movie.title.bright_white().bold(),
         movie.year.to_string().bright_yellow()
     );
@@ -389,7 +389,7 @@ pub async fn run_inspect(movie_id: &str) -> Result<()> {
 
     if let Some(rating) = &movie.rating {
         println!(
-            "  {} ⭐ {:.1}",
+            "  {} Rating: {:.1}",
             "Rating:".bright_black(),
             rating
         );
