@@ -25,10 +25,10 @@ jobs:
 
       - name: Mirror Primary HF Bucket to Backup Bucket
         env:
-          HF_BACKUP_TOKEN: ${{ secrets.HF_BACKUP_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_BACKUP_TOKEN }}
         run: |
           echo "Mirroring Angelrider/test to sacreblue/tenbit-bkp..."
-          hf cp --token "$HF_BACKUP_TOKEN" hf://buckets/Angelrider/test hf://buckets/sacreblue/tenbit-bkp/
+          hf cp hf://buckets/Angelrider/test hf://buckets/sacreblue/tenbit-bkp/
           echo "Bucket mirror completed successfully."
 
       - name: Connect to VPS & Download State Files
@@ -54,8 +54,8 @@ jobs:
           git config user.name "tenbit-backup-bot"
           git config user.email "bot@tenbit.local"
 
-          # Only commit if files actually changed
-          git add state/*.json
+          # Only commit if files actually changed (force add to bypass .gitignore)
+          git add -f state/*.json
           if git diff --cached --quiet; then
             echo "No state changes detected. Backup is up to date."
           else
