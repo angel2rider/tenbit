@@ -1,0 +1,115 @@
+name: Remux Media Stream (Fix Corrupted Codecs)
+
+on:
+  workflow_dispatch:
+    inputs:
+      stream_path:
+        description: 'Stream path in HF bucket'
+        required: true
+        default: 'movies/Sarvam.Maya.2025.1080p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv'
+        type: string
+      map_args:
+        description: 'FFmpeg stream mapping arguments'
+        required: true
+        default: '-map 0:v:0 -map 0:1 -map 0:3 -map 0:4 -map 0:6 -map 0:7 -map 0:s?'
+        type: string
+      movie_title:
+        description: 'Movie title for VPS catalog and Byse queue'
+        required: false
+        default: 'Sarvam Maya'
+        type: string
+      queue_byse:
+        description: 'Queue remote upload on Byse after remux'
+        required: false
+        default: true
+        type: boolean
+      resync_vps:
+        description: 'Trigger tenbit sync on the VPS after upload'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  remux-stream:
+    name: Remux & Fix Media Stream
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free Runner Disk Space (Expand to ~45GB SSD)
+        run: |
+          echo "Cleaning runner runtimes to maximize SSD storage..."
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Ingest Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 ffmpeg
+          pip install --upgrade huggingface_hub requests
+
+      - name: Fetch Existing Subtitles State from VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
+            mkdir -p ~/.ssh
+            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+            scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json" ./subtitles.json 2>/dev/null || echo "No existing subtitles.json on VPS"
+          fi
+
+      - name: Execute Stream Remux Pipeline
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          STREAM_SIGNING_SECRET: ${{ secrets.STREAM_SIGNING_SECRET }}
+          STREAM_PATH: ${{ inputs.stream_path }}
+          MAP_ARGS: ${{ inputs.map_args }}
+        run: |
+          python3 scripts/remux_stream.py
+
+      - name: Resync VPS Catalog & Queue Byse Upload
+        if: ${{ inputs.resync_vps || inputs.queue_byse }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          MOVIE_TITLE: ${{ inputs.movie_title }}
+          QUEUE_BYSE: ${{ inputs.queue_byse }}
+        run: |
+          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
+            mkdir -p ~/.ssh
+            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+            # Sync updated subtitles.json if created
+            if [ -f "subtitles.json" ]; then
+              scp -i ~/.ssh/id_rsa ./subtitles.json "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json" || true
+            fi
+
+            # Resync VPS catalog
+            echo "Running tenbit sync on VPS..."
+            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "/opt/tenbit/tenbit sync"
+
+            # Queue remote upload on Byse if requested
+            if [ "$QUEUE_BYSE" = "true" ] && [ -n "$MOVIE_TITLE" ]; then
+              echo "Queueing Byse remote upload for: $MOVIE_TITLE"
+              ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "/opt/tenbit/tenbit byse upload \"$MOVIE_TITLE\""
+            fi
+          fi
