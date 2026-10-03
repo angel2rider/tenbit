@@ -1,18 +1,10 @@
 {
   "version": 1,
-<<<<<<< Updated upstream
-  "generated_at": "2026-09-22T15:59:53.339192104+00:00",
-  "total_movies": 62,
+  "generated_at": "2026-10-03T05:30:18.973228874+00:00",
+  "total_movies": 64,
   "total_shows": 7,
   "total_episodes": 580,
-  "total_size": 1679152026168,
-=======
-  "generated_at": "2026-09-30T08:22:03.839130955+00:00",
-  "total_movies": 63,
-  "total_shows": 7,
-  "total_episodes": 580,
-  "total_size": 1692970103949,
->>>>>>> Stashed changes
+  "total_size": 1719544581133,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -1547,6 +1539,249 @@
             "Atmos",
             "HEVC",
             "IMAX"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "movies/Bethlehem.Kudumba.Unit.2026.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv",
+      "title": "Bethlehem Kudumba Unit",
+      "year": 2026,
+      "duration": 9313,
+      "resolution": "1920x1080",
+      "codec": "hevc",
+      "bitrate": 5218177,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "matroska,webm",
+      "fileSize": 6074793021,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "eac3",
+          "language": "mal",
+          "channels": 6,
+          "bitrate": 768000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "eac3",
+          "language": "hin",
+          "channels": 6,
+          "bitrate": 192000,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "eac3",
+          "language": "kan",
+          "channels": 6,
+          "bitrate": 192000,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "eac3",
+          "language": "tam",
+          "channels": 6,
+          "bitrate": 192000,
+          "isDefault": false
+        },
+        {
+          "index": 4,
+          "codec": "eac3",
+          "language": "tel",
+          "channels": 6,
+          "bitrate": 192000,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [
+        {
+          "index": 0,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        },
+        {
+          "index": 1,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        }
+      ],
+      "stream": "movies/Bethlehem.Kudumba.Unit.2026.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": 1508168,
+      "overview": "Ashley's homecoming from abroad takes an emotional turn when a wedding next door stirs memories of her first love, Justin.",
+      "genres": [
+        "Romance",
+        "Comedy",
+        "Drama"
+      ],
+      "rating": 8.714,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/uaSZiH6yoGaVJcqzKtrfSkqDuHX.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/84AWZojNIyMdp5Wf3ebRCKnnhvw.jpg",
+      "badges": [
+        "1080p",
+        "4K",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "1080p-b808",
+          "label": "1080p SDR",
+          "stream": "movies/Bethlehem.Kudumba.Unit.2026.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv",
+          "resolution": "1920x1080",
+          "codec": "hevc",
+          "bitrate": 5218177,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 6074793021,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 768000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "kan",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "1080p",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "2160p-85fa",
+          "label": "4K SDR",
+          "stream": "movies/Bethlehem.Kudumba.Unit.2026.2160p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv",
+          "resolution": "3840x2160",
+          "codec": "hevc",
+          "bitrate": 13061723,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 15205936286,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 768000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "kan",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "HEVC"
           ]
         }
       ]
@@ -9370,7 +9605,7 @@
       "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-      "fileSize": 13473297287,
+      "fileSize": 18767045164,
       "audioTracks": [
         {
           "index": 0,
@@ -9459,6 +9694,7 @@
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/mgLY1aQayVX6dQ2DiylLAhjEG8w.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/6Zn4PaLwLHFJ2bw7s6B10fHiuAD.jpg",
       "badges": [
+        "1080p",
         "4K",
         "HEVC"
       ],
@@ -9551,6 +9787,97 @@
           ],
           "badges": [
             "4K",
+            "HEVC"
+          ]
+        },
+        {
+          "id": "1080p-13d2",
+          "label": "1080p SDR",
+          "stream": "movies/Sarvam.Maya.2025.1080p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv",
+          "resolution": "1920x1080",
+          "codec": "hevc",
+          "bitrate": 4785836,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 5293747877,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "mal",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "ben",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "eac3",
+              "language": "kan",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "aac",
+              "language": "mar",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": false
+            },
+            {
+              "index": 5,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            },
+            {
+              "index": 6,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "1080p",
             "HEVC"
           ]
         }

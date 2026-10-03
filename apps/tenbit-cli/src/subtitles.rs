@@ -275,7 +275,10 @@ pub fn build_byse_embed_url(base_embed_url_or_code: &str, tracks: &[SubtitleTrac
 
         match best_by_lang.get(&lang) {
             Some(existing) => {
-                if track_priority(&track.language_raw) > track_priority(&existing.language_raw) {
+                let new_prio = track_priority(&track.language_raw);
+                let existing_prio = track_priority(&existing.language_raw);
+                // Prefer higher score, or larger file size on tie (full dialogue over tiny forced tracks)
+                if new_prio > existing_prio || (new_prio == existing_prio && track.file_size > existing.file_size) {
                     best_by_lang.insert(lang, track);
                 }
             }
@@ -651,7 +654,30 @@ pub async fn run_subtitles_sync(
                 }
                 let eligible_byse_indices: HashSet<usize> = best_by_lang.values().map(|(idx, _)| *idx).collect();
 
+                // Disambiguate duplicate language slugs across tracks (e.g. multiple "English (COM)")
+                let mut slug_counts: HashMap<String, usize> = HashMap::new();
+                for t in &tracks {
+                    let s = slugify_language(&t.language);
+                    *slug_counts.entry(s).or_default() += 1;
+                }
+                let mut slug_seen: HashMap<String, usize> = HashMap::new();
+                let track_slugs: Vec<String> = tracks.iter().map(|t| {
+                    let base = slugify_language(&t.language);
+                    if slug_counts.get(&base).copied().unwrap_or(0) > 1 {
+                        let count = slug_seen.entry(base.clone()).or_insert(0);
+                        *count += 1;
+                        if *count == 1 {
+                            base
+                        } else {
+                            format!("{}-{}", base, count)
+                        }
+                    } else {
+                        base
+                    }
+                }).collect();
+
                 // 3. Download all tracks in parallel
+                let track_slugs = std::sync::Arc::new(track_slugs);
                 let track_futures = tracks.into_iter().enumerate().map(|(idx, track)| {
                     let http = http.clone();
                     let temp_dir = temp_dir.clone();
@@ -661,10 +687,11 @@ pub async fn run_subtitles_sync(
                     let byse_client = byse_client.clone();
                     let byse_file_code = byse_file_code.clone();
                     let should_byse_upload = eligible_byse_indices.contains(&idx);
+                    let track_slugs = track_slugs.clone();
 
                     async move {
                         let raw_lang = track.language.clone();
-                        let lang_slug = slugify_language(&raw_lang);
+                        let lang_slug = track_slugs.get(idx).cloned().unwrap_or_else(|| slugify_language(&raw_lang));
                         let hf_path = determine_hf_sub_path(manifest.as_deref(), &stream, &lang_slug);
                         let clean_lang = clean_byse_language(&raw_lang);
                         let temp_file = temp_dir.join(format!("{}_{}_{}.vtt", vidara_file_code, idx, lang_slug));
