@@ -1,3 +1,5 @@
+//! Tenbit CLI — personal movie and show library manager.
+
 mod hf;
 mod probe;
 mod tmdb;
