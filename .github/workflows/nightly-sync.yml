@@ -6,6 +6,9 @@ on:
     - cron: '0 3 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   backup-and-health:
     name: VPS Health Check, State Redundancy & Bucket Mirror
