@@ -619,6 +619,8 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 
 pub async fn push_to_kv(state: &ByseState) -> Result<()> {
     let json = serde_json::to_vec(state).context("Failed to serialize Byse state")?;
+    // Push to 'byse_v2' key (high performance edge key)
+    let _ = crate::scanner::push_kv_value("byse_v2", &json).await;
     // Push to 'byse' key
     let _ = crate::scanner::push_kv_value("byse", &json).await;
     // Also push to 'vidmoly' key for 100% backwards compatibility with existing clients
