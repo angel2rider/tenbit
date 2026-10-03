@@ -54,8 +54,8 @@ jobs:
       - name: Install Ingest Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y aria2 p7zip-full unrar
-          pip install --upgrade huggingface_hub remotezip requests
+          sudo apt-get install -y aria2 p7zip-full unrar ffmpeg
+          pip install --upgrade "huggingface_hub[cli]" remotezip requests
 
       - name: Fetch Existing Subtitles State from VPS
         env:

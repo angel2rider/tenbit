@@ -142,6 +142,8 @@ def extract_subs_from_video(local_path: str, dest_remote_path: str, target_folde
         )
         if tracks:
             print(f"[SUB] [OK] Extracted {len(tracks)} subtitle track(s) -> uploaded to HF for deferred provider linking", flush=True)
+        elif shutil.which("ffprobe") is None or shutil.which("ffmpeg") is None:
+            print(f"[SUB] [WARN] Subtitle extraction skipped: ffprobe/ffmpeg is not installed in the environment", flush=True)
         else:
             print(f"[SUB] [INFO] No text-based embedded subtitles found in {local_p.name}", flush=True)
     except Exception as e:

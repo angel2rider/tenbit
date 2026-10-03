@@ -257,6 +257,14 @@ def extract_and_upload_subtitles(
     if local_video_path.suffix.lower() not in VIDEO_EXTENSIONS:
         return []
 
+    if shutil.which("ffprobe") is None:
+        print(f"   [SUB] [ERROR] ffprobe binary not found in PATH! Make sure ffmpeg is installed.", flush=True)
+        return []
+
+    if shutil.which("ffmpeg") is None:
+        print(f"   [SUB] [ERROR] ffmpeg binary not found in PATH! Make sure ffmpeg is installed.", flush=True)
+        return []
+
     probe_cmd = [
         "ffprobe", "-v", "error",
         "-select_streams", "s",
