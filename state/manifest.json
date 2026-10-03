@@ -1,18 +1,10 @@
 {
   "version": 1,
-<<<<<<< Updated upstream
-  "generated_at": "2026-10-03T05:30:18.973228874+00:00",
-  "total_movies": 64,
-  "total_shows": 7,
-  "total_episodes": 580,
-  "total_size": 1719544581133,
-=======
-  "generated_at": "2026-10-03T13:59:49.535468759+00:00",
+  "generated_at": "2026-10-03T14:01:10.949425604+00:00",
   "total_movies": 64,
   "total_shows": 7,
   "total_episodes": 580,
   "total_size": 1719124193407,
->>>>>>> Stashed changes
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -9622,11 +9614,7 @@
       "hdr": false,
       "dolbyVision": false,
       "container": "matroska,webm",
-<<<<<<< Updated upstream
-      "fileSize": 18767045164,
-=======
       "fileSize": 18346657438,
->>>>>>> Stashed changes
       "audioTracks": [
         {
           "index": 0,
@@ -9817,20 +9805,12 @@
           "stream": "movies/Sarvam.Maya.2025.1080p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv",
           "resolution": "1920x1080",
           "codec": "hevc",
-<<<<<<< Updated upstream
-          "bitrate": 4785836,
-=======
           "bitrate": 4405783,
->>>>>>> Stashed changes
           "fps": 24.0,
           "hdr": false,
           "dolbyVision": false,
           "container": "matroska,webm",
-<<<<<<< Updated upstream
-          "fileSize": 5293747877,
-=======
           "fileSize": 4873360151,
->>>>>>> Stashed changes
           "audioTracks": [
             {
               "index": 0,
@@ -9842,17 +9822,6 @@
             },
             {
               "index": 1,
-<<<<<<< Updated upstream
-              "codec": "aac",
-              "language": "ben",
-              "channels": 2,
-              "bitrate": null,
-              "isDefault": false
-            },
-            {
-              "index": 2,
-=======
->>>>>>> Stashed changes
               "codec": "eac3",
               "language": "hin",
               "channels": 6,
@@ -9860,11 +9829,7 @@
               "isDefault": false
             },
             {
-<<<<<<< Updated upstream
-              "index": 3,
-=======
               "index": 2,
->>>>>>> Stashed changes
               "codec": "eac3",
               "language": "kan",
               "channels": 6,
@@ -9872,19 +9837,7 @@
               "isDefault": false
             },
             {
-<<<<<<< Updated upstream
-              "index": 4,
-              "codec": "aac",
-              "language": "mar",
-              "channels": 2,
-              "bitrate": null,
-              "isDefault": false
-            },
-            {
-              "index": 5,
-=======
               "index": 3,
->>>>>>> Stashed changes
               "codec": "eac3",
               "language": "tam",
               "channels": 6,
@@ -9892,11 +9845,7 @@
               "isDefault": false
             },
             {
-<<<<<<< Updated upstream
-              "index": 6,
-=======
               "index": 4,
->>>>>>> Stashed changes
               "codec": "eac3",
               "language": "tel",
               "channels": 6,
@@ -9909,11 +9858,7 @@
               "index": 0,
               "language": "eng",
               "codec": "subrip",
-<<<<<<< Updated upstream
-              "isDefault": false,
-=======
               "isDefault": true,
->>>>>>> Stashed changes
               "forced": false
             },
             {
