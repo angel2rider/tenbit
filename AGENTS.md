@@ -1,8 +1,8 @@
 # Tenbit Agent Guidelines
 
-## 1. Automatic GitHub Updates
-- **Always update the GitHub repository (`origin/main`) every time changes are made.**
-- Before ending a turn or after finishing a feature/fix, stage relevant files, commit with a concise, meaningful message, and push to `origin/main`.
+## 1. Automatic GitHub & Codeberg Updates
+- **Always update both GitHub (`origin/main`) and Codeberg (`codeberg/main`) every time changes are made.**
+- Before ending a turn or after finishing a feature/fix, stage relevant files, commit with a concise, meaningful message, and push to both `origin main` and `codeberg main`.
 - Never commit credentials, session tokens, or temporary scratch files (ensure `.gitignore` rules are respected).
 
 ## 2. Compilation & VPS Deployment
