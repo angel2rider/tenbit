@@ -8,11 +8,28 @@ on:
 
 jobs:
   backup-and-health:
-    name: VPS Health Check & State Redundancy
+    name: VPS Health Check, State Redundancy & Bucket Mirror
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Hugging Face CLI
+        run: |
+          pip install --upgrade huggingface_hub
+
+      - name: Mirror Primary HF Bucket to Backup Bucket
+        env:
+          HF_BACKUP_TOKEN: ${{ secrets.HF_BACKUP_TOKEN }}
+        run: |
+          echo "Mirroring Angelrider/test to sacreblue/tenbit-bkp..."
+          hf cp --token "$HF_BACKUP_TOKEN" hf://buckets/Angelrider/test hf://buckets/sacreblue/tenbit-bkp/
+          echo "Bucket mirror completed successfully."
 
       - name: Connect to VPS & Download State Files
         env:
@@ -25,10 +42,10 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          echo "🩺 Checking service status on VPS..."
+          echo "Checking service status on VPS..."
           ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "systemctl is-active tenbit.service"
 
-          echo "📥 Pulling state files from VPS..."
+          echo "Pulling state files from VPS..."
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/*.json" state/ || true
           ls -lh state/
 
@@ -40,9 +57,9 @@ jobs:
           # Only commit if files actually changed
           git add state/*.json
           if git diff --cached --quiet; then
-            echo "ℹ️ No state changes detected. Backup is up to date."
+            echo "No state changes detected. Backup is up to date."
           else
             git commit -m "chore(backup): automated nightly state snapshot [skip ci]"
             git push origin HEAD:state-backups --force
-            echo "✅ State snapshot pushed to state-backups branch."
+            echo "State snapshot pushed to state-backups branch."
           fi
