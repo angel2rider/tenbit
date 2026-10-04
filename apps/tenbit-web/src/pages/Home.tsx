@@ -256,7 +256,7 @@ export default function Home() {
           {/* Left arrow button */}
           <button
             onClick={() => paginate(-1)}
-            className="absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none"
+            className="hidden sm:flex absolute left-3 sm:left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none opacity-60 hover:opacity-100"
             style={{
               backgroundColor: 'rgba(12, 10, 9, 0.55)',
               backdropFilter: 'blur(16px)',
@@ -294,7 +294,7 @@ export default function Home() {
           {/* Right arrow button */}
           <button
             onClick={() => paginate(1)}
-            className="absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none"
+            className="hidden sm:flex absolute right-3 sm:right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none opacity-60 hover:opacity-100"
             style={{
               backgroundColor: 'rgba(12, 10, 9, 0.55)',
               backdropFilter: 'blur(16px)',

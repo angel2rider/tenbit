@@ -107,13 +107,13 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
 
           {/* Top-right Age Rating badge */}
           {movie.contentRating && (
-            <div className="absolute top-2.5 right-2.5 pointer-events-none">
+            <div className="absolute top-2.5 right-2.5 pointer-events-none z-10">
               <RatingBadge rating={movie.contentRating} size="xs" />
             </div>
           )}
 
           {/* Top badges — only premium ones */}
-          <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 pointer-events-none">
+          <div className="absolute top-2.5 left-2.5 max-w-[60%] flex flex-wrap gap-1.5 pointer-events-none">
             {PREMIUM_BADGES.filter(b => movie.badges.includes(b)).slice(0, 3).map((badge) => {
               let className = '';
               if (badge === '4K') className = 'badge-4k';
@@ -140,26 +140,20 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
           >
             {movie.title}
           </h3>
-          <div className="flex items-center gap-2 text-xs mt-1.5 transition-all duration-400"
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1.5 whitespace-nowrap overflow-hidden text-ellipsis transition-all duration-400"
             style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)' }}
             onMouseEnter={(e) => e.currentTarget.style.color = 'rgba(200, 148, 92, 0.3)'}
             onMouseLeave={(e) => e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)'}
           >
-            <span>{movie.year}</span>
-            {movie.contentRating && (
-              <>
-                <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
-                <RatingBadge rating={movie.contentRating} size="xs" />
-              </>
-            )}
+            <span className="shrink-0">{movie.year}</span>
             {movie.genres && movie.genres.length > 0 && (
               <>
-                <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
+                <span className="shrink-0" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
                 <span className="truncate">{movie.genres[0]}</span>
               </>
             )}
-            <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
-            <span className="font-mono">{formatFileSize(movie.fileSize)}</span>
+            <span className="shrink-0" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
+            <span className="font-mono shrink-0">{formatFileSize(movie.fileSize)}</span>
           </div>
         </div>
       </Link>

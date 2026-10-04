@@ -285,7 +285,7 @@ export default function Movies({
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {m.contentRating && (
-                      <span className="chip !text-[9px] !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold">
+                      <span className="chip !text-[9px] !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold whitespace-nowrap shrink-0">
                         {m.contentRating}
                       </span>
                     )}
@@ -385,7 +385,7 @@ export default function Movies({
                         {epCount} Episodes
                       </span>
                       {s.contentRating && (
-                        <span className="chip !text-[9px] !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold">
+                        <span className="chip !text-[9px] !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold whitespace-nowrap shrink-0">
                           {s.contentRating}
                         </span>
                       )}

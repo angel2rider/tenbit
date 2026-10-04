@@ -57,11 +57,11 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
           <div className="card-gloss" />
 
           {/* TV Tag & Age Rating top-right */}
-          <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 pointer-events-none">
+          <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 pointer-events-none z-10">
             {show.contentRating && (
               <RatingBadge rating={show.contentRating} size="xs" />
             )}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase backdrop-blur-md bg-black/60 text-[#c8945c] border border-[#c8945c]/20">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase backdrop-blur-md bg-black/60 text-[#c8945c] border border-[#c8945c]/20 whitespace-nowrap shrink-0 leading-none">
               SERIES
             </span>
           </div>
@@ -102,7 +102,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
           </div>
 
           {/* Top badges — premium ones */}
-          <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 pointer-events-none">
+          <div className="absolute top-2.5 left-2.5 max-w-[55%] flex flex-wrap gap-1.5 pointer-events-none">
             {PREMIUM_BADGES.filter((b) => show.badges?.includes(b))
               .slice(0, 3)
               .map((badge) => {
@@ -130,23 +130,17 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
             {show.title}
           </h3>
           <div
-            className="flex items-center gap-2 text-xs mt-1.5 text-white/40"
+            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1.5 whitespace-nowrap overflow-hidden text-ellipsis text-white/40"
           >
-            <span>{show.firstAirYear || ''}</span>
-            {show.contentRating && (
-              <>
-                <span className="text-white/20">•</span>
-                <RatingBadge rating={show.contentRating} size="xs" />
-              </>
-            )}
+            <span className="shrink-0">{show.firstAirYear || ''}</span>
             {show.genres && show.genres.length > 0 && (
               <>
-                <span className="text-white/20">•</span>
+                <span className="text-white/20 shrink-0">•</span>
                 <span className="truncate">{show.genres[0]}</span>
               </>
             )}
-            <span className="text-white/20">•</span>
-            <span>{seasonCount}S • {totalEpisodes}EP</span>
+            <span className="text-white/20 shrink-0">•</span>
+            <span className="shrink-0 font-mono text-[11px]">{seasonCount}S • {totalEpisodes}EP</span>
           </div>
         </div>
       </Link>

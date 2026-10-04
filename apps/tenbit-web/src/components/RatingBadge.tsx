@@ -81,10 +81,10 @@ function getRatingConfig(rawRating: string) {
 }
 
 const sizeClasses = {
-  xs: 'text-[9px] px-1 py-0.2 rounded border font-mono font-bold tracking-wider',
-  sm: 'text-[10px] px-1.5 py-0.5 rounded border font-mono font-bold tracking-wider',
-  md: 'text-[11px] px-2 py-0.5 rounded-md border font-mono font-bold tracking-wider',
-  lg: 'text-xs px-2.5 py-1 rounded-md border font-mono font-bold tracking-wider',
+  xs: 'text-[9px] px-1.5 py-[2px] rounded border font-mono font-bold tracking-wider leading-none',
+  sm: 'text-[10px] px-1.5 py-0.5 rounded border font-mono font-bold tracking-wider leading-none',
+  md: 'text-[11px] px-2 py-0.5 rounded-md border font-mono font-bold tracking-wider leading-none',
+  lg: 'text-xs px-2.5 py-1 rounded-md border font-mono font-bold tracking-wider leading-none',
 };
 
 export default function RatingBadge({ rating, size = 'sm', className = '' }: RatingBadgeProps) {
@@ -95,7 +95,7 @@ export default function RatingBadge({ rating, size = 'sm', className = '' }: Rat
   return (
     <span
       title={description}
-      className={`inline-flex items-center justify-center uppercase select-none transition-colors backdrop-blur-sm cursor-help ${sizeClasses[size]} ${style} ${className}`}
+      className={`inline-flex items-center justify-center uppercase select-none transition-colors backdrop-blur-sm cursor-help whitespace-nowrap shrink-0 leading-none ${sizeClasses[size]} ${style} ${className}`}
     >
       {label}
     </span>
