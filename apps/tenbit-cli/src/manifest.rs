@@ -49,6 +49,8 @@ pub struct Movie {
     pub rating: Option<f64>,
     pub tmdbPosterUrl: Option<String>,
     pub tmdbBackdropUrl: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contentRating: Option<String>,
     pub badges: Vec<String>,
     pub versions: Vec<MovieVersion>,
 }
@@ -67,6 +69,8 @@ pub struct TvShow {
     pub rating: Option<f64>,
     pub tmdbPosterUrl: Option<String>,
     pub tmdbBackdropUrl: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contentRating: Option<String>,
     #[serde(default)]
     pub trailer: Option<String>,
     #[serde(default)]

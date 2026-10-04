@@ -4,6 +4,7 @@ import type { Movie } from '../types';
 import { getPosterUrl, getTmdbPosterUrl } from '../lib/api';
 import { formatFileSize, formatDuration } from '../lib/storage';
 import { CINEMATIC_EASE } from '../lib/motion';
+import RatingBadge from './RatingBadge';
 
 interface MovieCardProps {
   movie: Movie;
@@ -104,6 +105,13 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
             </div>
           </div>
 
+          {/* Top-right Age Rating badge */}
+          {movie.contentRating && (
+            <div className="absolute top-2.5 right-2.5 pointer-events-none">
+              <RatingBadge rating={movie.contentRating} size="xs" />
+            </div>
+          )}
+
           {/* Top badges — only premium ones */}
           <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 pointer-events-none">
             {PREMIUM_BADGES.filter(b => movie.badges.includes(b)).slice(0, 3).map((badge) => {
@@ -138,6 +146,12 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
             onMouseLeave={(e) => e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)'}
           >
             <span>{movie.year}</span>
+            {movie.contentRating && (
+              <>
+                <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
+                <RatingBadge rating={movie.contentRating} size="xs" />
+              </>
+            )}
             {movie.genres && movie.genres.length > 0 && (
               <>
                 <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>

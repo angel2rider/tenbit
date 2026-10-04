@@ -4,6 +4,7 @@ import type { Movie, TvShow } from '../types';
 import { getBackdropUrl, getTmdbBackdropUrl } from '../lib/api';
 import { formatDuration, formatBitrate, formatFileSize } from '../lib/storage';
 import Badge from './Badge';
+import RatingBadge from './RatingBadge';
 
 export type FeaturedItem =
   | { type: 'movie'; data: Movie }
@@ -197,6 +198,13 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                       </svg>
                       <span>{data.rating.toFixed(1)}</span>
                     </span>
+                  </>
+                )}
+
+                {data.contentRating && (
+                  <>
+                    <span style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <RatingBadge rating={data.contentRating} size="sm" />
                   </>
                 )}
 

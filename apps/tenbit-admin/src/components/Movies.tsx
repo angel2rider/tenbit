@@ -99,7 +99,8 @@ export default function Movies({
       (m) =>
         m.title.toLowerCase().includes(q) ||
         m.year.toString().includes(q) ||
-        m.id.toLowerCase().includes(q)
+        m.id.toLowerCase().includes(q) ||
+        (m.contentRating && m.contentRating.toLowerCase().includes(q))
     );
   }, [movies, query]);
 
@@ -110,7 +111,8 @@ export default function Movies({
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.firstAirYear.toString().includes(q) ||
-        s.id.toLowerCase().includes(q)
+        s.id.toLowerCase().includes(q) ||
+        (s.contentRating && s.contentRating.toLowerCase().includes(q))
     );
   }, [shows, query]);
 
@@ -282,6 +284,11 @@ export default function Movies({
                     ) : null}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
+                    {m.contentRating && (
+                      <span className="chip !text-[9px] !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold">
+                        {m.contentRating}
+                      </span>
+                    )}
                     {m.badges.slice(0, 3).map((b) => (
                       <span key={b} className="chip !text-[9px]">
                         {b}
@@ -377,6 +384,11 @@ export default function Movies({
                       <span className="chip !text-[9px] !bg-purple-500/10 !text-purple-300 !border-purple-500/20">
                         {epCount} Episodes
                       </span>
+                      {s.contentRating && (
+                        <span className="chip !text-[9px] !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold">
+                          {s.contentRating}
+                        </span>
+                      )}
                       {s.badges.slice(0, 2).map((b) => (
                         <span key={b} className="chip !text-[9px]">
                           {b}

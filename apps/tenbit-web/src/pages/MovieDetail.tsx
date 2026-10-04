@@ -22,6 +22,7 @@ import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../l
 import WebPlayer from '../components/WebPlayer';
 import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
+import RatingBadge from '../components/RatingBadge';
 
 function resolutionLabel(res: string | undefined): string {
   if (!res) return '';
@@ -669,6 +670,12 @@ export default function MovieDetail() {
             >
               {movie.year > 0 && <span className="font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>{movie.year}</span>}
               {movie.duration > 0 && <><span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>/</span><span>{formatDuration(movie.duration)}</span></>}
+              {movie.contentRating && (
+                <>
+                  <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>/</span>
+                  <RatingBadge rating={movie.contentRating} size="md" />
+                </>
+              )}
               {movie.genres && movie.genres.length > 0 && (
                 <><span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>/</span>
                   <span className="truncate">{movie.genres.slice(0, 3).join(', ')}</span>

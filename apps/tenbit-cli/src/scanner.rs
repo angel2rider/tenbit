@@ -271,6 +271,45 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         movie.dolbyVision = movie.versions.iter().any(|v| v.dolbyVision);
     }
 
+    // Backfill content ratings for cached movies if missing
+    if let Some(client) = tmdb.as_ref().as_ref() {
+        let missing_indices: Vec<usize> = reused_movies
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.contentRating.is_none() && m.tmdbId.is_some())
+            .map(|(i, _)| i)
+            .collect();
+
+        if !missing_indices.is_empty() {
+            println!(
+                "    {} Fetching age ratings for {} cached movie(s)...",
+                "✓".bright_green(),
+                missing_indices.len().to_string().bright_yellow()
+            );
+            let mut set = tokio::task::JoinSet::new();
+            let sem = Arc::new(tokio::sync::Semaphore::new(10));
+            for idx in missing_indices {
+                if let Some(tmdb_id) = reused_movies[idx].tmdbId {
+                    let c = client.clone();
+                    let permit = sem.clone();
+                    set.spawn(async move {
+                        let _permit = permit.acquire_owned().await.ok();
+                        let cr = match c.get_movie_details(tmdb_id).await {
+                            Ok(details) => details.content_rating(),
+                            Err(_) => None,
+                        };
+                        (idx, cr)
+                    });
+                }
+            }
+            while let Some(res) = set.join_next().await {
+                if let Ok((idx, Some(cr))) = res {
+                    reused_movies[idx].contentRating = Some(cr);
+                }
+            }
+        }
+    }
+
     // Log TV shows found and their season/episode counts
     for show in &tv_show_folders {
         let ep_count: usize = show.seasons.iter().map(|s| s.episodes.len()).sum();
@@ -1223,6 +1262,7 @@ fn merge_movie_group(mut movies: Vec<Movie>) -> Movie {
             if m.poster.is_some() || m.tmdbPosterUrl.is_some() { score += 5; }
             if m.backdrop.is_some() || m.tmdbBackdropUrl.is_some() { score += 3; }
             if m.rating.is_some() && m.rating.unwrap_or(0.0) > 0.0 { score += 2; }
+            if m.contentRating.is_some() { score += 2; }
             score
         })
         .map(|(i, _)| i)
@@ -1238,6 +1278,9 @@ fn merge_movie_group(mut movies: Vec<Movie>) -> Movie {
         // Carry over a trailer if the best entry doesn't have one
         if best.trailer.is_none() {
             best.trailer = other.trailer.clone();
+        }
+        if best.contentRating.is_none() {
+            best.contentRating = other.contentRating.clone();
         }
     }
 
@@ -1558,6 +1601,7 @@ fn build_movies(
             tmdbBackdropUrl: tmdb
                 .and_then(|t| t.backdrop_path.as_ref())
                 .map(|p| TmdbClient::backdrop_url(p, "w1280")),
+            contentRating: tmdb.and_then(|t| t.content_rating()),
             badges: main.badges.clone(),
             versions,
         };
@@ -1719,7 +1763,7 @@ pub async fn build_tv_shows(
         let mut tmdb_show: Option<crate::tmdb::TmdbTvShowDetails> = None;
 
         // If cached show already has full TMDb metadata, reuse it
-        let (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating) =
+        let (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating, mut content_rating) =
             if let Some(cs) = cached_show.filter(|s| s.tmdbId.is_some() && s.overview.is_some()) {
                 (
                     cs.tmdbId,
@@ -1732,6 +1776,7 @@ pub async fn build_tv_shows(
                     cs.tmdbBackdropUrl.clone(),
                     cs.genres.clone(),
                     cs.rating,
+                    cs.contentRating.clone(),
                 )
             } else {
                 if let Some(client) = tmdb {
@@ -1757,9 +1802,19 @@ pub async fn build_tv_shows(
                 let genres = tmdb_show.as_ref().map(|d| d.genres.iter().map(|g| g.name.clone()).collect());
                 let rating = tmdb_show.as_ref().and_then(|d| d.vote_average);
                 let tmdb_id = tmdb_show.as_ref().map(|d| d.id);
+                let content_rating = tmdb_show.as_ref().and_then(|d| d.content_rating());
 
-                (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating)
+                (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating, content_rating)
             };
+
+        // If cached show was missing content_rating, fetch it from TMDb now
+        if content_rating.is_none() {
+            if let (Some(client), Some(t_id)) = (tmdb, tmdb_id) {
+                if let Ok(details) = client.get_tv_show_details(t_id).await {
+                    content_rating = details.content_rating();
+                }
+            }
+        }
 
         // Pre-fetch all needed TV season details from TMDb concurrently in parallel
         let mut tmdb_seasons_map: HashMap<u32, crate::tmdb::TmdbSeasonDetails> = HashMap::new();
@@ -1932,6 +1987,7 @@ pub async fn build_tv_shows(
             rating,
             tmdbPosterUrl: tmdb_poster_url,
             tmdbBackdropUrl: tmdb_backdrop_url,
+            contentRating: content_rating,
             trailer: cached_show.and_then(|cs| cs.trailer.clone()),
             badges,
             seasons,
@@ -2175,6 +2231,7 @@ mod tests {
             rating: None,
             tmdbPosterUrl: None,
             tmdbBackdropUrl: None,
+            contentRating: None,
             badges: vec![],
             versions: vec![crate::manifest::MovieVersion {
                 id: id.to_string(),

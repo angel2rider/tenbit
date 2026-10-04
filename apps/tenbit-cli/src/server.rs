@@ -764,6 +764,7 @@ pub struct MoviePatch {
     pub backdrop: Option<String>,
     pub badges: Option<Vec<String>>,
     pub trailer: Option<String>,
+    pub contentRating: Option<String>,
     pub hidden: Option<bool>,
     pub noMerge: Option<bool>,
     pub versions: Option<std::collections::HashMap<String, overrides::VersionOverride>>,
@@ -1696,6 +1697,9 @@ fn apply_patch(movie_id: &str, patch: MoviePatch) -> Result<Overrides> {
     if let Some(v) = patch.trailer {
         entry.trailer = Some(v);
     }
+    if let Some(v) = patch.contentRating {
+        entry.contentRating = if v.is_empty() { None } else { Some(v) };
+    }
     if let Some(v) = patch.hidden {
         entry.hidden = Some(v);
     }
@@ -1901,6 +1905,7 @@ async fn show_patch(show_id: &str, patch: crate::overrides::ShowOverride) -> Res
     if let Some(b) = patch.backdrop { entry.backdrop = Some(b); }
     if let Some(b) = patch.badges { entry.badges = Some(b); }
     if let Some(tr) = patch.trailer { entry.trailer = Some(tr); }
+    if let Some(cr) = patch.contentRating { entry.contentRating = if cr.is_empty() { None } else { Some(cr) }; }
     if let Some(h) = patch.hidden { entry.hidden = Some(h); }
 
     if let Err(e) = overrides.save() {
@@ -2258,6 +2263,7 @@ async fn tmdb_rematch_handler(Json(req): Json<RematchRequest>) -> Response {
     if let Some(b) = &details.backdrop_path {
         entry.backdrop = Some(TmdbClient::backdrop_url(b, "w1280"));
     }
+    entry.contentRating = details.content_rating();
 
     if let Err(e) = overrides.save() {
         return (
@@ -2420,6 +2426,7 @@ async fn tmdb_rematch_tv_handler(Json(req): Json<RematchTvRequest>) -> Response 
     if let Some(b) = &details.backdrop_path {
         entry.backdrop = Some(TmdbClient::backdrop_url(b, "w1280"));
     }
+    entry.contentRating = details.content_rating();
 
     if let Err(e) = overrides.save() {
         return (

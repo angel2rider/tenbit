@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchMovies, fetchShows, searchCatalog, getPosterUrl, getTmdbPosterUrl } from '../lib/api';
 import type { Movie, TvShow } from '../types';
+import RatingBadge from './RatingBadge';
 
 interface SearchBarProps {
   onClose: () => void;
@@ -248,6 +249,9 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                           <span className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#c8945c]/20 text-[#c8945c] border border-[#c8945c]/30">
                             Series
                           </span>
+                        )}
+                        {d.contentRating && (
+                          <RatingBadge rating={d.contentRating} size="xs" />
                         )}
                       </div>
                       <div

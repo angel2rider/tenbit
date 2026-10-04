@@ -2132,6 +2132,7 @@ mod tests {
             rating: None,
             tmdbPosterUrl: None,
             tmdbBackdropUrl: None,
+            contentRating: None,
             badges: vec![],
             versions: vec![],
         }

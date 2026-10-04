@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import type { TvShow } from '../types';
 import { getPosterUrl, getTmdbPosterUrl } from '../lib/api';
 import { CINEMATIC_EASE } from '../lib/motion';
+import RatingBadge from './RatingBadge';
 
 interface ShowCardProps {
   show: TvShow;
@@ -55,8 +56,11 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
           {/* Glass reflection */}
           <div className="card-gloss" />
 
-          {/* TV Tag top-right */}
-          <div className="absolute top-2.5 right-2.5 pointer-events-none">
+          {/* TV Tag & Age Rating top-right */}
+          <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 pointer-events-none">
+            {show.contentRating && (
+              <RatingBadge rating={show.contentRating} size="xs" />
+            )}
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase backdrop-blur-md bg-black/60 text-[#c8945c] border border-[#c8945c]/20">
               SERIES
             </span>
@@ -129,6 +133,12 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
             className="flex items-center gap-2 text-xs mt-1.5 text-white/40"
           >
             <span>{show.firstAirYear || ''}</span>
+            {show.contentRating && (
+              <>
+                <span className="text-white/20">•</span>
+                <RatingBadge rating={show.contentRating} size="xs" />
+              </>
+            )}
             {show.genres && show.genres.length > 0 && (
               <>
                 <span className="text-white/20">•</span>

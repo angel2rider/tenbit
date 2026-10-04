@@ -59,6 +59,7 @@ export interface Movie {
   rating?: number;
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
+  contentRating?: string;
   badges: string[];
   versions: MovieVersion[];
 }
@@ -79,6 +80,7 @@ export interface MovieOverride {
   backdrop?: string;
   badges?: string[];
   trailer?: string;
+  contentRating?: string;
   hidden?: boolean;
   noMerge?: boolean;
   versions?: Record<string, VersionOverride>;
@@ -95,6 +97,7 @@ export interface ShowOverride {
   backdrop?: string;
   badges?: string[];
   trailer?: string;
+  contentRating?: string;
   hidden?: boolean;
 }
 
@@ -124,6 +127,7 @@ export interface MovieView {
   rating?: number;
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
+  contentRating?: string;
   badges: string[];
   versions: MovieVersion[];
   overridden: boolean;
@@ -452,6 +456,7 @@ export interface TvShow {
   rating?: number;
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
+  contentRating?: string;
   badges: string[];
   trailer?: string;
   seasons: TvSeason[];
@@ -469,6 +474,7 @@ export interface TvShowView {
   rating?: number;
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
+  contentRating?: string;
   badges: string[];
   trailer?: string;
   seasons: TvSeason[];

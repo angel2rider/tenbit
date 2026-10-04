@@ -72,6 +72,8 @@ pub struct MovieOverride {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub contentRating: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub noMerge: Option<bool>,
@@ -110,6 +112,8 @@ pub struct ShowOverride {
     pub badges: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contentRating: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
 }
@@ -202,6 +206,9 @@ pub fn apply_movie_override(movie: &mut Movie, ov: &MovieOverride) {
     }
     if let Some(t) = &ov.trailer {
         movie.trailer = Some(t.clone());
+    }
+    if let Some(cr) = &ov.contentRating {
+        movie.contentRating = Some(cr.clone());
     }
 
     // Version-level overrides keyed by stream path. Hidden versions are marked
@@ -333,6 +340,9 @@ pub fn apply_show_override(show: &mut crate::manifest::TvShow, ov: &ShowOverride
     }
     if let Some(t) = &ov.trailer {
         show.trailer = Some(t.clone());
+    }
+    if let Some(cr) = &ov.contentRating {
+        show.contentRating = Some(cr.clone());
     }
 }
 

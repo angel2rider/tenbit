@@ -30,6 +30,46 @@ pub struct TmdbMovieDetails {
     pub backdrop_path: Option<String>,
     pub vote_average: Option<f64>,
     pub genres: Vec<TmdbGenre>,
+    #[serde(default)]
+    pub release_dates: Option<TmdbReleaseDatesResults>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct TmdbReleaseDatesResults {
+    #[serde(default)]
+    pub results: Vec<TmdbCountryReleaseDates>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TmdbCountryReleaseDates {
+    #[serde(default)]
+    pub iso_3166_1: String,
+    #[serde(default)]
+    pub release_dates: Vec<TmdbReleaseDateItem>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TmdbReleaseDateItem {
+    #[serde(default)]
+    pub certification: String,
+    #[serde(rename = "type", default)]
+    pub release_type: u32,
+    #[serde(default)]
+    pub release_date: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct TmdbContentRatingsResults {
+    #[serde(default)]
+    pub results: Vec<TmdbCountryContentRating>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TmdbCountryContentRating {
+    #[serde(default)]
+    pub iso_3166_1: String,
+    #[serde(default)]
+    pub rating: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -62,6 +102,8 @@ pub struct TmdbTvShowDetails {
     pub genres: Vec<TmdbGenre>,
     pub number_of_seasons: Option<u32>,
     pub number_of_episodes: Option<u32>,
+    #[serde(default)]
+    pub content_ratings: Option<TmdbContentRatingsResults>,
 }
 
 #[allow(dead_code)]
@@ -93,6 +135,106 @@ pub struct TmdbEpisodeDetails {
 #[derive(Debug, Deserialize)]
 pub struct TmdbGenre {
     pub name: String,
+}
+
+impl TmdbMovieDetails {
+    pub fn content_rating(&self) -> Option<String> {
+        let rd_results = self.release_dates.as_ref()?;
+
+        // 1. Try US release dates (primary for MPA ratings)
+        if let Some(us) = rd_results.results.iter().find(|r| r.iso_3166_1.eq_ignore_ascii_case("US")) {
+            let mut best_cert: Option<&str> = None;
+            let mut best_score: u32 = 0;
+            for rd in &us.release_dates {
+                let cert = rd.certification.trim();
+                if !cert.is_empty() {
+                    let score = match rd.release_type {
+                        3 => 10, // Theatrical
+                        4 => 8,  // Digital
+                        5 => 7,  // Physical
+                        2 => 6,  // Theatrical (limited)
+                        1 => 5,  // Premiere
+                        6 => 4,  // TV
+                        _ => 3,
+                    };
+                    if score > best_score {
+                        best_score = score;
+                        best_cert = Some(cert);
+                    }
+                }
+            }
+            if let Some(cert) = best_cert {
+                return Some(normalize_mpa_rating(cert));
+            }
+        }
+
+        // 2. Fallback to common English-speaking regions if US not listed
+        for country in &["GB", "CA", "AU"] {
+            if let Some(entry) = rd_results.results.iter().find(|r| r.iso_3166_1.eq_ignore_ascii_case(country)) {
+                for rd in &entry.release_dates {
+                    let cert = rd.certification.trim();
+                    if !cert.is_empty() {
+                        return Some(normalize_mpa_rating(cert));
+                    }
+                }
+            }
+        }
+
+        None
+    }
+}
+
+impl TmdbTvShowDetails {
+    pub fn content_rating(&self) -> Option<String> {
+        let cr_results = self.content_ratings.as_ref()?;
+
+        // 1. Try US TV Parental Guidelines rating
+        if let Some(us) = cr_results.results.iter().find(|r| r.iso_3166_1.eq_ignore_ascii_case("US")) {
+            let rating = us.rating.trim();
+            if !rating.is_empty() {
+                return Some(normalize_tv_rating(rating));
+            }
+        }
+
+        // 2. Fallback to other regions
+        for country in &["GB", "CA", "AU"] {
+            if let Some(entry) = cr_results.results.iter().find(|r| r.iso_3166_1.eq_ignore_ascii_case(country)) {
+                let rating = entry.rating.trim();
+                if !rating.is_empty() {
+                    return Some(rating.to_string());
+                }
+            }
+        }
+
+        None
+    }
+}
+
+pub fn normalize_mpa_rating(raw: &str) -> String {
+    let clean = raw.trim().to_uppercase();
+    match clean.as_str() {
+        "G" => "G".to_string(),
+        "PG" => "PG".to_string(),
+        "PG-13" | "PG13" | "PG 13" => "PG-13".to_string(),
+        "R" | "RATED R" => "R".to_string(),
+        "NC-17" | "NC17" | "NC 17" => "NC-17".to_string(),
+        "NR" | "NOT RATED" => "NR".to_string(),
+        "UR" | "UNRATED" => "Unrated".to_string(),
+        _ => raw.trim().to_string(),
+    }
+}
+
+pub fn normalize_tv_rating(raw: &str) -> String {
+    let clean = raw.trim().to_uppercase();
+    match clean.as_str() {
+        "TV-Y" | "TVY" => "TV-Y".to_string(),
+        "TV-Y7" | "TVY7" => "TV-Y7".to_string(),
+        "TV-G" | "TVG" => "TV-G".to_string(),
+        "TV-PG" | "TVPG" => "TV-PG".to_string(),
+        "TV-14" | "TV14" => "TV-14".to_string(),
+        "TV-MA" | "TVMA" => "TV-MA".to_string(),
+        _ => raw.trim().to_string(),
+    }
 }
 
 #[derive(Clone)]
@@ -187,7 +329,7 @@ impl TmdbClient {
     /// Get detailed movie information
     pub async fn get_movie_details(&self, movie_id: u32) -> Result<TmdbMovieDetails> {
         let url = format!(
-            "{}/movie/{}?api_key={}&language=en-US",
+            "{}/movie/{}?api_key={}&language=en-US&append_to_response=release_dates",
             TMDB_BASE_URL, movie_id, self.api_key
         );
 
@@ -227,7 +369,7 @@ impl TmdbClient {
     /// Get detailed TV show information
     pub async fn get_tv_show_details(&self, show_id: u32) -> Result<TmdbTvShowDetails> {
         let url = format!(
-            "{}/tv/{}?api_key={}&language=en-US",
+            "{}/tv/{}?api_key={}&language=en-US&append_to_response=content_ratings",
             TMDB_BASE_URL, show_id, self.api_key
         );
 

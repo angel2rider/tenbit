@@ -21,6 +21,7 @@ import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../l
 import WebPlayer from '../components/WebPlayer';
 import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
+import RatingBadge from '../components/RatingBadge';
 
 export default function ShowDetail() {
   const { id } = useParams<{ id: string }>();
@@ -531,6 +532,9 @@ export default function ShowDetail() {
                   <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/10 backdrop-blur-md text-white/80 border border-white/10">
                     {show.firstAirYear}
                   </span>
+                )}
+                {show.contentRating && (
+                  <RatingBadge rating={show.contentRating} size="md" />
                 )}
                 {show.rating && show.rating > 0 && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 backdrop-blur-md text-[#c8945c] border border-[#c8945c]/30">

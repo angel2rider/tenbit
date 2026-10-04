@@ -21,6 +21,7 @@ interface LocalDraft {
   overview: string;
   genres: string;
   rating: string;
+  contentRating: string;
   badges: string;
   poster: string;
   backdrop: string;
@@ -81,6 +82,7 @@ export default function MovieEditor({
         overview: m.overview ?? '',
         genres: (m.genres ?? []).join(', '),
         rating: m.rating ? String(m.rating) : '',
+        contentRating: m.contentRating ?? '',
         badges: (m.badges ?? []).join(', '),
         poster: m.poster ?? '',
         backdrop: m.backdrop ?? '',
@@ -158,6 +160,7 @@ export default function MovieEditor({
         ? draft.genres.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined,
       rating: draft.rating ? parseFloat(draft.rating) : undefined,
+      contentRating: draft.contentRating.trim(),
       badges: draft.badges
         ? draft.badges.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined,
@@ -295,12 +298,17 @@ export default function MovieEditor({
               )}
             </div>
             <div className="p-4">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5 items-center">
                 {movie.badges.map((b) => (
                   <span key={b} className="chip">
                     {b}
                   </span>
                 ))}
+                {movie.contentRating && (
+                  <span className="chip !border-amber-500/30 !bg-amber-500/10 !text-amber-300 font-semibold">
+                    {movie.contentRating}
+                  </span>
+                )}
               </div>
               {movie.rating ? (
                 <p className="mt-3 text-sm text-warm flex items-center gap-1.5">
@@ -401,6 +409,31 @@ export default function MovieEditor({
                   onChange={(e) => setDraft({ ...draft, rating: e.target.value })}
                   placeholder="8.4"
                 />
+              </div>
+              <div>
+                <label className="label">Age Rating (MPA)</label>
+                <input
+                  className="input"
+                  value={draft.contentRating}
+                  onChange={(e) => setDraft({ ...draft, contentRating: e.target.value })}
+                  placeholder="G, PG, PG-13, R, NC-17, NR"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {['G', 'PG', 'PG-13', 'R', 'NC-17', 'NR'].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setDraft({ ...draft, contentRating: r })}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                        draft.contentRating === r
+                          ? 'border border-accent/50 bg-accent/30 text-accent-light'
+                          : 'border border-warm-faint bg-white/[0.04] text-warm-subtle hover:text-warm'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="md:col-span-2">
                 <label className="label">Overview</label>

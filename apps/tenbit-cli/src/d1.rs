@@ -244,8 +244,8 @@ fn upsert_movie(m: &Movie, order: usize, fingerprint: &str) -> Stmt {
          (id, title, year, duration, resolution, codec, bitrate, fps, hdr, \
           dolby_vision, container, file_size, stream, trailer, poster, backdrop, \
           tmdb_id, overview, genres, rating, tmdb_poster_url, tmdb_backdrop_url, \
-          badges, sort_order, fingerprint) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+          badges, sort_order, fingerprint, content_rating) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT(id) DO UPDATE SET \
           title = excluded.title, year = excluded.year, duration = excluded.duration, \
           resolution = excluded.resolution, codec = excluded.codec, \
@@ -257,7 +257,8 @@ fn upsert_movie(m: &Movie, order: usize, fingerprint: &str) -> Stmt {
           overview = excluded.overview, genres = excluded.genres, \
           rating = excluded.rating, tmdb_poster_url = excluded.tmdb_poster_url, \
           tmdb_backdrop_url = excluded.tmdb_backdrop_url, badges = excluded.badges, \
-          sort_order = excluded.sort_order, fingerprint = excluded.fingerprint"
+          sort_order = excluded.sort_order, fingerprint = excluded.fingerprint, \
+          content_rating = excluded.content_rating"
             .to_string(),
         vec![
             json!(m.id),
@@ -285,6 +286,7 @@ fn upsert_movie(m: &Movie, order: usize, fingerprint: &str) -> Stmt {
             json!(json!(m.badges).to_string()),
             json!(order),
             json!(fingerprint),
+            json!(m.contentRating),
         ],
     )
 }
@@ -445,8 +447,8 @@ fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> 
     stmts.push((
         "INSERT OR REPLACE INTO shows \
          (id, title, first_air_year, overview, poster, backdrop, tmdb_id, genres, rating, \
-          tmdb_poster_url, tmdb_backdrop_url, trailer, badges, sort_order, fingerprint) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          tmdb_poster_url, tmdb_backdrop_url, trailer, badges, sort_order, fingerprint, content_rating) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             .to_string(),
         vec![
             json!(show.id),
@@ -464,6 +466,7 @@ fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> 
             json!(badges_json),
             json!(order),
             json!(fingerprint),
+            json!(show.contentRating),
         ],
     ));
 

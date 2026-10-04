@@ -33,6 +33,7 @@ interface LocalDraft {
   overview: string;
   genres: string;
   rating: string;
+  contentRating: string;
   badges: string;
   poster: string;
   backdrop: string;
@@ -103,6 +104,7 @@ export default function ShowEditor({
         overview: s.overview ?? '',
         genres: (s.genres ?? []).join(', '),
         rating: s.rating ? String(s.rating) : '',
+        contentRating: s.contentRating ?? '',
         badges: (s.badges ?? []).join(', '),
         poster: s.poster ?? '',
         backdrop: s.backdrop ?? '',
@@ -186,6 +188,7 @@ export default function ShowEditor({
       overview: draft.overview.trim() || undefined,
       genres: genres.length > 0 ? genres : undefined,
       rating: Number.isFinite(rating) ? rating : undefined,
+      contentRating: draft.contentRating.trim() || undefined,
       poster: draft.poster.trim() || undefined,
       backdrop: draft.backdrop.trim() || undefined,
       badges: badges.length > 0 ? badges : undefined,
@@ -406,6 +409,11 @@ export default function ShowEditor({
               <span className="chip !bg-purple-500/15 !text-purple-300 !border-purple-500/30">
                 TV Series
               </span>
+              {show.contentRating && (
+                <span className="chip !bg-amber-500/15 !text-amber-300 !border-amber-500/30 font-semibold">
+                  {show.contentRating}
+                </span>
+              )}
               {show.badges.map((b) => (
                 <span key={b} className="chip">
                   {b}
@@ -806,6 +814,34 @@ export default function ShowEditor({
                       value={draft.rating}
                       onChange={(e) => setDraft({ ...draft, rating: e.target.value })}
                     />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-warm-subtle">
+                    Age Rating (TV / MPA)
+                  </label>
+                  <input
+                    className="input w-full"
+                    placeholder="TV-MA, TV-14, PG-13, R, etc."
+                    value={draft.contentRating}
+                    onChange={(e) => setDraft({ ...draft, contentRating: e.target.value })}
+                  />
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {['TV-Y', 'TV-G', 'TV-PG', 'TV-14', 'TV-MA', 'PG-13', 'R'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setDraft({ ...draft, contentRating: preset })}
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                          draft.contentRating === preset
+                            ? 'border border-accent/50 bg-accent/30 text-accent-light'
+                            : 'border border-warm-faint bg-white/[0.04] text-warm-subtle hover:text-warm'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

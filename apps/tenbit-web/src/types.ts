@@ -34,6 +34,7 @@ export interface Movie {
   overview?: string;
   genres?: string[];
   rating?: number;
+  contentRating?: string;
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
   defaultVersionId?: string;
@@ -92,6 +93,7 @@ export interface TvShow {
   tmdbId?: number;
   genres?: string[];
   rating?: number;
+  contentRating?: string;
   tmdbPosterUrl?: string;
   tmdbBackdropUrl?: string;
   badges: string[];
