@@ -92,7 +92,7 @@ export default function PlaybackSuitabilityCard({ video, className = '' }: Playb
 
         {/* Status Text */}
         <span className="text-[11px] font-mono font-bold tracking-tight text-white/90 flex items-center gap-1.5">
-          <span>{profile ? meta.pillText : '⚡ Test Speed'}</span>
+          <span>{profile ? meta.pillText : 'Test Speed'}</span>
           {profile && (
             <>
               <span className="text-white/20">•</span>

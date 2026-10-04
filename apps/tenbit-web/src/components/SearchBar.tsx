@@ -223,10 +223,21 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                         <img src={poster} alt={title} className="w-full h-full object-cover" />
                       ) : (
                         <div
-                          className="w-full h-full flex items-center justify-center text-xs"
-                          style={{ color: 'rgba(240, 237, 232, 0.1)' }}
+                          className="w-full h-full flex items-center justify-center text-white/30"
                         >
-                          {isShow ? '📺' : '🎬'}
+                          {isShow ? (
+                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                              <rect x="2" y="7" width="20" height="15" rx="2" />
+                              <polyline points="17 2 12 7 7 2" />
+                            </svg>
+                          ) : (
+                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                              <rect x="2" y="2" width="20" height="20" rx="2" />
+                              <line x1="7" y1="2" x2="7" y2="22" />
+                              <line x1="17" y1="2" x2="17" y2="22" />
+                              <line x1="2" y1="12" x2="22" y2="12" />
+                            </svg>
+                          )}
                         </div>
                       )}
                     </div>
@@ -310,7 +321,11 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               exit={{ opacity: 0 }}
               className="mt-10 text-center"
             >
-              <div className="text-3xl mb-3 opacity-20">🔍</div>
+              <div className="flex justify-center mb-3">
+                <svg className="w-8 h-8 opacity-25 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
               <div className="text-sm" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)' }}>
                 No results for "<span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}>{query}</span>"
               </div>

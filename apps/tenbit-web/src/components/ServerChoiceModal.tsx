@@ -119,25 +119,33 @@ export default function ServerChoiceModal({
 
                     <div className="space-y-2.5 text-xs">
                       <div className="flex items-start gap-2 text-[#f0ede8]/90">
-                        <span className="text-emerald-400 font-bold text-sm leading-none mt-0.5">✓</span>
+                        <svg className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
                         <span>
                           <strong className="text-white">Subtitles included:</strong> Built-in multi-language subtitles
                         </span>
                       </div>
                       <div className="flex items-start gap-2 text-[#f0ede8]/90">
-                        <span className="text-emerald-400 font-bold text-sm leading-none mt-0.5">✓</span>
+                        <svg className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
                         <span>
                           <strong className="text-white">Multiple audio tracks:</strong> Switchable dual / original audio
                         </span>
                       </div>
                       <div className="flex items-start gap-2 text-amber-300/90">
-                        <span className="text-amber-400 font-bold text-sm leading-none mt-0.5">⚠️</span>
+                        <svg className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
                         <span>
                           <strong className="text-amber-200">Ads & redirects:</strong> Host contains third-party popups
                         </span>
                       </div>
                       <div className="flex items-start gap-2 text-amber-300/90">
-                        <span className="text-amber-400 font-bold text-sm leading-none mt-0.5">⚠️</span>
+                        <svg className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
                         <span>
                           <strong className="text-amber-200">Slower speed:</strong> May buffer during high traffic
                         </span>
@@ -192,19 +200,25 @@ export default function ServerChoiceModal({
 
                     <div className="space-y-2.5 text-xs">
                       <div className="flex items-start gap-2 text-[#f0ede8]/90">
-                        <span className="text-emerald-400 font-bold text-sm leading-none mt-0.5">✓</span>
+                        <svg className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
                         <span>
                           <strong className="text-white">Zero ads or redirects:</strong> Clean, uninterrupted player
                         </span>
                       </div>
                       <div className="flex items-start gap-2 text-[#f0ede8]/90">
-                        <span className="text-emerald-400 font-bold text-sm leading-none mt-0.5">✓</span>
+                        <svg className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
                         <span>
                           <strong className="text-white">Better performance:</strong> Faster CDN peering & instant playback
                         </span>
                       </div>
                       <div className="flex items-start gap-2 text-[#f0ede8]/90">
-                        <span className="text-emerald-400 font-bold text-sm leading-none mt-0.5">✓</span>
+                        <svg className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
                         <span>
                           <strong className="text-white">Upload subtitles:</strong> Supports loading custom .srt / .vtt
                         </span>
@@ -237,7 +251,12 @@ export default function ServerChoiceModal({
 
             {/* Footer note */}
             <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/50 relative z-10">
-              <span>💡 You can switch servers anytime in the player's top bar.</span>
+              <span className="inline-flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-[#c8945c] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                </svg>
+                <span>You can switch servers anytime in the player's top bar.</span>
+              </span>
               <button
                 onClick={onClose}
                 className="text-white/60 hover:text-white transition-colors underline underline-offset-2"

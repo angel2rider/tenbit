@@ -81,7 +81,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
     const mbps = profile.downloadSpeedMbps;
     if (mbps >= 60) {
       return {
-        badge: '✦ 4K ULTRA HDR MASTER ✦',
+        badge: '4K ULTRA HDR MASTER',
         color: 'text-emerald-400',
         bg: 'bg-emerald-500/10 border-emerald-500/30',
         glow: 'rgba(52, 211, 153, 0.25)',
@@ -91,7 +91,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
     }
     if (mbps >= 25) {
       return {
-        badge: '✦ 4K CINEMA READY ✦',
+        badge: '4K CINEMA READY',
         color: 'text-[#e6be8a]',
         bg: 'bg-[#c8945c]/10 border-[#c8945c]/30',
         glow: 'rgba(200, 148, 92, 0.25)',
@@ -101,7 +101,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
     }
     if (mbps >= 12) {
       return {
-        badge: '✦ 1080P HIGH BITRATE ✦',
+        badge: '1080P HIGH BITRATE',
         color: 'text-sky-400',
         bg: 'bg-sky-500/10 border-sky-500/30',
         glow: 'rgba(56, 189, 248, 0.2)',
@@ -111,7 +111,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
     }
     if (mbps >= 5) {
       return {
-        badge: '✦ 720P HD STREAMING ✦',
+        badge: '720P HD STREAMING',
         color: 'text-amber-400',
         bg: 'bg-amber-500/10 border-amber-500/30',
         glow: 'rgba(245, 158, 11, 0.2)',
@@ -120,7 +120,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
       };
     }
     return {
-      badge: '✦ SD STREAMING ✦',
+      badge: 'SD STREAMING',
       color: 'text-rose-400',
       bg: 'bg-rose-500/10 border-rose-500/30',
       glow: 'rgba(244, 63, 94, 0.2)',
@@ -173,7 +173,11 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 : 'bg-white/[0.03] border-white/5 text-white/40'
             }`}
           >
-            {progress.pingMs ? '✓' : '1.'} Latency Probe
+            {progress.pingMs ? (
+              <svg className="w-3.5 h-3.5 inline mr-1 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            ) : '1. '}Latency Probe
           </div>
 
           <span className="text-white/20">→</span>
@@ -187,7 +191,11 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 : 'bg-white/[0.03] border-white/5 text-white/40'
             }`}
           >
-            {progress.phase === 'done' || profile ? '✓' : '2.'} CDN Throughput
+            {progress.phase === 'done' || profile ? (
+              <svg className="w-3.5 h-3.5 inline mr-1 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            ) : '2. '}CDN Throughput
           </div>
 
           <span className="text-white/20">→</span>
@@ -199,7 +207,11 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 : 'bg-white/[0.03] border-white/5 text-white/40'
             }`}
           >
-            {profile ? '✓' : '3.'} Playback Certification
+            {profile ? (
+              <svg className="w-3.5 h-3.5 inline mr-1 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            ) : '3. '}Playback Certification
           </div>
         </div>
 
@@ -354,7 +366,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
               </span>
             ) : profile ? (
               <span className="inline-flex items-center gap-2 text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 rounded-full">
-                <span>✓</span>
+                <svg className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
                 <span>Benchmarked to Cloudflare Edge · Cached locally</span>
               </span>
             ) : (
@@ -417,12 +431,16 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
               </>
             ) : profile ? (
               <>
-                <span>⚡</span>
+                <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                </svg>
                 <span>Re-run Diagnostics</span>
               </>
             ) : (
               <>
-                <span>⚡</span>
+                <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                </svg>
                 <span>Start Speed Diagnostics</span>
               </>
             )}
@@ -470,7 +488,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">Edge Ping</span>
-            <span className="text-base">📶</span>
+            <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
+            </svg>
           </div>
           <p className="text-2xl font-mono font-bold text-white mb-1">
             {testing ? (progress.pingMs ? `${progress.pingMs} ms` : '—') : profile ? `${profile.pingMs} ms` : '—'}
@@ -490,7 +510,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">Jitter Stability</span>
-            <span className="text-base">⚡</span>
+            <svg className="w-4 h-4 text-[#c8945c]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+            </svg>
           </div>
           <p className="text-2xl font-mono font-bold text-white mb-1">
             {testing ? (progress.jitterMs !== undefined ? `${progress.jitterMs} ms` : '—') : profile ? `${profile.jitterMs} ms` : '—'}
@@ -508,13 +530,15 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">Display Pipeline</span>
-            <span className="text-base">🖥️</span>
+            <svg className="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125z" />
+            </svg>
           </div>
           <p className="text-lg font-mono font-bold text-white mb-1">
             {profile?.device ? profile.device.screenResolution : 'Auto-detected'}
           </p>
           <p className="text-[11px] text-emerald-400 font-medium">
-            {profile?.device?.isHdrDisplay ? '✓ 10-Bit HDR / Wide Gamut (P3)' : 'SDR 8-Bit Panel'}
+            {profile?.device?.isHdrDisplay ? '10-Bit HDR / Wide Gamut (P3)' : 'SDR 8-Bit Panel'}
           </p>
         </div>
 
@@ -522,7 +546,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">HEVC Video Decoder</span>
-            <span className="text-base">🛡️</span>
+            <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
           </div>
           <p className="text-base font-mono font-bold text-white mb-1">
             {profile?.device?.hevcSupport?.powerEfficient
@@ -542,7 +568,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">AV1 Next-Gen Pipeline</span>
-            <span className="text-base">✨</span>
+            <svg className="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
+            </svg>
           </div>
           <p className="text-base font-mono font-bold text-white mb-1">
             {profile?.device?.av1Support?.supported ? 'AV1 Hardware Active' : 'Fallback H.264/HEVC'}
@@ -556,7 +584,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">Initial Buffer Estimate</span>
-            <span className="text-base">⏱️</span>
+            <svg className="w-4 h-4 text-[#e6be8a]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
           </div>
           <p className="text-2xl font-mono font-bold text-[#e6be8a] mb-1">
             {profile ? (profile.downloadSpeedMbps >= 40 ? '< 0.3s' : profile.downloadSpeedMbps >= 15 ? '~0.8s' : '~2.0s') : '—'}

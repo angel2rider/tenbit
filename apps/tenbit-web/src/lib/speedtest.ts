@@ -363,28 +363,28 @@ export function checkPlaybackSuitability(
   );
 
   let tier: SuitabilityTier = 'flawless';
-  let badgeText = '⚡ Flawless 4K';
+  let badgeText = 'Flawless 4K';
   let title = 'Great connection for this video';
   let message = `Your ${userSpeedMbps} Mbps connection can effortlessly stream this ${bitrateMbps} Mbps video with instant start and zero buffering.`;
 
   if (ratio >= 1.45) {
     tier = 'flawless';
-    badgeText = '⚡ 100% Smooth';
+    badgeText = '100% Smooth';
     title = 'Flawless Streaming';
     message = `Your connection (${userSpeedMbps} Mbps) is ${Math.round(ratio * 100)}% of the required bitrate (${bitrateMbps} Mbps). Plays instantly with 0 buffering.`;
   } else if (ratio >= 1.05) {
     tier = 'good';
-    badgeText = '✓ Smooth Playback';
+    badgeText = 'Smooth Playback';
     title = 'Good Connection';
     message = `Your connection (${userSpeedMbps} Mbps) exceeds the video bitrate (${bitrateMbps} Mbps). Smooth playback expected after ~${initialBufferSecs}s initial buffer.`;
   } else if (ratio >= 0.75) {
     tier = 'fair';
-    badgeText = '⚠ May Buffer';
+    badgeText = 'May Buffer';
     title = 'Moderate Connection';
     message = `Your speed (${userSpeedMbps} Mbps) is close to the stream bitrate (${bitrateMbps} Mbps). Brief buffering may occur during action scenes. Consider a 1080p version or CDN Player.`;
   } else {
     tier = 'poor';
-    badgeText = '✕ Buffering Expected';
+    badgeText = 'Buffering Expected';
     title = 'Connection Too Slow';
     message = `Your speed (${userSpeedMbps} Mbps) is lower than the required ${requiredSpeedMbps} Mbps. Stream may stutter. Switch to a lower quality version or use the Browser Player (Vidmoly CDN).`;
   }

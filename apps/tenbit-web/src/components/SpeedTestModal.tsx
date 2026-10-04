@@ -129,7 +129,9 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-white/20 hover:text-white transition-all duration-200 apple-glass-capsule !p-0"
               aria-label="Close modal"
             >
-              ✕
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
           </div>
 
@@ -336,12 +338,16 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
                 </>
               ) : profile ? (
                 <>
-                  <span>⚡</span>
+                  <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                  </svg>
                   <span>Re-test Diagnostics</span>
                 </>
               ) : (
                 <>
-                  <span>⚡</span>
+                  <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                  </svg>
                   <span>Start Diagnostics</span>
                 </>
               )}

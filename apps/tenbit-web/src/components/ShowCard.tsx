@@ -49,7 +49,10 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: 'rgba(240,237,232,0.03)' }}>
-              <span className="text-4xl opacity-15">📺</span>
+              <svg className="w-10 h-10 opacity-20 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                <rect x="2" y="7" width="20" height="15" rx="2.5" />
+                <polyline points="17 2 12 7 7 2" />
+              </svg>
             </div>
           )}
 

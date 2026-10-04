@@ -220,7 +220,7 @@ export default function WebPlayer({
                         : 'text-[#f0ede8]/70 hover:text-[#f0ede8] hover:bg-white/10'
                     }`}
                   >
-                    <span>{s.id === 'vidara' ? '⚡' : '🚀'}</span>
+                    <span className={`w-1.5 h-1.5 rounded-full ${activeSource === s.id ? 'bg-black' : (s.id === 'vidara' ? 'bg-amber-400' : 'bg-cyan-400')}`} />
                     <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : 'Server 2 (Byse)'}</span>
                   </button>
                 ))}
@@ -307,7 +307,11 @@ export default function WebPlayer({
           />
         ) : (
           <div className="text-center px-6 relative z-10">
-            <div className="text-6xl mb-4 opacity-30">🎬</div>
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center border border-white/10 bg-white/[0.03] text-[#c8945c]">
+              <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+              </svg>
+            </div>
             <h3 className="text-xl font-bold text-[#f0ede8] mb-2">Select Streaming Server</h3>
             <p className="text-sm text-gray-400 max-w-md mx-auto leading-relaxed mb-6">
               Choose Server 1 (Vidara) or Server 2 (Byse) to begin playback.
@@ -353,9 +357,12 @@ export default function WebPlayer({
                 </div>
                 <button
                   onClick={() => setShowEpisodeDrawer(false)}
-                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white"
+                  aria-label="Close episodes"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors"
                 >
-                  ✕
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
                 </button>
               </div>
 

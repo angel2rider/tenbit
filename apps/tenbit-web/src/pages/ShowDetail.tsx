@@ -194,7 +194,14 @@ export default function ShowDetail() {
     return (
       <div className="min-h-[80vh] flex items-center justify-center">
         <div className="text-center">
-          <div className="text-6xl mb-4 opacity-30">📺</div>
+          <div className="flex justify-center mb-4">
+            <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
+              <svg className="w-8 h-8 text-[#c8945c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
+                <polyline points="17 2 12 7 7 2" />
+              </svg>
+            </div>
+          </div>
           <h2 className="text-2xl font-bold text-[color:var(--theme-text)] mb-2">
             TV Show Not Found
           </h2>
@@ -492,7 +499,10 @@ export default function ShowDetail() {
                       className="w-full h-full flex items-center justify-center"
                       style={{ backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)' }}
                     >
-                      <span className="text-6xl opacity-15">📺</span>
+                      <svg className="w-16 h-16 opacity-20 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                        <rect x="2" y="7" width="20" height="15" rx="2.5" />
+                        <polyline points="17 2 12 7 7 2" />
+                      </svg>
                     </div>
                   )}
                   {/* Poster glass reflection */}
@@ -651,8 +661,13 @@ export default function ShowDetail() {
                         className="w-full h-full object-cover transition-transform duration-500 group-hover/thumb:scale-105"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-white/20 text-3xl">
-                        🎬
+                      <div className="w-full h-full flex items-center justify-center text-white/20">
+                        <svg className="w-8 h-8 opacity-25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                          <rect x="2" y="2" width="20" height="20" rx="2" />
+                          <line x1="7" y1="2" x2="7" y2="22" />
+                          <line x1="17" y1="2" x2="17" y2="22" />
+                          <line x1="2" y1="12" x2="22" y2="12" />
+                        </svg>
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/30 group-hover/thumb:bg-black/10 transition-colors flex items-center justify-center">
@@ -682,7 +697,10 @@ export default function ShowDetail() {
                       )}
                       {ep.rating && ep.rating > 0 && (
                         <span className="inline-flex items-center gap-1 text-xs text-[#c8945c] font-medium ml-1">
-                          ★ {ep.rating.toFixed(1)}
+                          <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                          </svg>
+                          {ep.rating.toFixed(1)}
                         </span>
                       )}
                     </div>
@@ -758,9 +776,17 @@ export default function ShowDetail() {
                       <button
                         onClick={() => handleCopyLink(ep)}
                         title="Copy Stream URL"
-                        className="apple-glass-capsule text-xs font-mono text-white/70"
+                        className="apple-glass-capsule text-xs font-mono text-white/70 !px-2.5"
                       >
-                        {copiedEpId === ep.id ? '✓' : '🔗'}
+                        {copiedEpId === ep.id ? (
+                          <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                          </svg>
+                        ) : (
+                          <svg className="w-3.5 h-3.5 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                          </svg>
+                        )}
                       </button>
                     </div>
                   </div>
