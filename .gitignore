@@ -12,10 +12,14 @@ build/
 # Rust
 target/
 
-# Environment
+# Environment & Secrets
 .env
 .env.local
 .env.*.local
+*.env
+client_secret*.json
+*.pem
+*.key
 
 # IDE
 .vscode/
@@ -58,6 +62,8 @@ apps/tenbit-cli/*.old.json
 apps/tenbit-web.zip
 temp.py
 youtube-cookies.txt
+*-trailers*.txt
+iframe_test.html
 
 # Python
 __pycache__/
