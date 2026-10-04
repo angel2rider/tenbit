@@ -139,8 +139,13 @@ def main():
             "aria2c",
             "-x", "16",
             "-s", "16",
-            "-k", "2M",
+            "-k", "5M",
             "--file-allocation=none",
+            "--disk-cache=64M",
+            "--optimize-concurrent-downloads=true",
+            "--retry-wait=3",
+            "--max-tries=5",
+            "--summary-interval=10",
             "--dir=/tmp",
             "-o", "input.mkv",
             signed_url
@@ -182,6 +187,11 @@ def main():
     remux_duration = time.time() - start_remux
     print(f"[REMUX] Completed in {format_duration(remux_duration)}: Clean file size {format_bytes(temp_clean.stat().st_size)}", flush=True)
 
+    # Delete input file IMMEDIATELY to free disk (halves peak SSD usage!)
+    if temp_input.exists():
+        print(f"[CLEANUP] Deleting input file to free {format_bytes(temp_input.stat().st_size)} disk space...", flush=True)
+        temp_input.unlink()
+
     # Step 3: Probe clean file with ffprobe to verify integrity
     print("[VERIFY] Running ffprobe validation on remuxed container...", flush=True)
     probe_cmd = [
@@ -222,8 +232,6 @@ def main():
 
     # Step 6: Cleanup
     print("[CLEANUP] Removing temporary video files...", flush=True)
-    if temp_input.exists():
-        temp_input.unlink()
     if temp_clean.exists():
         temp_clean.unlink()
 

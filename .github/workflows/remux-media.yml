@@ -39,37 +39,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Free Runner Disk Space (Expand to ~45GB SSD)
+      - name: Free Runner Disk Space & Install Dependencies
         run: |
-          echo "Cleaning runner runtimes to maximize SSD storage..."
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          # --- Maximize SSD (remove pre-installed runtimes) ---
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL &
+          CLEANUP_PID=$!
+
+          # --- Install system packages (concurrent with cleanup) ---
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends aria2 ffmpeg &
+          APT_PID=$!
+
+          # --- Install Python packages (concurrent with apt) ---
+          pip install --quiet --upgrade "huggingface_hub[cli]" requests &
+          PIP_PID=$!
+
+          # --- Setup SSH key once (reused by all later steps) ---
+          if [ -n "${{ secrets.VPS_SSH_KEY }}" ] && [ -n "${{ secrets.VPS_HOST }}" ]; then
+            mkdir -p ~/.ssh
+            printf "%s\n" "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+            ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          fi
+
+          # Wait for all background jobs
+          wait $CLEANUP_PID $APT_PID $PIP_PID
+
           df -h /
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Ingest Tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y aria2 ffmpeg
-          pip install --upgrade huggingface_hub requests
 
       - name: Fetch Existing Subtitles State from VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
-          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
-            mkdir -p ~/.ssh
-            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
-            chmod 600 ~/.ssh/id_rsa
-            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          if [ -f ~/.ssh/id_rsa ] && [ -n "$VPS_HOST" ]; then
             scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json" ./subtitles.json 2>/dev/null || echo "No existing subtitles.json on VPS"
           fi
 
@@ -88,28 +90,22 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           MOVIE_TITLE: ${{ inputs.movie_title }}
           QUEUE_BYSE: ${{ inputs.queue_byse }}
         run: |
-          if [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_HOST" ]; then
-            mkdir -p ~/.ssh
-            printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
-            chmod 600 ~/.ssh/id_rsa
-            ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
-
+          if [ -f ~/.ssh/id_rsa ] && [ -n "$VPS_HOST" ]; then
             # Sync updated subtitles.json if created
             if [ -f "subtitles.json" ]; then
               scp -i ~/.ssh/id_rsa ./subtitles.json "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json" || true
             fi
 
-            # Resync VPS catalog
-            echo "Running tenbit sync on VPS..."
-            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "/opt/tenbit/tenbit sync"
+            # Resync VPS catalog (async to not block runner)
+            echo "Dispatching tenbit sync on VPS..."
+            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit sync </dev/null > /tmp/tenbit-sync.log 2>&1 &" || true
 
-            # Queue remote upload on Byse if requested
+            # Queue remote upload on Byse if requested (also async)
             if [ "$QUEUE_BYSE" = "true" ] && [ -n "$MOVIE_TITLE" ]; then
               echo "Queueing Byse remote upload for: $MOVIE_TITLE"
-              ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "/opt/tenbit/tenbit byse upload \"$MOVIE_TITLE\""
+              ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit byse upload \"$MOVIE_TITLE\" </dev/null > /tmp/tenbit-byse.log 2>&1 &" || true
             fi
           fi
