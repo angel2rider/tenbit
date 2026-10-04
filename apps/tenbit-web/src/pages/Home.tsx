@@ -154,15 +154,6 @@ export default function Home() {
     [totalFeatured]
   );
 
-  const jumpTo = useCallback(
-    (targetIndex: number) => {
-      if (totalFeatured === 0 || targetIndex === activeIndex) return;
-      const dir = targetIndex > activeIndex ? 1 : -1;
-      setPage([targetIndex, dir]);
-    },
-    [activeIndex, totalFeatured]
-  );
-
   // Preload adjacent backdrop images in memory for 0ms transitions
   useEffect(() => {
     if (totalFeatured === 0) return;
@@ -387,41 +378,6 @@ export default function Home() {
               />
             </svg>
           </button>
-
-          {/* Progress dots with instant click jump */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10">
-            {featuredItems.slice(0, Math.min(8, totalFeatured)).map((_, i) => {
-              const isCurrent = i === activeIndex;
-              return (
-                <button
-                  key={i}
-                  onClick={() => jumpTo(i)}
-                  className="rounded-full transition-all duration-200 focus:outline-none"
-                  style={{
-                    width: isCurrent ? 26 : 7,
-                    height: 7,
-                    backgroundColor: isCurrent
-                      ? 'var(--theme-accent, #c8945c)'
-                      : 'rgba(255, 255, 255, 0.25)',
-                    boxShadow: isCurrent
-                      ? '0 0 10px rgba(200, 148, 92, 0.9)'
-                      : 'none',
-                  }}
-                  aria-label={`Go to slide ${i + 1}`}
-                />
-              );
-            })}
-            {totalFeatured > 8 && (
-              <span
-                className="text-[10px] font-mono ml-1"
-                style={{
-                  color: 'rgba(255, 255, 255, 0.45)',
-                }}
-              >
-                +{totalFeatured - 8}
-              </span>
-            )}
-          </div>
         </section>
       )}
 
