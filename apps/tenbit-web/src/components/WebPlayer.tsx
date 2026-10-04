@@ -1,10 +1,12 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Movie, MovieVersion, EpisodeVersion } from '../types';
 import ServerChoiceModal from './ServerChoiceModal';
+import { savePlaybackProgress, getPlaybackProgress, formatDuration } from '../lib/storage';
 
 export interface TvShowPlayerContext {
+  showId?: string;
   showTitle: string;
   seasonNumber: number;
   episodeNumber: number;
@@ -49,7 +51,10 @@ export default function WebPlayer({
   const [isPlaying, setIsPlaying] = useState(true);
   const [selectedSource, setSelectedSource] = useState<'vidara' | 'byse' | null>(initialSource ?? null);
   const [showServerModal, setShowServerModal] = useState(false);
+  const [resumeToast, setResumeToast] = useState<string | null>(null);
+  const [hasRestoredProgress, setHasRestoredProgress] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const lastSaveTimeRef = useRef(0);
 
   const title = tvShow
     ? `${tvShow.showTitle} - S${String(tvShow.seasonNumber).padStart(2, '0')}E${String(tvShow.episodeNumber).padStart(2, '0')} - ${tvShow.episodeTitle}`
@@ -113,16 +118,76 @@ export default function WebPlayer({
     setShowServerModal(false);
   };
 
-  // Listen to Byse iframe playback progress
+  const saveProgress = useCallback((currentTime: number, duration: number) => {
+    if (currentTime < 5 || duration <= 0) return;
+    const now = Date.now();
+    if (now - lastSaveTimeRef.current < 4000) return;
+    lastSaveTimeRef.current = now;
+
+    const contentId = tvShow?.showId || movie?.id || '';
+    if (!contentId) return;
+
+    const currentEp = tvShow?.episodes.find(
+      (e) => e.seasonNumber === tvShow.seasonNumber && e.episodeNumber === tvShow.episodeNumber
+    );
+
+    savePlaybackProgress({
+      id: contentId,
+      type: tvShow ? 'show' : 'movie',
+      title: tvShow ? tvShow.showTitle : (movie?.title || 'Unknown'),
+      poster: posterUrl,
+      currentTime,
+      duration,
+      seasonNumber: tvShow?.seasonNumber,
+      episodeNumber: tvShow?.episodeNumber,
+      episodeTitle: tvShow?.episodeTitle,
+      episodeId: currentEp?.id,
+      detailUrl: tvShow
+        ? `/show/${encodeURIComponent(contentId)}?season=${tvShow.seasonNumber}&episode=${tvShow.episodeNumber}`
+        : `/movie/${encodeURIComponent(contentId)}`,
+    });
+  }, [tvShow, movie, posterUrl]);
+
+  // Listen to iframe playback progress
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'byse-progress') {
-        // Byse progress event: { type: 'byse-progress', file_code, progress, timestamp, duration }
+      if (!event.data) return;
+      if (
+        event.data.type === 'byse-progress' ||
+        event.data.event === 'timeupdate' ||
+        event.data.type === 'progress'
+      ) {
+        const currentTime = Number(event.data.currentTime || event.data.progress || event.data.time || 0);
+        const duration = Number(event.data.duration || 0);
+        if (currentTime > 5 && duration > 0) {
+          saveProgress(currentTime, duration);
+        }
       }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, []);
+  }, [saveProgress]);
+
+  // Handle native video loaded metadata to restore position
+  const handleLoadedMetadata = () => {
+    if (!videoRef.current || hasRestoredProgress) return;
+    const contentId = tvShow?.showId || movie?.id || '';
+    const currentEp = tvShow?.episodes.find(
+      (e) => e.seasonNumber === tvShow.seasonNumber && e.episodeNumber === tvShow.episodeNumber
+    );
+    const saved = getPlaybackProgress(contentId, currentEp?.id);
+    if (saved && saved.currentTime > 10 && saved.currentTime < videoRef.current.duration - 60) {
+      videoRef.current.currentTime = saved.currentTime;
+      setResumeToast(`Resumed from ${formatDuration(saved.currentTime)}`);
+      setHasRestoredProgress(true);
+      setTimeout(() => setResumeToast(null), 3500);
+    }
+  };
+
+  const handleTimeUpdate = () => {
+    if (!videoRef.current) return;
+    saveProgress(videoRef.current.currentTime, videoRef.current.duration);
+  };
 
   // Lock body scroll while player is active
   useEffect(() => {
@@ -143,8 +208,9 @@ export default function WebPlayer({
         } else {
           onClose();
         }
-      } else if (e.key === ' ' || e.key === 'k') {
+      } else if (e.key === ' ' || e.key === 'k' || e.key === 'K') {
         if (videoRef.current) {
+          e.preventDefault();
           if (videoRef.current.paused) {
             videoRef.current.play();
             setIsPlaying(true);
@@ -152,6 +218,34 @@ export default function WebPlayer({
             videoRef.current.pause();
             setIsPlaying(false);
           }
+        }
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      } else if (e.key === 'm' || e.key === 'M') {
+        if (videoRef.current) {
+          e.preventDefault();
+          videoRef.current.muted = !videoRef.current.muted;
+        }
+      } else if (e.key === 'ArrowRight') {
+        if (videoRef.current) {
+          e.preventDefault();
+          videoRef.current.currentTime = Math.min(
+            videoRef.current.duration,
+            videoRef.current.currentTime + 10
+          );
+        }
+      } else if (e.key === 'ArrowLeft') {
+        if (videoRef.current) {
+          e.preventDefault();
+          videoRef.current.currentTime = Math.max(
+            0,
+            videoRef.current.currentTime - 10
+          );
         }
       } else if (e.key === 'n' && tvShow?.onNextEpisode) {
         tvShow.onNextEpisode();
@@ -277,6 +371,21 @@ export default function WebPlayer({
           </div>
         </div>
 
+        {/* Resume Position Toast */}
+        <AnimatePresence>
+          {resumeToast && (
+            <motion.div
+              initial={{ opacity: 0, y: -20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              className="absolute top-20 z-50 px-4 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#c8945c]/50 text-[#c8945c] text-xs font-semibold shadow-2xl flex items-center gap-2 pointer-events-none"
+            >
+              <div className="w-2 h-2 rounded-full bg-[#c8945c] animate-pulse" />
+              <span>{resumeToast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Video Player */}
         {activeEmbedUrl ? (
           <iframe
@@ -296,6 +405,8 @@ export default function WebPlayer({
             autoPlay
             playsInline
             preload="auto"
+            onLoadedMetadata={handleLoadedMetadata}
+            onTimeUpdate={handleTimeUpdate}
             onEnded={() => {
               if (tvShow?.onNextEpisode) {
                 tvShow.onNextEpisode();

@@ -1,10 +1,13 @@
 // ============================================================
 // Local Storage Utilities
-// Stores theme preferences
+// Stores theme, continue watching, favorites & playback preferences
 // ============================================================
 
 const KEYS = {
   THEME: 'tenbit_theme',
+  CONTINUE_WATCHING: 'tenbit_continue_watching',
+  FAVORITES: 'tenbit_favorites',
+  PREFERRED_SERVER: 'tenbit_preferred_server',
 } as const;
 
 // ============================================================
@@ -22,7 +25,146 @@ export function getTheme(): Theme {
 }
 
 export function setTheme(theme: Theme): void {
-  localStorage.setItem(KEYS.THEME, theme);
+  try {
+    localStorage.setItem(KEYS.THEME, theme);
+  } catch {}
+}
+
+// ============================================================
+// Continue Watching & Playback Progress
+// ============================================================
+
+export interface ContinueWatchingItem {
+  id: string;
+  type: 'movie' | 'show';
+  title: string;
+  poster?: string | null;
+  backdrop?: string | null;
+  currentTime: number; // in seconds
+  duration: number; // in seconds
+  percentage: number; // 0-100
+  updatedAt: number;
+  episodeId?: string;
+  seasonNumber?: number;
+  episodeNumber?: number;
+  episodeTitle?: string;
+  detailUrl: string;
+}
+
+export function getContinueWatchingList(): ContinueWatchingItem[] {
+  try {
+    const raw = localStorage.getItem(KEYS.CONTINUE_WATCHING);
+    if (!raw) return [];
+    const list: ContinueWatchingItem[] = JSON.parse(raw);
+    return Array.isArray(list) ? list.sort((a, b) => b.updatedAt - a.updatedAt) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePlaybackProgress(item: Omit<ContinueWatchingItem, 'updatedAt' | 'percentage'> & { percentage?: number }): void {
+  try {
+    const list = getContinueWatchingList();
+    const duration = Math.max(item.duration, 1);
+    const percentage = Math.min(100, Math.max(0, Math.round((item.currentTime / duration) * 100)));
+
+    // If watched more than 95%, remove from continue watching
+    if (percentage >= 95 || item.currentTime < 5) {
+      if (percentage >= 95) {
+        removeContinueWatching(item.id, item.episodeId);
+      }
+      return;
+    }
+
+    const keyId = item.episodeId ? `${item.id}_${item.episodeId}` : item.id;
+    const filtered = list.filter((existing) => {
+      const existingKey = existing.episodeId ? `${existing.id}_${existing.episodeId}` : existing.id;
+      return existingKey !== keyId;
+    });
+
+    const newItem: ContinueWatchingItem = {
+      ...item,
+      percentage,
+      updatedAt: Date.now(),
+    };
+
+    // Keep up to 20 recent items
+    const updated = [newItem, ...filtered].slice(0, 20);
+    localStorage.setItem(KEYS.CONTINUE_WATCHING, JSON.stringify(updated));
+  } catch {}
+}
+
+export function getPlaybackProgress(id: string, episodeId?: string): ContinueWatchingItem | null {
+  try {
+    const list = getContinueWatchingList();
+    const keyId = episodeId ? `${id}_${episodeId}` : id;
+    const found = list.find((item) => {
+      const existingKey = item.episodeId ? `${item.id}_${item.episodeId}` : item.id;
+      return existingKey === keyId;
+    });
+    return found || null;
+  } catch {
+    return null;
+  }
+}
+
+export function removeContinueWatching(id: string, episodeId?: string): void {
+  try {
+    const list = getContinueWatchingList();
+    const keyId = episodeId ? `${id}_${episodeId}` : id;
+    const filtered = list.filter((item) => {
+      const existingKey = item.episodeId ? `${item.id}_${item.episodeId}` : item.id;
+      return existingKey !== keyId;
+    });
+    localStorage.setItem(KEYS.CONTINUE_WATCHING, JSON.stringify(filtered));
+  } catch {}
+}
+
+// ============================================================
+// Favorites & Watchlist
+// ============================================================
+
+export function getFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(KEYS.FAVORITES);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isFavorite(id: string): boolean {
+  return getFavorites().includes(id);
+}
+
+export function toggleFavorite(id: string): boolean {
+  try {
+    const favorites = getFavorites();
+    const exists = favorites.includes(id);
+    const updated = exists ? favorites.filter((favId) => favId !== id) : [...favorites, id];
+    localStorage.setItem(KEYS.FAVORITES, JSON.stringify(updated));
+    return !exists;
+  } catch {
+    return false;
+  }
+}
+
+// ============================================================
+// Preferred Streaming Server
+// ============================================================
+
+export function getPreferredServer(): 'vidara' | 'byse' | null {
+  try {
+    return (localStorage.getItem(KEYS.PREFERRED_SERVER) as 'vidara' | 'byse') || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setPreferredServer(server: 'vidara' | 'byse'): void {
+  try {
+    localStorage.setItem(KEYS.PREFERRED_SERVER, server);
+  } catch {}
 }
 
 // ============================================================

@@ -841,6 +841,7 @@ export default function ShowDetail() {
           }}
           posterUrl={backdropUrl || undefined}
           tvShow={{
+            showId: show.id,
             showTitle: show.title,
             seasonNumber: activeEpisode.seasonNumber,
             episodeNumber: activeEpisode.episodeNumber,

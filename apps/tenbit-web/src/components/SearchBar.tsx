@@ -176,9 +176,10 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
-              className="mt-4 rounded-3xl overflow-hidden apple-glass-strong shadow-2xl p-2 max-h-[480px] overflow-y-auto scrollbar-none"
+              className="mt-4 rounded-3xl overflow-hidden apple-glass-strong shadow-2xl flex flex-col max-h-[500px]"
             >
-              {filtered.map((item, index) => {
+              <div className="p-2 overflow-y-auto scrollbar-none flex-1 space-y-0.5">
+                {filtered.map((item, index) => {
                 const isShow = item.type === 'show';
                 const d = item.data;
                 const poster = getItemPoster(item);
@@ -190,17 +191,11 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                 return (
                   <button
                     key={`${item.type}-${d.id}`}
-                    className="w-full flex items-center gap-4 px-4 py-3.5 text-left transition-all duration-200"
-                    style={{
-                      backgroundColor:
-                        index === selected
-                          ? 'color-mix(in srgb, var(--theme-text, #f0ede8) 5%, transparent)'
-                          : 'transparent',
-                      borderLeft:
-                        index === selected
-                          ? '2px solid var(--theme-accent, #c8945c)'
-                          : '2px solid transparent',
-                    }}
+                    className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-left transition-all duration-150 ${
+                      index === selected
+                        ? 'bg-[#c8945c]/15 shadow-[0_0_15px_rgba(200,148,92,0.12)] border border-[#c8945c]/30'
+                        : 'hover:bg-white/[0.04] border border-transparent'
+                    }`}
                     onClick={() => {
                       if (isShow) {
                         navigate(`/show/${encodeURIComponent(d.id)}`);
@@ -312,23 +307,51 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                   </button>
                 );
               })}
+              </div>
+
+              {/* Keyboard shortcuts legend */}
+              <div className="flex items-center justify-between px-3.5 py-2 mt-1 border-t border-white/[0.06] text-[11px] text-white/40">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1">
+                    <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/60 font-mono text-[9px]">↑</kbd>
+                    <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/60 font-mono text-[9px]">↓</kbd>
+                    <span>navigate</span>
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/60 font-mono text-[9px]">↵</kbd>
+                    <span>select</span>
+                  </span>
+                </div>
+                <span className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/60 font-mono text-[9px]">ESC</kbd>
+                  <span>close</span>
+                </span>
+              </div>
             </motion.div>
           ) : q ? (
             <motion.div
               key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="mt-10 text-center"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              className="mt-6 text-center apple-glass-strong rounded-3xl p-6"
             >
-              <div className="flex justify-center mb-3">
+              <div className="flex justify-center mb-2">
                 <svg className="w-8 h-8 opacity-25 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
-              <div className="text-sm" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)' }}>
-                No results for "<span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}>{query}</span>"
+              <div className="text-sm font-medium text-white/70">
+                No results for "{query}"
               </div>
+              <p className="text-xs text-white/35 mt-1">Try searching by title, genre, or format (e.g. 4K)</p>
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="mt-3.5 px-3.5 py-1.5 rounded-xl text-xs bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors border border-white/10"
+              >
+                Clear search
+              </button>
             </motion.div>
           ) : (
             <motion.div
@@ -336,8 +359,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="mt-8 text-center text-xs"
-              style={{ color: 'rgba(200, 148, 92, 0.12)' }}
+              className="mt-8 text-center text-xs text-white/30"
             >
               Type to search · Use ↑↓ to navigate · Enter to select
             </motion.div>

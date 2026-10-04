@@ -45,7 +45,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
   const contentOpacity = useTransform(scrollY, [0, 480], [1, 0]);
 
   return (
-    <div className="relative h-[85vh] sm:h-[92vh] min-h-[640px] w-full overflow-hidden select-none bg-[#0c0a09]">
+    <div className="relative h-[64vh] sm:h-[70vh] min-h-[500px] max-h-[720px] w-full overflow-hidden select-none bg-[#0c0a09]">
       {/* Cinematic backdrop layer with smooth crossfade & parallax */}
       <motion.div
         className="absolute inset-0 will-change-transform pointer-events-none"
@@ -97,7 +97,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
       {/* Content Layer with In-Place Directional Slide */}
       <motion.div
-        className="absolute bottom-0 left-0 right-0 pb-16 sm:pb-24 z-10 will-change-transform"
+        className="absolute bottom-0 left-0 right-0 pb-10 sm:pb-16 z-10 will-change-transform"
         style={{ y: contentY, opacity: contentOpacity }}
       >
         <div className="max-w-7xl mx-auto px-5 sm:px-16 lg:px-20">
@@ -129,7 +129,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
               className="max-w-3xl"
             >
               {/* Featured label */}
-              <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center gap-3 mb-3">
                 <div
                   className="w-8 h-[2px] rounded-full"
                   style={{
@@ -150,7 +150,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
               {/* Title — Modern Architectural Luxury */}
               <h1
-                className="font-sans text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white mb-4 text-balance leading-[1.02] tracking-[-0.035em]"
+                className="font-sans text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white mb-3 text-balance leading-[1.05] tracking-[-0.03em]"
                 style={{ textShadow: '0 4px 50px rgba(0,0,0,0.85)' }}
               >
                 {data.title}
@@ -245,7 +245,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
               {/* Synopsis */}
               {data.overview && (
-                <p className="text-sm sm:text-base leading-relaxed mb-6 line-clamp-2 sm:line-clamp-3 max-w-xl text-white/75">
+                <p className="text-sm sm:text-base leading-relaxed mb-5 line-clamp-2 max-w-xl text-white/80">
                   {data.overview}
                 </p>
               )}
@@ -314,7 +314,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
               {/* Tech footer */}
               {isMovie && movie && (
                 <div
-                  className="flex flex-wrap items-center gap-x-3.5 gap-y-1 mt-8 text-xs font-mono"
+                  className="flex flex-wrap items-center gap-x-3.5 gap-y-1 mt-4 sm:mt-5 text-xs font-mono"
                   style={{
                     color:
                       'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)',

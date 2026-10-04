@@ -36,7 +36,10 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
       }}
       whileTap={{ scale: 0.98 }}
     >
-      <Link to={`/show/${encodeURIComponent(show.id)}`} className="movie-card group block">
+      <Link
+        to={`/show/${encodeURIComponent(show.id)}`}
+        className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c8945c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
+      >
         {/* Poster wrapper */}
         <div className={isLandscape ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-[rgba(240,237,232,0.03)]' : 'poster-wrapper'}>
           {posterUrl ? (
@@ -126,23 +129,23 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
         </div>
 
         {/* Title & info */}
-        <div className="mt-3.5 px-0.5">
+        <div className="mt-3 px-0.5">
           <h3
-            className="text-sm sm:text-base font-semibold leading-snug truncate transition-all duration-400 group-hover:tracking-wide text-white/80 group-hover:text-[#c8945c]"
+            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 text-white/90 group-hover:text-[#c8945c]"
           >
             {show.title}
           </h3>
           <div
-            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1.5 whitespace-nowrap overflow-hidden text-ellipsis text-white/40"
+            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1 whitespace-nowrap overflow-hidden text-ellipsis text-white/50 transition-colors duration-200"
           >
             <span className="shrink-0">{show.firstAirYear || ''}</span>
             {show.genres && show.genres.length > 0 && (
               <>
-                <span className="text-white/20 shrink-0">•</span>
+                <span className="opacity-40 shrink-0">•</span>
                 <span className="truncate">{show.genres[0]}</span>
               </>
             )}
-            <span className="text-white/20 shrink-0">•</span>
+            <span className="opacity-40 shrink-0">•</span>
             <span className="shrink-0 font-mono text-[11px]">{seasonCount}S • {totalEpisodes}EP</span>
           </div>
         </div>

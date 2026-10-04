@@ -34,7 +34,10 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
       }}
       whileTap={{ scale: 0.98 }}
     >
-      <Link to={`/movie/${encodeURIComponent(movie.id)}`} className="movie-card group block">
+      <Link
+        to={`/movie/${encodeURIComponent(movie.id)}`}
+        className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c8945c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
+      >
         {/* Poster wrapper */}
         <div className={isLandscape ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-[rgba(240,237,232,0.03)]' : 'poster-wrapper'}>
           {posterUrl ? (
@@ -141,27 +144,25 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
         </div>
 
         {/* Title & info */}
-        <div className="mt-3.5 px-0.5">
-          <h3 className="text-sm sm:text-base font-semibold leading-snug truncate transition-all duration-400 group-hover:tracking-wide"
-            style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 80%, transparent)' }}
-            onMouseEnter={(e) => e.currentTarget.style.color = 'rgba(200, 148, 92, 0.85)'}
-            onMouseLeave={(e) => e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 80%, transparent)'}
+        <div className="mt-3 px-0.5">
+          <h3
+            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 group-hover:text-[#c8945c]"
+            style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 92%, transparent)' }}
           >
             {movie.title}
           </h3>
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1.5 whitespace-nowrap overflow-hidden text-ellipsis transition-all duration-400"
-            style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)' }}
-            onMouseEnter={(e) => e.currentTarget.style.color = 'rgba(200, 148, 92, 0.3)'}
-            onMouseLeave={(e) => e.currentTarget.style.color = 'color-mix(in srgb, var(--theme-text, #f0ede8) 30%, transparent)'}
+          <div
+            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1 whitespace-nowrap overflow-hidden text-ellipsis transition-colors duration-200"
+            style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 45%, transparent)' }}
           >
             <span className="shrink-0">{movie.year}</span>
             {movie.genres && movie.genres.length > 0 && (
               <>
-                <span className="shrink-0" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
+                <span className="shrink-0 opacity-40">•</span>
                 <span className="truncate">{movie.genres[0]}</span>
               </>
             )}
-            <span className="shrink-0" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 10%, transparent)' }}>•</span>
+            <span className="shrink-0 opacity-40">•</span>
             <span className="font-mono shrink-0">{formatFileSize(movie.fileSize)}</span>
           </div>
         </div>
