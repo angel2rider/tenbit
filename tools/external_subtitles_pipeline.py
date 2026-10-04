@@ -42,7 +42,6 @@ TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "d67b9d3c45a34b9aee9a231b6b87a8db"
 CF_ACCOUNT_ID = os.environ.get("CF_ACCOUNT_ID")
 CF_API_TOKEN = os.environ.get("CF_API_TOKEN")
 CF_KV_NAMESPACE_ID = os.environ.get("CF_KV_NAMESPACE_ID")
-CF_D1_DATABASE_ID = os.environ.get("CF_D1_DATABASE_ID")
 
 BYSE_UPLOAD_SUB_URL = "https://api.byse.sx/upload/sub"
 VIDARA_API_BASE = "https://api.vidara.so/v1"
@@ -641,41 +640,9 @@ def main():
         except Exception as e:
             print(f"Cloudflare KV Byse update failed: {e}")
 
-    # Publish to D1 if configured
-    if CF_ACCOUNT_ID and CF_API_TOKEN and CF_D1_DATABASE_ID:
-        try:
-            print("Syncing updated Byse links to Cloudflare D1 vidmoly_links...")
-            statements = []
-            for stream, entry in byse.get("entries", {}).items():
-                if not entry.get("file_code"):
-                    continue
-                file_code = entry.get("file_code")
-                embed_url = entry.get("embed_url", "")
-                status = entry.get("status", "ready")
-                canplay = 1 if entry.get("canplay", True) else 0
-                clean_stream = stream.replace("'", "''")
-                clean_embed = embed_url.replace("'", "''")
-                sql = (
-                    "INSERT INTO vidmoly_links (stream_path, file_code, embed_url, status, canplay, updated_at) "
-                    f"VALUES ('{clean_stream}', '{file_code}', '{clean_embed}', '{status}', {canplay}, CURRENT_TIMESTAMP) "
-                    "ON CONFLICT(stream_path) DO UPDATE SET "
-                    "embed_url = excluded.embed_url, status = excluded.status, canplay = excluded.canplay, updated_at = CURRENT_TIMESTAMP;"
-                )
-                statements.append(sql)
-
-            # Chunk into 50 statements per D1 call
-            for i in range(0, len(statements), 50):
-                chunk = statements[i:i+50]
-                d1_url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/d1/database/{CF_D1_DATABASE_ID}/query"
-                r = session.post(
-                    d1_url,
-                    headers={"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"},
-                    json={"sql": "\n".join(chunk)},
-                    timeout=30,
-                )
-            print("✅ Cloudflare D1 updated successfully!")
-        except Exception as e:
-            print(f"Cloudflare D1 update failed: {e}")
+    # Note: D1 vidmoly_links write removed permanently.
+    # Cloudflare Worker reads exclusively from KV 'byse'/'byse_v2'/'vidmoly'.
+    # Writing 643 rows per stream on every external subtitle run was exhausting D1 write limits.
 
     print("\n" + "=" * 60)
     print("✅ PIPELINE EXECUTION COMPLETED SUCCESSFULLY!")

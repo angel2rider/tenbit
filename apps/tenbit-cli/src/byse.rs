@@ -636,24 +636,7 @@ pub async fn publish_state(state: &ByseState) -> Result<()> {
     Ok(())
 }
 
-#[allow(dead_code)]
-async fn push_byse_to_d1(state: &ByseState) -> Result<()> {
-    let mut stmts: Vec<(String, Vec<serde_json::Value>)> = vec![("DELETE FROM vidmoly_links".to_string(), vec![])];
-    for (stream, entry) in &state.entries {
-        stmts.push((
-            "INSERT INTO vidmoly_links (stream_path, file_code, embed_url, status, canplay, updated_at) VALUES (?, ?, ?, ?, ?, ?)".to_string(),
-            vec![
-                serde_json::json!(stream),
-                serde_json::json!(entry.file_code),
-                serde_json::json!(entry.embed_url),
-                serde_json::json!(entry.status),
-                serde_json::json!(if entry.canplay { 1 } else { 0 }),
-                serde_json::json!(entry.requested_at.clone().unwrap_or_default()),
-            ],
-        ));
-    }
-    crate::d1::run_in_chunks(&stmts).await
-}
+
 
 pub fn load_manifest() -> Result<Manifest> {
     for p in &["/opt/tenbit/manifest.json", "manifest.json", "state/manifest.json"] {

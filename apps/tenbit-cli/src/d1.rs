@@ -1,30 +1,12 @@
 //! D1 (Cloudflare SQLite) publishing.
 //!
-//! Mirrors the manifest + vidmoly state into the D1 database so the Worker
-//! can serve **strongly-consistent** reads (no KV propagation lag). KV stays
-//! as a JSON-blob cache during the transition: every publish writes BOTH the
-//! D1 rows and the KV blob, and the Worker reads D1 first, falling back to KV
-//! and then the HF bucket.
-//!
-//! **Incremental:** each movie row carries a `fingerprint` (hash of its
-//! serialized JSON). On publish we fetch the existing fingerprints and only
-//! rewrite movies that actually changed — a metadata edit rewrites one movie,
-//! not the whole catalog. Movies that disappeared from the manifest (and
-//! their search-index rows) are deleted.
-//!
-//! **Search index:** the standalone FTS5 table `movies_fts` (title + genres)
-//! is maintained in the same per-movie transaction, so `/api/search` never
-//! sees a movie that isn't in the catalog.
-//!
-//! Writes go through the Cloudflare D1 REST API — the same token/account as
-//! the KV writes, no extra credentials:
-//!   POST /client/v4/accounts/{CF_ACCOUNT_ID}/d1/database/{CF_D1_DATABASE_ID}/query
-//!
-//! Requires `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`.
-//!
-//! Batch requests are SQL transactions: each `execute_batch` call commits
-//! atomically or rolls back entirely. The manifest is written **per movie**
-//! so a read never observes a half-written movie.
+//! Mirrors search index and movie metadata into D1 for fast FTS5 search on the Worker.
+//! Writes are strictly incremental and lean to stay far below Cloudflare's daily quotas:
+//! - Skips movies/shows whose fingerprint AND sort_order have not changed (0 writes).
+//! - Only updates sort_order when order actually changes.
+//! - Only writes search-relevant tables (`movies`, `movies_fts`, `shows`, `shows_fts`).
+//! - Sub-entity tables (audio_tracks, subtitle_tracks, versions, episodes, seasons)
+//!   are served directly from Cloudflare KV (manifest.json) to eliminate wasted D1 row writes.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
@@ -33,8 +15,7 @@ use std::hash::{Hash, Hasher};
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
 
-use crate::manifest::{AudioTrack, Manifest, Movie, SubtitleTrack, TvShow};
-use crate::vidmoly::VidmolyState;
+use crate::manifest::{Manifest, Movie, TvShow};
 
 /// Max statements per batch request (D1 API limit).
 const MAX_BATCH: usize = 100;
@@ -58,6 +39,12 @@ pub struct D1PublishStats {
     pub shows_deleted: usize,
 }
 
+#[derive(Debug, Clone)]
+struct D1ItemState {
+    fingerprint: String,
+    sort_order: i64,
+}
+
 // ---------------------------------------------------------------------------
 // Public entry points
 // ---------------------------------------------------------------------------
@@ -65,7 +52,7 @@ pub struct D1PublishStats {
 /// Incrementally upsert the manifest into D1: skip unchanged movies & shows, rewrite
 /// changed/new ones (including their FTS rows), delete stale ones.
 pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> {
-    let existing = fetch_movie_fingerprints().await?;
+    let existing = fetch_movie_states().await?;
     let mut stats = D1PublishStats::default();
 
     // Delete movies that no longer exist in the manifest (+ their FTS rows).
@@ -79,29 +66,22 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
         stats.deleted += 1;
     }
 
-    // Meta always upserts (cheap, single statement).
-    execute_batch(&[
-        upsert_meta("manifest_version", &manifest.version.to_string()),
-        upsert_meta("generated_at", &manifest.generated_at),
-        upsert_meta("total_movies", &manifest.total_movies.to_string()),
-        upsert_meta("total_shows", &manifest.total_shows.to_string()),
-        upsert_meta("total_episodes", &manifest.total_episodes.to_string()),
-        upsert_meta("total_size", &manifest.total_size.to_string()),
-        upsert_meta("published_at", &chrono::Utc::now().to_rfc3339()),
-    ])
-    .await?;
-
     let mut order_only: Vec<Stmt> = Vec::new();
 
     for (order, movie) in manifest.movies.iter().enumerate() {
         let fp = movie_fingerprint(movie);
-        if existing.get(&movie.id) == Some(&fp) {
-            stats.skipped += 1;
-            order_only.push((
-                "UPDATE movies SET sort_order = ? WHERE id = ?".to_string(),
-                vec![json!(order), json!(movie.id)],
-            ));
-            continue;
+        if let Some(state) = existing.get(&movie.id) {
+            if state.fingerprint == fp {
+                stats.skipped += 1;
+                // Only write if sort_order actually changed!
+                if state.sort_order != order as i64 {
+                    order_only.push((
+                        "UPDATE movies SET sort_order = ? WHERE id = ?".to_string(),
+                        vec![json!(order), json!(movie.id)],
+                    ));
+                }
+                continue;
+            }
         }
         stats.changed += 1;
         let stmts = movie_statements(movie, order, &fp);
@@ -116,7 +96,7 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
     }
 
     // Push TV Shows to D1
-    let existing_shows = fetch_show_fingerprints().await.unwrap_or_default();
+    let existing_shows = fetch_show_states().await.unwrap_or_default();
     let new_show_ids: HashSet<&str> = manifest.shows.iter().map(|s| s.id.as_str()).collect();
 
     for id in existing_shows.keys().filter(|id| !new_show_ids.contains(id.as_str())) {
@@ -127,16 +107,22 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
         stats.shows_deleted += 1;
     }
 
+    let mut show_order_only: Vec<Stmt> = Vec::new();
+
     for (order, show) in manifest.shows.iter().enumerate() {
         let fp = show_fingerprint(show);
-        if existing_shows.get(&show.id) == Some(&fp) {
-            stats.shows_skipped += 1;
-            execute_batch(&[(
-                "UPDATE shows SET sort_order = ? WHERE id = ?".to_string(),
-                vec![json!(order), json!(show.id)],
-            )])
-            .await?;
-            continue;
+        if let Some(state) = existing_shows.get(&show.id) {
+            if state.fingerprint == fp {
+                stats.shows_skipped += 1;
+                // Only write if sort_order actually changed!
+                if state.sort_order != order as i64 {
+                    show_order_only.push((
+                        "UPDATE shows SET sort_order = ? WHERE id = ?".to_string(),
+                        vec![json!(order), json!(show.id)],
+                    ));
+                }
+                continue;
+            }
         }
         stats.shows_changed += 1;
         let stmts = show_statements(show, order, &fp);
@@ -144,35 +130,34 @@ pub async fn push_manifest_to_d1(manifest: &Manifest) -> Result<D1PublishStats> 
             execute_batch(chunk).await?;
         }
     }
+    if !show_order_only.is_empty() {
+        for chunk in show_order_only.chunks(MAX_BATCH) {
+            execute_batch(chunk).await?;
+        }
+    }
+
+    // Only update meta when actual catalog mutations occur to prevent quota drain
+    let has_changes = stats.changed > 0
+        || stats.deleted > 0
+        || stats.shows_changed > 0
+        || stats.shows_deleted > 0
+        || !order_only.is_empty()
+        || !show_order_only.is_empty();
+
+    if has_changes {
+        let _ = execute_batch(&[
+            upsert_meta("manifest_version", &manifest.version.to_string()),
+            upsert_meta("generated_at", &manifest.generated_at),
+            upsert_meta("total_movies", &manifest.total_movies.to_string()),
+            upsert_meta("total_shows", &manifest.total_shows.to_string()),
+            upsert_meta("total_episodes", &manifest.total_episodes.to_string()),
+            upsert_meta("total_size", &manifest.total_size.to_string()),
+            upsert_meta("published_at", &chrono::Utc::now().to_rfc3339()),
+        ])
+        .await;
+    }
 
     Ok(stats)
-}
-
-/// Replace the vidmoly link rows with the current state (keyed by stream path).
-#[allow(dead_code)]
-pub async fn push_vidmoly_to_d1(state: &VidmolyState) -> Result<()> {
-    let mut stmts: Vec<Stmt> = vec![("DELETE FROM vidmoly_links".to_string(), vec![])];
-    stmts.push(upsert_meta(
-        "vidmoly_updated_at",
-        state.updated_at.as_deref().unwrap_or(""),
-    ));
-    for (stream, entry) in &state.entries {
-        stmts.push((
-            "INSERT INTO vidmoly_links \
-             (stream_path, file_code, embed_url, status, canplay, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?)"
-                .to_string(),
-            vec![
-                json!(stream),
-                json!(entry.file_code),
-                json!(entry.embed_url),
-                json!(entry.status),
-                json!(i32::from(entry.canplay)),
-                json!(entry.requested_at.clone().unwrap_or_default()),
-            ],
-        ));
-    }
-    run_in_chunks(&stmts).await
 }
 
 // ---------------------------------------------------------------------------
@@ -188,42 +173,16 @@ fn upsert_meta(key: &str, value: &str) -> Stmt {
     )
 }
 
-/// All statements needed to replace one movie (delete old rows, upsert new
-/// movie + versions + tracks, refresh the FTS search row). One movie == one
-/// transaction at the call site.
+/// Statements needed to update one movie and its FTS search index.
 fn movie_statements(movie: &Movie, order: usize, fingerprint: &str) -> Vec<Stmt> {
-    let mut out: Vec<Stmt> = Vec::new();
-
-    out.push((
-        "DELETE FROM audio_tracks WHERE owner_type = 'movie' AND owner_id = ?".to_string(),
-        vec![json!(movie.id)],
-    ));
-    out.push((
-        "DELETE FROM subtitle_tracks WHERE owner_type = 'movie' AND owner_id = ?".to_string(),
-        vec![json!(movie.id)],
-    ));
-    out.push(("DELETE FROM versions WHERE movie_id = ?".to_string(), vec![json!(movie.id)]));
-    out.push(("DELETE FROM movies WHERE id = ?".to_string(), vec![json!(movie.id)]));
-    out.push(("DELETE FROM movies_fts WHERE id = ?".to_string(), vec![json!(movie.id)]));
-    out.push(upsert_movie(movie, order, fingerprint));
-    out.push(insert_fts(movie));
-
-    for (vi, version) in movie.versions.iter().enumerate() {
-        out.push(insert_version(movie.id.as_str(), version, vi));
-        for track in &version.audioTracks {
-            out.push(insert_audio("version", &version.id, track));
-        }
-        for track in &version.subtitleTracks {
-            out.push(insert_subtitle("version", &version.id, track));
-        }
-    }
-    for track in &movie.audioTracks {
-        out.push(insert_audio("movie", &movie.id, track));
-    }
-    for track in &movie.subtitleTracks {
-        out.push(insert_subtitle("movie", &movie.id, track));
-    }
-    out
+    vec![
+        (
+            "DELETE FROM movies_fts WHERE id = ?".to_string(),
+            vec![json!(movie.id)],
+        ),
+        upsert_movie(movie, order, fingerprint),
+        insert_fts(movie),
+    ]
 }
 
 /// Search index row for a movie (title + genres, unicode61 tokenizer).
@@ -291,75 +250,62 @@ fn upsert_movie(m: &Movie, order: usize, fingerprint: &str) -> Stmt {
     )
 }
 
-fn insert_version(movie_id: &str, v: &crate::manifest::MovieVersion, order: usize) -> Stmt {
-    (
-        "INSERT INTO versions \
-         (id, movie_id, label, stream, resolution, codec, bitrate, fps, hdr, \
-          dolby_vision, container, file_size, badges, sort_order) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            .to_string(),
-        vec![
-            json!(v.id),
-            json!(movie_id),
-            json!(v.label),
-            json!(v.stream),
-            json!(v.resolution),
-            json!(v.codec),
-            json!(v.bitrate),
-            json!(v.fps),
-            json!(i32::from(v.hdr)),
-            json!(i32::from(v.dolbyVision)),
-            json!(v.container),
-            json!(v.fileSize),
-            json!(json!(v.badges).to_string()),
-            json!(order),
-        ],
-    )
+fn delete_show_stmts(show_id: &str) -> Vec<Stmt> {
+    vec![
+        ("DELETE FROM shows_fts WHERE id = ?".to_string(), vec![json!(show_id)]),
+        ("DELETE FROM shows WHERE id = ?".to_string(), vec![json!(show_id)]),
+    ]
 }
 
-fn insert_audio(owner_type: &str, owner_id: &str, t: &AudioTrack) -> Stmt {
-    (
-        "INSERT INTO audio_tracks \
-         (owner_type, owner_id, idx, codec, language, channels, bitrate, is_default) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            .to_string(),
-        vec![
-            json!(owner_type),
-            json!(owner_id),
-            json!(t.index),
-            json!(t.codec),
-            json!(t.language),
-            json!(t.channels),
-            json!(t.bitrate),
-            json!(i32::from(t.isDefault)),
-        ],
-    )
+fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> {
+    let genres_json = show.genres.as_ref().map(|g| serde_json::to_string(g).unwrap_or_default());
+    let badges_json = serde_json::to_string(&show.badges).unwrap_or_else(|_| "[]".to_string());
+    let genres_fts = show.genres.as_deref().unwrap_or(&[]).join(" ");
+
+    vec![
+        ("DELETE FROM shows_fts WHERE id = ?".to_string(), vec![json!(show.id)]),
+        (
+            "INSERT OR REPLACE INTO shows \
+             (id, title, first_air_year, overview, poster, backdrop, tmdb_id, genres, rating, \
+              tmdb_poster_url, tmdb_backdrop_url, trailer, badges, sort_order, fingerprint, content_rating) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                .to_string(),
+            vec![
+                json!(show.id),
+                json!(show.title),
+                json!(show.firstAirYear),
+                json!(show.overview),
+                json!(show.poster),
+                json!(show.backdrop),
+                json!(show.tmdbId),
+                json!(genres_json),
+                json!(show.rating),
+                json!(show.tmdbPosterUrl),
+                json!(show.tmdbBackdropUrl),
+                json!(show.trailer),
+                json!(badges_json),
+                json!(order),
+                json!(fingerprint),
+                json!(show.contentRating),
+            ],
+        ),
+        (
+            "INSERT INTO shows_fts (id, title, genres) VALUES (?, ?, ?)".to_string(),
+            vec![json!(show.id), json!(show.title), json!(genres_fts)],
+        ),
+    ]
 }
 
-fn insert_subtitle(owner_type: &str, owner_id: &str, t: &SubtitleTrack) -> Stmt {
-    (
-        "INSERT INTO subtitle_tracks \
-         (owner_type, owner_id, idx, language, codec, is_default, forced, vtt_url) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            .to_string(),
-        vec![
-            json!(owner_type),
-            json!(owner_id),
-            json!(t.index),
-            json!(t.language),
-            json!(t.codec),
-            json!(i32::from(t.isDefault)),
-            json!(i32::from(t.forced)),
-            json!(t.vtt_url),
-        ],
-    )
-}
-
-/// Stable-ish fingerprint for a movie: hash of its serialized JSON. Used to
-/// skip unchanged movies on publish. (Hash algorithm may change between Rust
-/// versions — the worst case is one full rewrite after a compiler upgrade.)
+/// Stable fingerprint for a movie: hash of its serialized JSON.
 fn movie_fingerprint(m: &Movie) -> String {
     let json = serde_json::to_string(m).unwrap_or_default();
+    let mut h = DefaultHasher::new();
+    json.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+fn show_fingerprint(s: &TvShow) -> String {
+    let json = serde_json::to_string(s).unwrap_or_default();
     let mut h = DefaultHasher::new();
     json.hash(&mut h);
     format!("{:016x}", h.finish())
@@ -369,6 +315,7 @@ fn movie_fingerprint(m: &Movie) -> String {
 // Transport
 // ---------------------------------------------------------------------------
 
+#[allow(dead_code)]
 pub(crate) async fn run_in_chunks(stmts: &[Stmt]) -> Result<()> {
     for chunk in stmts.chunks(MAX_BATCH) {
         execute_batch(chunk).await?;
@@ -402,184 +349,9 @@ async fn execute_batch(statements: &[Stmt]) -> Result<()> {
     Ok(())
 }
 
-fn show_fingerprint(s: &TvShow) -> String {
-    let json = serde_json::to_string(s).unwrap_or_default();
-    let mut h = DefaultHasher::new();
-    json.hash(&mut h);
-    format!("{:016x}", h.finish())
-}
-
-fn delete_show_stmts(show_id: &str) -> Vec<Stmt> {
-    vec![
-        ("DELETE FROM shows_fts WHERE id = ?".to_string(), vec![json!(show_id)]),
-        (
-            "DELETE FROM audio_tracks WHERE owner_type = 'episode' AND owner_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(),
-            vec![json!(show_id)],
-        ),
-        (
-            "DELETE FROM audio_tracks WHERE owner_type = 'episode_version' AND owner_id IN (SELECT ev.id FROM episode_versions ev JOIN episodes ep ON ev.episode_id = ep.id WHERE ep.show_id = ?)".to_string(),
-            vec![json!(show_id)],
-        ),
-        (
-            "DELETE FROM subtitle_tracks WHERE owner_type = 'episode' AND owner_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(),
-            vec![json!(show_id)],
-        ),
-        (
-            "DELETE FROM subtitle_tracks WHERE owner_type = 'episode_version' AND owner_id IN (SELECT ev.id FROM episode_versions ev JOIN episodes ep ON ev.episode_id = ep.id WHERE ep.show_id = ?)".to_string(),
-            vec![json!(show_id)],
-        ),
-        (
-            "DELETE FROM episode_versions WHERE episode_id IN (SELECT id FROM episodes WHERE show_id = ?)".to_string(),
-            vec![json!(show_id)],
-        ),
-        ("DELETE FROM episodes WHERE show_id = ?".to_string(), vec![json!(show_id)]),
-        ("DELETE FROM seasons WHERE show_id = ?".to_string(), vec![json!(show_id)]),
-        ("DELETE FROM shows WHERE id = ?".to_string(), vec![json!(show_id)]),
-    ]
-}
-
-fn show_statements(show: &TvShow, order: usize, fingerprint: &str) -> Vec<Stmt> {
-    let mut stmts = delete_show_stmts(&show.id);
-
-    let genres_json = show.genres.as_ref().map(|g| serde_json::to_string(g).unwrap_or_default());
-    let badges_json = serde_json::to_string(&show.badges).unwrap_or_else(|_| "[]".to_string());
-
-    stmts.push((
-        "INSERT OR REPLACE INTO shows \
-         (id, title, first_air_year, overview, poster, backdrop, tmdb_id, genres, rating, \
-          tmdb_poster_url, tmdb_backdrop_url, trailer, badges, sort_order, fingerprint, content_rating) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            .to_string(),
-        vec![
-            json!(show.id),
-            json!(show.title),
-            json!(show.firstAirYear),
-            json!(show.overview),
-            json!(show.poster),
-            json!(show.backdrop),
-            json!(show.tmdbId),
-            json!(genres_json),
-            json!(show.rating),
-            json!(show.tmdbPosterUrl),
-            json!(show.tmdbBackdropUrl),
-            json!(show.trailer),
-            json!(badges_json),
-            json!(order),
-            json!(fingerprint),
-            json!(show.contentRating),
-        ],
-    ));
-
-    // FTS5 indexing
-    let genres_fts = show.genres.as_deref().unwrap_or(&[]).join(" ");
-    stmts.push((
-        "INSERT INTO shows_fts (id, title, genres) VALUES (?, ?, ?)".to_string(),
-        vec![json!(show.id), json!(show.title), json!(genres_fts)],
-    ));
-
-    for (s_order, season) in show.seasons.iter().enumerate() {
-        let season_id = format!("{}-s{}", show.id, season.seasonNumber);
-        stmts.push((
-            "INSERT OR REPLACE INTO seasons \
-             (id, show_id, season_number, title, overview, poster, tmdb_poster_url, sort_order) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-                .to_string(),
-            vec![
-                json!(season_id),
-                json!(show.id),
-                json!(season.seasonNumber),
-                json!(season.title.clone().unwrap_or_else(|| format!("Season {}", season.seasonNumber))),
-                json!(season.overview),
-                json!(season.poster),
-                json!(season.tmdbPosterUrl),
-                json!(s_order),
-            ],
-        ));
-
-        for (e_order, ep) in season.episodes.iter().enumerate() {
-            let ep_badges = serde_json::to_string(&ep.badges).unwrap_or_else(|_| "[]".to_string());
-            stmts.push((
-                "INSERT OR REPLACE INTO episodes \
-                 (id, show_id, season_number, episode_number, title, overview, air_date, \
-                  still_path, tmdb_still_url, rating, duration, resolution, codec, bitrate, \
-                  fps, hdr, dolby_vision, container, file_size, stream, badges, sort_order) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                    .to_string(),
-                vec![
-                    json!(ep.id),
-                    json!(show.id),
-                    json!(ep.seasonNumber),
-                    json!(ep.episodeNumber),
-                    json!(ep.title),
-                    json!(ep.overview),
-                    json!(ep.airDate),
-                    json!(ep.stillPath),
-                    json!(ep.tmdbStillUrl),
-                    json!(ep.rating),
-                    json!(ep.duration),
-                    json!(ep.resolution),
-                    json!(ep.codec),
-                    json!(ep.bitrate),
-                    json!(ep.fps),
-                    json!(i32::from(ep.hdr)),
-                    json!(i32::from(ep.dolbyVision)),
-                    json!(ep.container),
-                    json!(ep.fileSize),
-                    json!(ep.stream),
-                    json!(ep_badges),
-                    json!(e_order),
-                ],
-            ));
-
-            for t in &ep.audioTracks {
-                stmts.push(insert_audio("episode", &ep.id, t));
-            }
-            for t in &ep.subtitleTracks {
-                stmts.push(insert_subtitle("episode", &ep.id, t));
-            }
-
-            for (v_order, v) in ep.versions.iter().enumerate() {
-                let version_db_id = format!("{}-{}", ep.id, v.id);
-                let v_badges = serde_json::to_string(&v.badges).unwrap_or_else(|_| "[]".to_string());
-                stmts.push((
-                    "INSERT OR REPLACE INTO episode_versions \
-                     (id, episode_id, label, stream, resolution, codec, bitrate, fps, hdr, dolby_vision, container, file_size, badges, sort_order) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                        .to_string(),
-                    vec![
-                        json!(version_db_id),
-                        json!(ep.id),
-                        json!(v.label),
-                        json!(v.stream),
-                        json!(v.resolution),
-                        json!(v.codec),
-                        json!(v.bitrate),
-                        json!(v.fps),
-                        json!(i32::from(v.hdr)),
-                        json!(i32::from(v.dolbyVision)),
-                        json!(v.container),
-                        json!(v.fileSize),
-                        json!(v_badges),
-                        json!(v_order),
-                    ],
-                ));
-
-                for t in &v.audioTracks {
-                    stmts.push(insert_audio("episode_version", &version_db_id, t));
-                }
-                for t in &v.subtitleTracks {
-                    stmts.push(insert_subtitle("episode_version", &version_db_id, t));
-                }
-            }
-        }
-    }
-
-    stmts
-}
-
-/// Fetch `id -> fingerprint` for every show currently in D1.
-async fn fetch_show_fingerprints() -> Result<HashMap<String, String>> {
-    let parsed = d1_request(json!({ "sql": "SELECT id, fingerprint FROM shows" })).await?;
+/// Fetch `id -> D1ItemState` for every show currently in D1.
+async fn fetch_show_states() -> Result<HashMap<String, D1ItemState>> {
+    let parsed = d1_request(json!({ "sql": "SELECT id, fingerprint, sort_order FROM shows" })).await?;
     let mut out = HashMap::new();
     if let Some(results) = parsed["result"]
         .as_array()
@@ -588,16 +360,17 @@ async fn fetch_show_fingerprints() -> Result<HashMap<String, String>> {
     {
         for row in results {
             if let (Some(id), Some(fp)) = (row["id"].as_str(), row["fingerprint"].as_str()) {
-                out.insert(id.to_string(), fp.to_string());
+                let sort_order = row["sort_order"].as_i64().unwrap_or(-1);
+                out.insert(id.to_string(), D1ItemState { fingerprint: fp.to_string(), sort_order });
             }
         }
     }
     Ok(out)
 }
 
-/// Fetch `id -> fingerprint` for every movie currently in D1.
-async fn fetch_movie_fingerprints() -> Result<HashMap<String, String>> {
-    let parsed = d1_request(json!({ "sql": "SELECT id, fingerprint FROM movies" })).await?;
+/// Fetch `id -> D1ItemState` for every movie currently in D1.
+async fn fetch_movie_states() -> Result<HashMap<String, D1ItemState>> {
+    let parsed = d1_request(json!({ "sql": "SELECT id, fingerprint, sort_order FROM movies" })).await?;
     let mut out = HashMap::new();
     if let Some(results) = parsed["result"]
         .as_array()
@@ -606,7 +379,8 @@ async fn fetch_movie_fingerprints() -> Result<HashMap<String, String>> {
     {
         for row in results {
             if let (Some(id), Some(fp)) = (row["id"].as_str(), row["fingerprint"].as_str()) {
-                out.insert(id.to_string(), fp.to_string());
+                let sort_order = row["sort_order"].as_i64().unwrap_or(-1);
+                out.insert(id.to_string(), D1ItemState { fingerprint: fp.to_string(), sort_order });
             }
         }
     }

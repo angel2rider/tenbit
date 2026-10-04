@@ -500,24 +500,7 @@ pub async fn push_to_kv(state: &VidaraState) -> Result<()> {
     crate::scanner::push_kv_value("vidara", &json).await
 }
 
-#[allow(dead_code)]
-async fn push_vidara_to_d1(state: &VidaraState) -> Result<()> {
-    let mut stmts: Vec<(String, Vec<serde_json::Value>)> = vec![("DELETE FROM vidara_links".to_string(), vec![])];
-    for (stream, entry) in &state.entries {
-        stmts.push((
-            "INSERT INTO vidara_links (stream_path, file_code, embed_url, status, canplay, updated_at) VALUES (?, ?, ?, ?, ?, ?)".to_string(),
-            vec![
-                serde_json::json!(stream),
-                serde_json::json!(entry.file_code),
-                serde_json::json!(entry.embed_url),
-                serde_json::json!(entry.status),
-                serde_json::json!(if entry.canplay { 1 } else { 0 }),
-                serde_json::json!(entry.requested_at.clone().unwrap_or_default()),
-            ],
-        ));
-    }
-    crate::d1::run_in_chunks(&stmts).await
-}
+
 
 pub async fn publish_state(state: &VidaraState) -> Result<()> {
     push_to_kv(state).await?;
