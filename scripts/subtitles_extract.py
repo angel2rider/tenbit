@@ -116,10 +116,27 @@ def normalize_language(raw_code: str, title: str, disposition: dict = None) -> t
     if not clean_lang:
         clean_lang = "English" if "default" in title_lower else "Unknown"
 
-    raw_lang = title_strip if title_strip else clean_lang
-    lang_slug = slugify_language(title_strip if title_strip else clean_lang)
+    clean_slug = slugify_language(clean_lang)
+
+    # Detect if title is a release watermark / site domain rather than a language description
+    # e.g. "MoviesVerse.mobi", "HDHub4u.Tv", "Vegamovies.To", "PrimeFix", "PSA"
+    is_site_tag = bool(re.search(r'\.(mobi|com|to|in|org|net|cc|app|tv|vip|lat|pro|nl|lc|cards|promo|link|ws)\b', title_lower))
+
+    if is_site_tag or not title_strip:
+        raw_lang = clean_lang
+        lang_slug = clean_slug
+    else:
+        # Check if title mentions a recognized language or variant (e.g. "English", "Spanish", "SDH", "Commentary")
+        has_known_lang = any(k in title_lower for k in LANGUAGE_MAP) or any(w in title_lower for w in ["sdh", "cc", "forced", "commentary", "dub"])
+        if has_known_lang:
+            raw_lang = title_strip
+            lang_slug = slugify_language(title_strip)
+        else:
+            raw_lang = clean_lang
+            lang_slug = clean_slug
+
     if not lang_slug or lang_slug == "sub":
-        lang_slug = slugify_language(clean_lang)
+        lang_slug = clean_slug
 
     # Ensure forced and sdh are reflected in slug and raw_lang
     if is_forced and "forced" not in lang_slug:

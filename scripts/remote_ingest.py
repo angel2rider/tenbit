@@ -54,25 +54,6 @@ MEDIA_EXTENSIONS = {
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 SEASON_REGEX = re.compile(r'(?:[._\s-]|^)(?:s|season)[._\s]*(\d+)', re.IGNORECASE)
 
-# --- Singleton HfApi for connection pooling ---
-_hf_api = None
-_hf_api_lock = threading.Lock()
-_hf_method = None  # 'api' or 'cli' — auto-detected on first upload
-
-def _get_hf_api(token: str):
-    """Lazily initialize a singleton HfApi instance with connection pooling."""
-    global _hf_api
-    if _hf_api is None:
-        with _hf_api_lock:
-            if _hf_api is None:
-                try:
-                    from huggingface_hub import HfApi
-                    _hf_api = HfApi(token=token)
-                except ImportError:
-                    _hf_api = None
-    return _hf_api
-
-
 def format_bytes(bytes_num):
     """Format bytes into human-readable representation."""
     if bytes_num is None:
@@ -110,75 +91,45 @@ def cleanup_temp_dirs():
             shutil.rmtree(p, ignore_errors=True)
 
 
-def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str) -> bool:
+def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str, max_retries: int = 3) -> bool:
     """
-    Upload a file to Hugging Face bucket using direct HfApi (primary, connection-pooled)
-    with hf CLI fallback. Avoids subprocess spawn overhead per file.
+    Upload a file to Hugging Face Cloud Storage bucket using the official `hf buckets cp` CLI.
+    Includes automatic retries with exponential backoff for network resilience.
     """
-    global _hf_method
+    if not os.path.exists(local_path):
+        print(f"[ERROR] Local file does not exist: {local_path}", flush=True)
+        return False
+
     file_size = os.path.getsize(local_path)
     print(f"[UPLOAD] Uploading to HF: {remote_path} ({format_bytes(file_size)})...", flush=True)
-    start_up = time.time()
 
-    # Method 1: Direct HfApi (primary — connection pooled, no subprocess spawn)
-    # Skip if we've previously determined only CLI works
-    if _hf_method != 'cli':
-        try:
-            api = _get_hf_api(token)
-            if api is not None:
-                # For bucket uploads, use the hf buckets API via CLI as HfApi doesn't support buckets directly
-                # HfApi.upload_file is for model/dataset repos, not S3 buckets
-                # So we still need the CLI for bucket uploads, but we'll cache the method
-                env = os.environ.copy()
-                env["HF_TOKEN"] = token
-                cmd = ["hf", "buckets", "cp", local_path, f"hf://buckets/{bucket}/{remote_path}"]
-                res = subprocess.run(cmd, env=env, capture_output=True, text=True)
-                if res.returncode == 0:
-                    elapsed = max(time.time() - start_up, 0.001)
-                    speed = file_size / elapsed if elapsed > 0 else 0
-                    print(f"[OK] Uploaded in {format_duration(elapsed)} ({format_bytes(speed)}/s): {remote_path}", flush=True)
-                    _hf_method = 'cli'
-                    return True
-                else:
-                    print(f"[WARN] hf CLI upload error ({res.stderr.strip()}), attempting HfApi repo fallback...", flush=True)
-        except Exception as e:
-            print(f"[WARN] hf CLI error ({e}), attempting HfApi repo fallback...", flush=True)
+    env = os.environ.copy()
+    if token:
+        env["HF_TOKEN"] = token
 
-    # Method 2: hf CLI direct (if API singleton failed to init)
-    if _hf_method is None:
+    cmd = ["hf", "buckets", "cp", local_path, f"hf://buckets/{bucket}/{remote_path}"]
+
+    for attempt in range(1, max_retries + 1):
+        start_up = time.time()
         try:
-            env = os.environ.copy()
-            env["HF_TOKEN"] = token
-            cmd = ["hf", "buckets", "cp", local_path, f"hf://buckets/{bucket}/{remote_path}"]
             res = subprocess.run(cmd, env=env, capture_output=True, text=True)
             if res.returncode == 0:
                 elapsed = max(time.time() - start_up, 0.001)
                 speed = file_size / elapsed if elapsed > 0 else 0
                 print(f"[OK] Uploaded in {format_duration(elapsed)} ({format_bytes(speed)}/s): {remote_path}", flush=True)
-                _hf_method = 'cli'
                 return True
             else:
-                print(f"[WARN] hf CLI upload error ({res.stderr.strip()})...", flush=True)
+                err_msg = (res.stderr or "").strip() or (res.stdout or "").strip()
+                print(f"[WARN] hf buckets cp attempt {attempt}/{max_retries} failed: {err_msg}", flush=True)
         except Exception as e:
-            print(f"[WARN] hf CLI error ({e})...", flush=True)
+            print(f"[WARN] hf buckets cp attempt {attempt}/{max_retries} error: {e}", flush=True)
 
-    # Method 3: HfApi upload_file fallback (for standard model/dataset repos)
-    try:
-        api = _get_hf_api(token)
-        if api is not None:
-            api.upload_file(
-                path_or_fileobj=local_path,
-                path_in_repo=remote_path,
-                repo_id=bucket
-            )
-            elapsed = max(time.time() - start_up, 0.001)
-            speed = file_size / elapsed if elapsed > 0 else 0
-            print(f"[OK] Uploaded via HfApi in {format_duration(elapsed)} ({format_bytes(speed)}/s): {remote_path}", flush=True)
-            _hf_method = 'api'
-            return True
-    except Exception as e:
-        print(f"[ERROR] Upload failed: {e}", flush=True)
+        if attempt < max_retries:
+            backoff = attempt * 2
+            print(f"[INFO] Retrying upload in {backoff}s...", flush=True)
+            time.sleep(backoff)
 
+    print(f"[ERROR] Failed to upload {remote_path} after {max_retries} attempts.", flush=True)
     return False
 
 
@@ -310,10 +261,10 @@ class PipelinedUploader:
     concurrently with upload of the CURRENT file.
     """
 
-    def __init__(self, bucket: str, token: str, max_workers: int = 1):
+    def __init__(self, bucket: str, token: str):
         self.bucket = bucket
         self.token = token
-        self._queue: Queue = Queue(maxsize=2)  # backpressure: block extractor if 2 uploads pending
+        self._queue: Queue = Queue(maxsize=1)  # max 1 in queue -> at most 2 files on disk simultaneously
         self._results: list[bool] = []
         self._lock = threading.Lock()
         self._worker_thread = threading.Thread(target=self._worker_loop, daemon=True)
@@ -343,15 +294,13 @@ class PipelinedUploader:
             if item is self._sentinel:
                 break
             local_path, remote_path, target_folder = item
+            success = False
             try:
-                success = upload_file_to_hf(local_path, remote_path, self.bucket, self.token)
-
-                # Extract subtitles in the same worker thread (before deleting local file)
+                # 1. Extract embedded subtitles first while local file is intact
                 extract_subs_from_video(local_path, remote_path, target_folder, self.bucket, self.token)
 
-                # Delete local file immediately to reclaim disk space
-                if os.path.exists(local_path):
-                    os.unlink(local_path)
+                # 2. Upload video file to HF bucket
+                success = upload_file_to_hf(local_path, remote_path, self.bucket, self.token)
 
                 with self._lock:
                     self._results.append(success)
@@ -359,11 +308,16 @@ class PipelinedUploader:
                 if not success:
                     print(f"[WARN] Failed to upload {Path(local_path).name}", flush=True)
             except Exception as e:
-                print(f"[ERROR] Upload worker error: {e}", flush=True)
-                if os.path.exists(local_path):
-                    os.unlink(local_path)
+                print(f"[ERROR] Upload worker error for {Path(local_path).name}: {e}", flush=True)
                 with self._lock:
                     self._results.append(False)
+            finally:
+                # 3. Always delete local file to reclaim SSD space
+                if os.path.exists(local_path):
+                    try:
+                        os.unlink(local_path)
+                    except OSError:
+                        pass
 
 
 def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) -> bool:
@@ -563,14 +517,15 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                     # Submit to pipelined uploader (overlaps with next file extraction)
                     uploader.submit(str(local_extracted), remote_dest, target_folder)
 
-                # Wait for all uploads to complete
-                results = uploader.finish()
-                if results:
-                    all_success = all(results)
-
-            # Delete downloaded archive
+            # Delete downloaded archive immediately after extraction to maximize free runner disk
+            print(f"[CLEANUP] Deleting downloaded archive {clean_name} to free disk space...", flush=True)
             if output_path.exists():
                 output_path.unlink()
+
+            # Wait for all uploads to complete
+            results = uploader.finish()
+            all_success = all(results) if results else False
+
             shutil.rmtree(extract_dir, ignore_errors=True)
             print("\n[OK] Finished pipelined extraction and upload of all files!", flush=True)
             return all_success
@@ -759,9 +714,6 @@ def main():
     extract_archives = args.extract_archives
     if "EXTRACT_ARCHIVES" in os.environ:
         extract_archives = os.environ["EXTRACT_ARCHIVES"].lower() in ("true", "1", "yes")
-
-    # Pre-initialize HfApi singleton eagerly to avoid first-upload latency
-    _get_hf_api(token)
 
     items = parse_ingest_items(raw_urls, raw_target, custom_name)
     if not items:
