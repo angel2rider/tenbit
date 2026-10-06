@@ -19,6 +19,18 @@ import urllib.request
 import sysconfig
 from pathlib import Path
 
+# Force UTF-8 stdout/stderr on all platforms (including Windows cp1252)
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+if hasattr(sys.stderr, "reconfigure"):
+    try:
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 def get_system_info():
     info = {
         "os": platform.system(),
@@ -142,6 +154,9 @@ def benchmark_aria2c(test_dir: Path, url: str, target_name: str = "aria_speedtes
         "--max-connection-per-server=16",
         "--file-allocation=none",
         "--summary-interval=1",
+        "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "--header=Referer: https://speed.cloudflare.com/",
+        "--header=Accept: */*",
         "--dir", str(test_dir),
         "--out", target_name,
         url

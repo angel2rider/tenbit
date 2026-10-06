@@ -9,6 +9,12 @@ import sys
 import json
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 def format_val(val, unit="MB/s"):
     if val is None or not isinstance(val, (int, float)):
         return "N/A"
