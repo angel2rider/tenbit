@@ -1,0 +1,94 @@
+name: Runner Bandwidth & Speed Benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/runner-benchmark.yml'
+      - 'scripts/benchmark_runner.py'
+      - 'scripts/benchmark_summary.py'
+
+jobs:
+  benchmark:
+    name: Benchmark on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-22.04
+          - macos-latest
+          - macos-15
+          - windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Aria2 & Tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq aria2
+          pip install --upgrade "huggingface_hub[cli]" hf-xet
+
+      - name: Install Aria2 & Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install aria2
+          pip install --upgrade "huggingface_hub[cli]" hf-xet
+
+      - name: Install Aria2 & Tools (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install aria2 --no-progress
+          pip install --upgrade "huggingface_hub[cli]" hf-xet
+
+      - name: Execute Runner Benchmark
+        env:
+          RUNNER_OS_NAME: ${{ matrix.os }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET || 'Angelrider/test' }}
+          HF_TEST_FILE: 'Drishyam.2.Hindi.2022.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.mkv'
+          ARIA_TEST_URL: 'https://speed.cloudflare.com/__down?bytes=1073741824'
+        run: |
+          python scripts/benchmark_runner.py
+
+      - name: Upload Benchmark Artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-result-${{ matrix.os }}
+          path: benchmark_result.json
+          retention-days: 1
+
+  summary:
+    name: Aggregate Leaderboard
+    needs: benchmark
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all benchmark artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Generate Comparison Leaderboard
+        run: |
+          python3 scripts/benchmark_summary.py artifacts
+
+      - name: Upload Leaderboard Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: runner-bandwidth-leaderboard
+          path: benchmark_leaderboard.md
+          retention-days: 7
