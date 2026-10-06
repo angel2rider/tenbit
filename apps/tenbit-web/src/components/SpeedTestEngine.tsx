@@ -7,6 +7,7 @@ import {
   type SpeedTestProgress,
 } from '../lib/speedtest';
 import { CINEMATIC_EASE } from '../lib/motion';
+import GoldButton from './GoldButton';
 
 interface SpeedTestEngineProps {
   onCompleted?: (result: SpeedTestResult) => void;
@@ -393,8 +394,8 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 disabled={testing}
                 className={`px-3 py-1.5 rounded-xl transition-all duration-300 ${
                   selectedSize === sz
-                    ? 'bg-[#d4af37] text-black font-bold shadow-md shadow-[#d4af37]/30'
-                    : 'text-white/60 hover:text-white'
+                    ? 'bg-[#d4af37]/20 border border-[#d4af37]/60 text-[#f7e2a4] font-bold shadow-md shadow-[#d4af37]/20'
+                    : 'text-white/60 hover:text-white border border-transparent'
                 }`}
               >
                 {sz === '2mb' ? '2MB Quick' : sz === '5mb' ? '5MB Std' : '10MB Heavy'}
@@ -402,50 +403,36 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
             ))}
           </div>
 
-          <button
+          <GoldButton
             onClick={handleStartTest}
             disabled={testing}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 shadow-xl flex items-center justify-center gap-2 disabled:opacity-50"
-            style={{
-              background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
-              color: '#060504',
-              boxShadow: '0 8px 24px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
-            }}
-            onMouseEnter={(e) => {
-              if (!testing) {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 12px 30px rgba(212, 175, 55, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.9)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 8px 24px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)';
-            }}
+            className="w-full sm:w-auto rounded-2xl disabled:opacity-50"
+            innerClassName="px-8 py-3.5 text-sm font-bold flex items-center justify-center gap-2"
           >
             {testing ? (
               <>
-                <svg className="animate-spin h-4 w-4 text-black" fill="none" viewBox="0 0 24 24">
+                <svg className="animate-spin h-4 w-4 text-[#dea42b]" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
-                <span>Benchmarking ({progress.percent}%)…</span>
+                <span className="text-[#f7f5f0]">Benchmarking ({progress.percent}%)…</span>
               </>
             ) : profile ? (
               <>
-                <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="w-4 h-4 text-[#dea42b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
                 </svg>
-                <span>Re-run Diagnostics</span>
+                <span className="text-[#f7f5f0]">Re-run Diagnostics</span>
               </>
             ) : (
               <>
-                <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="w-4 h-4 text-[#dea42b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
                 </svg>
-                <span>Start Speed Diagnostics</span>
+                <span className="text-[#f7f5f0]">Start Speed Diagnostics</span>
               </>
             )}
-          </button>
+          </GoldButton>
         </div>
       </div>
 

@@ -551,7 +551,7 @@ export default function Home() {
                         key={tab}
                         onClick={() => setActiveTab(tab)}
                         className={`relative px-3.5 py-1.5 rounded-xl text-xs font-semibold tracking-wider transition-colors duration-300 z-10 ${
-                          isActive ? 'text-black font-bold' : 'text-white/70 hover:text-white'
+                          isActive ? 'text-[#f7f5f0] font-bold drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]' : 'text-white/70 hover:text-white'
                         }`}
                       >
                         {isActive && (

@@ -252,10 +252,12 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                 <GoldButton
                   as="link"
                   to={detailLink}
-                  className="!px-6 sm:!px-8 !py-3.5 sm:!py-4 !rounded-2xl"
+                  size="md"
+                  className="rounded-2xl"
+                  innerClassName="px-6 sm:px-8 py-3.5 sm:py-4"
                 >
                   <svg
-                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_1px_rgba(255,245,210,0.6)]"
+                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110 text-[#dea42b] drop-shadow-[0_0_8px_rgba(222,164,43,0.5)]"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -273,7 +275,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                     />
                   </svg>
-                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-widest text-[#140b02]">
+                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-[0.14em] text-[#f7f5f0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                     {isMovie ? 'Watch Movie' : 'Watch Series'}
                   </span>
                 </GoldButton>

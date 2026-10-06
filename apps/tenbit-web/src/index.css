@@ -357,22 +357,18 @@
     transform: translateY(-1px);
   }
 
-  /* === Living 24K Real Metallic Gold Primary Button ===
-     A solid 24k bullion core with dynamic rotating specular lighting:
-     1. Rotating border-beam glint tracing the perimeter
-     2. Rotating anisotropic specular reflection across the bullion face
-     3. Traveling glint sweep across the surface
-     4. Dark bronze stamped typography with high tactile contrast
+  /* === Bespoke Luxury: Glassy Black Inner with 24K Metallic Rounded Rim ===
+     Design Language:
+     - Outer Rim: 1.5px precision rounded rim of 24K polished metallic gold
+       with hairline specular bevel and mouse-reactive rim glint.
+     - Inner Face: High-gloss piano-black obsidian glass with subtle upper
+       horizon sheen and mouse-reactive optical glass glare.
+     - Specular Tracking: Cursor position dynamically illuminates both the
+       perimeter metallic bevel and the interior optical glass face.
+     - Tactile Feel: Refined micro-lift on hover, deep shadow occlusion,
+       understated precious-metal luxury.
   */
-  /* === Static 24K Real Metallic Gold with Mouse-Reactive Specular Reflection ===
-     Philosophy:
-     - The gold body is completely STATIC with authentic 24K bullion alloy
-       (deep amber-bronze lowlights, rich warm honey-gold body, zero cheap yellow).
-     - Its specular luster reacts dynamically to mouse position and movement in real time:
-       1. Specular spotlight tracking mouseX & mouseY with mix-blend-mode overlay
-       2. Perimeter bevel glint tracking mouse position on the border
-       3. Stamped dark-bronze typography with engraved specular bevel
-  */
+  .btn-gold-luxury,
   .btn-gold-interactive,
   .btn-gold-living {
     position: relative;
@@ -380,98 +376,136 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.625rem;
-    padding: 0.875rem 1.75rem;
+    padding: 1.5px !important;
     border-radius: 1rem;
     overflow: hidden;
     cursor: pointer;
-    color: #140b02;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    font-size: 0.75rem;
-    border: 1px solid rgba(255, 230, 160, 0.38);
-    /* Static 24K Heavy Bullion Ingot Base (Authentic physical gold, zero cheap yellow) */
+    text-decoration: none;
+    /* 24K Polished Metallic Gold Rim */
     background: linear-gradient(
-      165deg,
-      #fce092 0%,
-      #dea42b 18%,
-      #b37916 38%,
-      #5e3704 62%,
-      #ba8220 84%,
-      #ebb742 100%
+      140deg,
+      #fae29c 0%,
+      #dfa632 22%,
+      #784a0b 48%,
+      #b8801d 72%,
+      #fae29c 100%
     );
     box-shadow:
-      0 10px 30px -4px rgba(186, 130, 32, 0.45),
-      0 2px 8px rgba(0, 0, 0, 0.6),
-      inset 0 1px 1.5px rgba(255, 255, 255, 0.85),
-      inset 0 -2px 3.5px rgba(45, 25, 4, 0.85);
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+      0 10px 30px -4px rgba(0, 0, 0, 0.85),
+      0 0 20px -2px rgba(212, 164, 43, 0.22),
+      inset 0 1px 1px rgba(255, 255, 255, 0.85);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
   }
 
-  /* Mouse-Reactive Surface Specular Reflection (follows cursor movement) */
-  .btn-gold-interactive .gold-specular-surface,
-  .btn-gold-living .gold-specular-surface {
+  /* Mouse-Reactive Rim Specular Glint */
+  .btn-gold-luxury::before,
+  .btn-gold-interactive::before,
+  .btn-gold-living::before {
+    content: '';
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     pointer-events: none;
-    z-index: 2;
+    z-index: 1;
     opacity: var(--mouse-opacity, 0);
-    transition: opacity 0.3s ease;
+    transition: opacity 0.25s ease;
     background: radial-gradient(
-      circle 120px at var(--mouse-x, 50%) var(--mouse-y, 50%),
-      rgba(255, 255, 255, 0.7) 0%,
-      rgba(255, 245, 215, 0.38) 28%,
-      rgba(255, 220, 140, 0.12) 58%,
+      circle 110px at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      #ffffff 0%,
+      rgba(255, 240, 190, 0.95) 28%,
+      rgba(222, 164, 43, 0.5) 58%,
       transparent 80%
     );
-    mix-blend-mode: overlay;
   }
 
-  /* Mouse-Reactive Perimeter Bevel Glint (bright specular reflection on the edge nearest the cursor) */
-  .btn-gold-interactive .gold-specular-border,
-  .btn-gold-living .gold-specular-border {
-    position: absolute;
-    inset: -1px;
+  /* Glassy Black Inner Plate */
+  .btn-gold-luxury .luxury-inner,
+  .btn-gold-interactive .luxury-inner,
+  .btn-gold-living .luxury-inner {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
     border-radius: inherit;
-    padding: 1px;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    color: #f7f5f0;
+    /* Deep Piano-Black Obsidian Glass */
+    background: linear-gradient(
+      175deg,
+      #161410 0%,
+      #0b0a08 55%,
+      #12100c 100%
+    );
+    box-shadow:
+      inset 0 1px 1.5px rgba(255, 240, 190, 0.16),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.95),
+      inset 0 0 14px rgba(0, 0, 0, 0.7);
+  }
+
+  /* Mouse-Reactive Glass Specular Glare */
+  .btn-gold-luxury .luxury-inner::before,
+  .btn-gold-interactive .luxury-inner::before,
+  .btn-gold-living .luxury-inner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
     pointer-events: none;
-    z-index: 3;
+    z-index: 1;
     opacity: var(--mouse-opacity, 0);
-    transition: opacity 0.3s ease;
+    transition: opacity 0.25s ease;
     background: radial-gradient(
       circle 130px at var(--mouse-x, 50%) var(--mouse-y, 50%),
-      #ffffff 0%,
-      rgba(255, 240, 190, 0.85) 32%,
-      rgba(222, 164, 43, 0.3) 65%,
-      transparent 85%
+      rgba(255, 248, 225, 0.2) 0%,
+      rgba(255, 255, 255, 0.06) 42%,
+      transparent 75%
     );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
   }
 
+  /* Upper Horizon Glass Sheen */
+  .btn-gold-luxury .luxury-inner::after,
+  .btn-gold-interactive .luxury-inner::after,
+  .btn-gold-living .luxury-inner::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 48%;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      transparent 100%
+    );
+    pointer-events: none;
+    border-radius: inherit;
+  }
+
+  .btn-gold-luxury:hover,
   .btn-gold-interactive:hover,
   .btn-gold-living:hover {
     transform: scale(1.025) translateY(-1px);
     box-shadow:
-      0 14px 38px -4px rgba(210, 150, 40, 0.58),
-      0 0 24px rgba(243, 198, 90, 0.38),
-      inset 0 1px 1.5px rgba(255, 255, 255, 0.95),
-      inset 0 -2px 3.5px rgba(45, 25, 4, 0.85);
+      0 14px 40px -4px rgba(0, 0, 0, 0.95),
+      0 0 28px -2px rgba(212, 164, 43, 0.38),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.95);
   }
 
+  .btn-gold-luxury:active,
   .btn-gold-interactive:active,
   .btn-gold-living:active {
     transform: scale(0.98) translateY(0);
   }
 
-  .btn-gold-interactive *,
-  .btn-gold-living * {
+  .btn-gold-luxury .luxury-inner *,
+  .btn-gold-interactive .luxury-inner *,
+  .btn-gold-living .luxury-inner * {
     position: relative;
-    z-index: 4;
-    color: #140b02 !important;
-    text-shadow: 0 1px 0 rgba(255, 240, 190, 0.65);
+    z-index: 3;
   }
 
   /* Solid Obsidian Plate with 24K Real Gold Bevel & Specular Sheen */
@@ -514,26 +548,41 @@
     transform: translateY(0) scale(0.98);
   }
 
-  /* Static 24K Bullion Pill for Selected Tabs and Badges (zero spinning animation) */
+  /* Bespoke Luxury Pill for Selected Tabs and Badges: Glassy Black with 24K Gold Rim */
   .gold-pill-active {
     position: relative;
     isolation: isolate;
-    overflow: hidden;
+    border-radius: inherit;
+    padding: 1.5px !important;
     background: linear-gradient(
-      165deg,
-      #fce092 0%,
-      #dfa52f 25%,
-      #b37916 50%,
-      #5e3704 75%,
-      #ba8220 90%,
-      #ebb742 100%
+      140deg,
+      #fae29c 0%,
+      #dfa632 25%,
+      #784a0b 50%,
+      #b8801d 75%,
+      #fae29c 100%
     ) !important;
-    border: 1px solid rgba(255, 235, 175, 0.45) !important;
+    border: none !important;
     box-shadow:
-      0 4px 16px rgba(186, 130, 32, 0.4),
-      inset 0 1px 1px rgba(255, 255, 255, 0.8),
-      inset 0 -1.5px 2px rgba(45, 25, 4, 0.8) !important;
-    color: #120902 !important;
+      0 4px 16px rgba(0, 0, 0, 0.8),
+      0 0 14px -2px rgba(212, 164, 43, 0.28);
+  }
+
+  .gold-pill-active::before {
+    content: '';
+    position: absolute;
+    inset: 1.5px;
+    border-radius: inherit;
+    background: linear-gradient(
+      175deg,
+      #181510 0%,
+      #0b0a08 55%,
+      #13100c 100%
+    );
+    box-shadow:
+      inset 0 1px 1px rgba(255, 240, 190, 0.15),
+      inset 0 0 8px rgba(0, 0, 0, 0.6);
+    z-index: -1;
   }
 
   /* === 24K Real Metallic Gold Text Utility with Living Specular Glint === */

@@ -314,29 +314,30 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
             <GoldButton
               onClick={handleRunTest}
               disabled={testing}
-              className="w-full !py-3.5 !rounded-2xl !text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full rounded-2xl disabled:opacity-50"
+              innerClassName="py-3.5 text-sm flex items-center justify-center gap-2 font-bold"
             >
               {testing ? (
                 <>
-                  <svg className="animate-spin h-4 w-4 text-black" fill="none" viewBox="0 0 24 24">
+                  <svg className="animate-spin h-4 w-4 text-[#dea42b]" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                   </svg>
-                  <span>Benchmarking ({progress.percent}%)…</span>
+                  <span className="text-[#f7f5f0]">Benchmarking ({progress.percent}%)…</span>
                 </>
               ) : profile ? (
                 <>
-                  <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <svg className="w-4 h-4 text-[#dea42b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
                   </svg>
-                  <span>Re-test Diagnostics</span>
+                  <span className="text-[#f7f5f0]">Re-test Diagnostics</span>
                 </>
               ) : (
                 <>
-                  <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <svg className="w-4 h-4 text-[#dea42b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
                   </svg>
-                  <span>Start Diagnostics</span>
+                  <span className="text-[#f7f5f0]">Start Diagnostics</span>
                 </>
               )}
             </GoldButton>

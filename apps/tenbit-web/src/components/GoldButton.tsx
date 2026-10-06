@@ -5,11 +5,13 @@ export interface GoldButtonProps {
   as?: 'button' | 'link' | 'a';
   to?: string;
   href?: string;
+  size?: 'sm' | 'md' | 'lg';
   onClick?: (e: React.MouseEvent<any>) => void;
   onMouseMove?: (e: React.MouseEvent<any>) => void;
   onMouseEnter?: (e: React.MouseEvent<any>) => void;
   onMouseLeave?: (e: React.MouseEvent<any>) => void;
   className?: string;
+  innerClassName?: string;
   children: React.ReactNode;
   disabled?: boolean;
   type?: 'button' | 'submit' | 'reset';
@@ -17,23 +19,29 @@ export interface GoldButtonProps {
   style?: React.CSSProperties;
 }
 
+const defaultPaddingBySize: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'px-3.5 py-1.5 text-xs',
+  md: 'px-6 sm:px-8 py-3.5 sm:py-4 text-xs sm:text-sm',
+  lg: 'px-8 sm:px-10 py-4 sm:py-4.5 text-sm sm:text-base',
+};
+
 /**
- * Static 24K Real Metallic Gold Button with dynamic mouse-reactive specular reflection.
- *
- * The button body uses authentic physical 24K bullion gold (amber-bronze lowlights,
- * warm honey-gold midtones, zero cheap yellow). As the cursor moves over the button,
- * a specular spotlight and perimeter bevel glint react dynamically in real time
- * to cursor movement.
+ * Premium Luxury Action Button:
+ * - Rounded Metallic Rim: 24K polished real gold with specular glint tracking cursor
+ * - Glassy Black Inner Face: Deep piano-black obsidian glass with optical sheen
+ * - Reactive Specular Reflection: Both rim and glass face react dynamically to mouse position
  */
 export function GoldButton({
   as = 'button',
   to,
   href,
+  size = 'md',
   onClick,
   onMouseMove,
   onMouseEnter,
   onMouseLeave,
   className = '',
+  innerClassName = '',
   children,
   disabled = false,
   type = 'button',
@@ -68,7 +76,7 @@ export function GoldButton({
   };
 
   const sharedProps = {
-    className: `btn-gold-interactive group ${className}`,
+    className: `btn-gold-luxury group ${className}`,
     onMouseMove: handleMouseMove,
     onMouseEnter: handleMouseEnter,
     onMouseLeave: handleMouseLeave,
@@ -76,12 +84,14 @@ export function GoldButton({
     style,
   };
 
+  const paddingClass = innerClassName.includes('p-') || innerClassName.includes('px-') || innerClassName.includes('py-')
+    ? ''
+    : defaultPaddingBySize[size];
+
   const innerContent = (
-    <>
-      <span className="gold-specular-surface" aria-hidden="true" />
-      <span className="gold-specular-border" aria-hidden="true" />
+    <span className={`luxury-inner ${paddingClass} ${innerClassName}`.trim()}>
       {children}
-    </>
+    </span>
   );
 
   if (as === 'link' && to) {
