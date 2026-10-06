@@ -76,7 +76,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
     if (!profile && !testing) return null;
     const mbps = speed;
     if (mbps >= 50) return { label: '4K Ultra HDR Master', color: 'text-emerald-400', glow: '#34d399' };
-    if (mbps >= 20) return { label: '4K Cinema Ready', color: 'text-[#e6be8a]', glow: '#c8945c' };
+    if (mbps >= 20) return { label: '4K Cinema Ready', color: 'text-[#e6c86e]', glow: '#d4af37' };
     if (mbps >= 10) return { label: '1080p High Bitrate', color: 'text-sky-400', glow: '#38bdf8' };
     if (mbps >= 4) return { label: '720p HD Stream', color: 'text-amber-400', glow: '#f59e0b' };
     return { label: 'Standard Def', color: 'text-rose-400', glow: '#f43f5e' };
@@ -87,16 +87,16 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-        {/* Deep Optical Blur Backdrop */}
+        {/* Deep Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-black/80 backdrop-blur-2xl transition-all duration-300"
+          className="fixed inset-0 bg-black/85 transition-all duration-300"
         />
 
-        {/* Floating Apple Liquid Glass Capsule Modal */}
+        {/* Floating Solid Onyx Modal with Gold Border */}
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -104,22 +104,24 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
           transition={{ type: 'spring', damping: 28, stiffness: 340 }}
           className="relative w-full max-w-lg rounded-[2.25rem] apple-glass-strong p-7 sm:p-9 shadow-2xl z-10 overflow-hidden"
           style={{
-            background: 'radial-gradient(130% 120% at 50% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(12, 10, 14, 0.9) 100%), rgba(8, 7, 10, 0.85)',
+            background: '#0e0d0a',
+            border: '1px solid rgba(212, 175, 55, 0.28)',
+            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 243, 176, 0.12)',
           }}
         >
-          {/* Subtle Ambient Refraction Aura */}
+          {/* Subtle Ambient Gold Refraction Aura */}
           <div
             className="absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full pointer-events-none opacity-20 blur-3xl transition-all duration-700"
             style={{
-              backgroundColor: tier?.glow || '#c8945c',
+              backgroundColor: tier?.glow || '#d4af37',
             }}
           />
 
           {/* Top Bar: Title & Close Button */}
           <div className="flex items-center justify-between mb-6 relative z-10">
             <div className="flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-[#c8945c] shadow-[0_0_8px_rgba(200,148,92,0.8)] animate-pulse" />
-              <span className="text-xs font-mono font-bold tracking-[0.2em] uppercase text-white/70">
+              <span className="h-2 w-2 rounded-full bg-[#d4af37] shadow-[0_0_10px_#d4af37] animate-pulse" />
+              <span className="text-xs font-mono font-bold tracking-[0.2em] uppercase text-gold-metallic">
                 Network Diagnostics
               </span>
             </div>
@@ -142,7 +144,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
                 <defs>
                   <linearGradient id="modal-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#38bdf8" />
-                    <stop offset="50%" stopColor="#c8945c" />
+                    <stop offset="50%" stopColor="#d4af37" />
                     <stop offset="100%" stopColor="#34d399" />
                   </linearGradient>
                   <filter id="ring-glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -190,7 +192,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
                 >
                   {speed.toFixed(1)}
                 </motion.span>
-                <span className="text-[10px] font-mono font-bold tracking-[0.25em] uppercase text-[#c8945c] mt-0.5">
+                <span className="text-[10px] font-mono font-bold tracking-[0.25em] uppercase text-[#d4af37] mt-0.5">
                   Mbps
                 </span>
               </div>
@@ -201,7 +203,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
               <motion.div
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-xl"
+                className="mt-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10"
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${tier.color.replace('text-', 'bg-')}`} />
                 <span className={`text-[11px] font-mono font-bold tracking-wider uppercase ${tier.color}`}>
@@ -224,7 +226,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
                     <div
                       key={idx}
                       style={{ height: `${h}%` }}
-                      className="flex-1 bg-gradient-to-t from-[#c8945c] to-emerald-400 rounded-sm opacity-90"
+                      className="flex-1 bg-gradient-to-t from-[#d4af37] to-emerald-400 rounded-sm opacity-90"
                     />
                   );
                 })}
@@ -269,7 +271,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
               <span className="text-[10px] font-mono font-semibold uppercase text-white/40 tracking-wider">
                 Buffer Start
               </span>
-              <span className="text-xs font-mono font-bold text-[#e6be8a] truncate mt-1">
+              <span className="text-xs font-mono font-bold text-[#e6c86e] truncate mt-1">
                 {profile ? (profile.downloadSpeedMbps >= 25 ? 'Instant (~0.3s)' : '~0.8s') : '—'}
               </span>
             </div>
@@ -287,7 +289,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
                     disabled={testing}
                     className={`px-2.5 py-1 rounded-lg transition-all ${
                       payloadSize === sz
-                        ? 'bg-[#c8945c] text-black font-bold shadow-sm'
+                        ? 'bg-[#d4af37] text-black font-bold shadow-sm'
                         : 'text-white/50 hover:text-white'
                     }`}
                   >
@@ -300,7 +302,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
               <Link
                 to="/speedtest"
                 onClick={onClose}
-                className="text-[11px] font-mono text-white/50 hover:text-[#c8945c] transition-colors flex items-center gap-1 px-2"
+                className="text-[11px] font-mono text-white/50 hover:text-[#d4af37] transition-colors flex items-center gap-1 px-2"
               >
                 <span>Full Lab</span>
                 <span>↗</span>
@@ -313,19 +315,19 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
               disabled={testing}
               className="w-full py-3.5 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
               style={{
-                background: 'linear-gradient(135deg, #e5c596 0%, #cfa76e 50%, #ad8043 100%)',
-                color: '#080706',
-                boxShadow: '0 8px 24px rgba(200, 148, 92, 0.35)',
+                background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
+                color: '#060504',
+                boxShadow: '0 8px 24px rgba(212, 175, 55, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7)',
               }}
               onMouseEnter={(e) => {
                 if (!testing) {
                   e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.boxShadow = '0 12px 30px rgba(200, 148, 92, 0.5)';
+                  e.currentTarget.style.boxShadow = '0 12px 30px rgba(212, 175, 55, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.8)';
                 }
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = '0 8px 24px rgba(200, 148, 92, 0.35)';
+                e.currentTarget.style.boxShadow = '0 8px 24px rgba(212, 175, 55, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7)';
               }}
             >
               {testing ? (

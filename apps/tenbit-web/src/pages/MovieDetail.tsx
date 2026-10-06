@@ -618,8 +618,8 @@ export default function MovieDetail() {
               transition={{ delay: 0.2, duration: 0.5 }}
               className="flex items-center gap-3 mb-4"
             >
-              <div className="w-8 h-[2px] rounded-full" style={{ background: 'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)' }} />
-              <span className="text-[10px] tracking-[0.25em] uppercase font-medium" style={{ color: 'color-mix(in srgb, var(--theme-accent, #c8945c) 60%, transparent)' }}>
+              <div className="w-8 h-[2px] rounded-full" style={{ background: 'linear-gradient(90deg, var(--theme-accent, #d4af37) 0%, transparent 100%)' }} />
+              <span className="text-[10px] tracking-[0.25em] uppercase font-medium text-gold-metallic">
                 Film Details
               </span>
             </motion.div>
@@ -640,17 +640,17 @@ export default function MovieDetail() {
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.4, duration: 0.5 }}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl shadow-xl backdrop-blur-xl"
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl shadow-xl"
                   style={{
-                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%), rgba(18, 18, 24, 0.7)',
-                    border: '1px solid rgba(207, 167, 110, 0.3)',
-                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.5)',
+                    background: '#110f0b',
+                    border: '1px solid rgba(212, 175, 55, 0.35)',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 243, 176, 0.15), 0 10px 25px rgba(0, 0, 0, 0.7)',
                   }}
                 >
-                  <svg className="w-4 h-4 text-[#cfa76e]" fill="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 text-[#d4af37] drop-shadow-[0_0_4px_rgba(212,175,55,0.5)]" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                   </svg>
-                  <span className="text-sm font-black text-[#cfa76e]">{movie.rating.toFixed(1)}</span>
+                  <span className="text-sm font-black text-gold-metallic">{movie.rating.toFixed(1)}</span>
                 </motion.div>
               )}
             </div>
@@ -708,10 +708,10 @@ export default function MovieDetail() {
                         transition={{ delay: 0.5 + vi * 0.08, duration: 0.4 }}
                         onClick={() => setSelectedVersionId(version.id)}
                         className={`group relative flex flex-col items-start gap-1.5 p-4 rounded-2xl min-w-[180px] overflow-hidden transition-all duration-300 ${
-                          isActive ? 'apple-glass-strong !border-[#c8945c]/50' : 'apple-glass hover:!border-white/30'
+                          isActive ? 'apple-glass-strong !border-[#d4af37]/60' : 'apple-glass hover:!border-white/30'
                         }`}
                         style={{
-                          boxShadow: isActive ? '0 12px 30px rgba(200, 148, 92, 0.2), inset 0 1.5px 1px rgba(255,255,255,0.4)' : undefined,
+                          boxShadow: isActive ? '0 12px 30px rgba(212, 175, 55, 0.25), inset 0 1.5px 1px rgba(255,243,176,0.2)' : undefined,
                         }}
                         whileHover={{ y: -2 }}
                         whileTap={{ scale: 0.98 }}
@@ -723,7 +723,7 @@ export default function MovieDetail() {
                             className="absolute inset-0 pointer-events-none"
                             initial={false}
                             style={{
-                              background: 'radial-gradient(ellipse at 50% 0%, rgba(200, 148, 92, 0.15) 0%, transparent 80%)',
+                              background: 'radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.2) 0%, transparent 80%)',
                             }}
                           />
                         )}
@@ -732,7 +732,7 @@ export default function MovieDetail() {
                             {resolutionLabel(version.resolution)}
                           </span>
                           <span className="text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold apple-glass-capsule !p-0.5 !px-1.5" style={{
-                            color: version.hdr ? '#e6be8a' : 'rgba(255, 255, 255, 0.5)',
+                            color: version.hdr ? '#e6c86e' : 'rgba(255, 255, 255, 0.5)',
                           }}>
                             {version.hdr ? (version.dolbyVision ? 'DV' : 'HDR') : 'SDR'}
                           </span>
@@ -740,7 +740,7 @@ export default function MovieDetail() {
                             <motion.svg
                               initial={{ scale: 0 }}
                               animate={{ scale: 1 }}
-                              className="w-4 h-4 ml-auto relative z-10 text-[#c8945c]"
+                              className="w-4 h-4 ml-auto relative z-10 text-[#d4af37]"
                               viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             >
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -820,18 +820,18 @@ export default function MovieDetail() {
                   onClick={handleCopyStreamUrl}
                   className="group relative inline-flex items-center gap-3 px-8 py-4 font-semibold rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
                   style={{
-                    background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
-                    color: '#060608',
-                    boxShadow: '0 10px 32px rgba(207, 167, 110, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8)',
+                    background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
+                    color: '#060504',
+                    boxShadow: '0 10px 32px rgba(212, 175, 55, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8), inset 0 -2px 4px rgba(140, 100, 20, 0.6)',
                   }}
                 >
                   <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
-                  <svg className="w-6 h-6 relative z-10 transition-transform duration-300 group-hover:scale-110" fill="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-6 h-6 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_2px_rgba(255,255,255,0.4)]" fill="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                   </svg>
                   <span className="flex flex-col items-start relative z-10">
-                    <span className="text-lg font-bold tracking-tight">{copied ? 'Copied!' : 'Copy Stream URL'}</span>
-                    <span className="text-[10px] font-semibold uppercase tracking-widest opacity-60">
+                    <span className="text-lg font-bold tracking-tight text-[#060504]">{copied ? 'Copied!' : 'Copy Stream URL'}</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-widest opacity-75 text-[#060504]">
                       Paste in any player
                     </span>
                   </span>
@@ -867,7 +867,7 @@ export default function MovieDetail() {
                       onClick={handleWatchClick}
                       className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
                     >
-                      <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#cfa76e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
@@ -981,14 +981,14 @@ export default function MovieDetail() {
               <h3 className="text-sm font-semibold mb-8 tracking-tight flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)' }}>
                 <motion.div
                   className="w-5 h-[2px] rounded-full"
-                  style={{ background: 'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)' }}
+                  style={{ background: 'linear-gradient(90deg, var(--theme-accent, #d4af37) 0%, transparent 100%)' }}
                   initial={{ width: 0 }}
                   whileInView={{ width: 20 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.6 }}
                 />
-                <span>Technical Specifications</span>
-                <div className="h-[1px] flex-1" style={{ background: 'linear-gradient(90deg, rgba(200, 148, 92, 0.06) 0%, transparent 100%)' }} />
+                <span className="text-gold-metallic">Technical Specifications</span>
+                <div className="h-[1px] flex-1" style={{ background: 'linear-gradient(90deg, rgba(212, 175, 55, 0.15) 0%, transparent 100%)' }} />
                 {selectedVersion && movie.versions.length > 1 && (
                   <span className="text-[10px] font-mono font-normal ml-auto" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 12%, transparent)' }}>
                     v{movie.versions.findIndex(x => x.id === selectedVersionId) + 1}/{movie.versions.length}
@@ -1073,7 +1073,7 @@ export default function MovieDetail() {
               {/* === AUDIO TRACKS — waveform visualization === */}
               {specs.audioTracks.length > 0 && (
                 <div className="mb-8">
-                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase mb-5 flex items-center gap-2" style={{ color: 'rgba(200, 148, 92, 0.2)' }}>
+                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase mb-5 flex items-center gap-2" style={{ color: 'rgba(212, 175, 55, 0.35)' }}>
                     <span>Audio Tracks</span>
                     <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)' }}>({specs.audioTracks.length})</span>
                     <span className="ml-auto flex gap-1.5">
@@ -1101,12 +1101,12 @@ export default function MovieDetail() {
                       >
                         {/* Left gold accent */}
                         <div className="absolute left-0 top-3 bottom-3 w-0.5 rounded-full"
-                          style={{ backgroundColor: track.isDefault ? 'var(--theme-accent, #c8945c)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)' }}
+                          style={{ backgroundColor: track.isDefault ? 'var(--theme-accent, #d4af37)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 3%, transparent)' }}
                         />
 
                         {/* Audio icon */}
                         <div className="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)' }}>
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} style={{ color: track.isDefault ? 'var(--theme-accent, #c8945c)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)' }}>
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} style={{ color: track.isDefault ? 'var(--theme-accent, #d4af37)' : 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)' }}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" />
                           </svg>
                         </div>
@@ -1121,7 +1121,7 @@ export default function MovieDetail() {
                                 className="w-[3px] rounded-full"
                                 style={{
                                   backgroundColor: track.isDefault
-                                    ? 'color-mix(in srgb, var(--theme-accent, #c8945c) 50%, transparent)'
+                                    ? 'color-mix(in srgb, var(--theme-accent, #d4af37) 50%, transparent)'
                                     : 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)',
                                 }}
                                 initial={{ height: 2 }}

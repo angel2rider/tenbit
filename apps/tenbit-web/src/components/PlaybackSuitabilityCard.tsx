@@ -44,10 +44,10 @@ export default function PlaybackSuitabilityCard({ video, className = '' }: Playb
         };
       case 'good':
         return {
-          glow: 'rgba(200, 148, 92, 0.25)',
-          dotBg: 'bg-[#c8945c]',
-          dotShadow: '0 0 10px rgba(200, 148, 92, 0.9)',
-          text: 'text-[#e6be8a]',
+          glow: 'rgba(212, 175, 55, 0.25)',
+          dotBg: 'bg-[#d4af37]',
+          dotShadow: '0 0 10px rgba(212, 175, 55, 0.9)',
+          text: 'text-[#e6c86e]',
           pillText: 'Smooth',
         };
       case 'fair':
@@ -96,13 +96,13 @@ export default function PlaybackSuitabilityCard({ video, className = '' }: Playb
           {profile && (
             <>
               <span className="text-white/20">•</span>
-              <span className="text-[10px] font-mono text-[#c8945c] font-semibold">{suitability.speedMbps} Mbps</span>
+              <span className="text-[10px] font-mono text-[#d4af37] font-semibold">{suitability.speedMbps} Mbps</span>
             </>
           )}
         </span>
 
         {/* Hover Arrow */}
-        <span className="text-[9px] font-mono text-white/40 group-hover:text-[#c8945c] transition-colors ml-0.5">
+        <span className="text-[9px] font-mono text-white/40 group-hover:text-[#d4af37] transition-colors ml-0.5">
           ↗
         </span>
       </motion.button>

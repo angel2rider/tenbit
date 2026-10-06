@@ -196,7 +196,7 @@ export default function ShowDetail() {
         <div className="text-center">
           <div className="flex justify-center mb-4">
             <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
-              <svg className="w-8 h-8 text-[#c8945c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <svg className="w-8 h-8 text-[#d4af37]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
                 <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
                 <polyline points="17 2 12 7 7 2" />
               </svg>
@@ -211,7 +211,7 @@ export default function ShowDetail() {
           <Link
             to="/"
             className="inline-block mt-6 px-6 py-3 rounded-2xl font-medium transition-all duration-300 hover:scale-105"
-            style={{ backgroundColor: 'rgba(200, 148, 92, 0.15)', color: '#c8945c' }}
+            style={{ backgroundColor: 'rgba(212, 175, 55, 0.15)', color: '#d4af37', border: '1px solid rgba(212, 175, 55, 0.3)' }}
           >
             Back to Library
           </Link>
@@ -524,8 +524,8 @@ export default function ShowDetail() {
                 transition={{ delay: 0.2, duration: 0.5 }}
                 className="flex items-center gap-3 mb-4"
               >
-                <div className="w-8 h-[2px] rounded-full" style={{ background: 'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)' }} />
-                <span className="text-[10px] tracking-[0.25em] uppercase font-medium" style={{ color: 'color-mix(in srgb, var(--theme-accent, #c8945c) 60%, transparent)' }}>
+                <div className="w-8 h-[2px] rounded-full" style={{ background: 'linear-gradient(90deg, var(--theme-accent, #d4af37) 0%, transparent 100%)' }} />
+                <span className="text-[10px] tracking-[0.25em] uppercase font-medium text-gold-metallic">
                   TV Series
                 </span>
               </motion.div>
@@ -535,11 +535,11 @@ export default function ShowDetail() {
               </h1>
 
               <div className="flex flex-wrap items-center gap-2 mb-4">
-                <span className="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wider uppercase bg-[#c8945c] text-black shadow-lg shadow-[#c8945c]/20">
+                <span className="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wider uppercase bg-[#d4af37] text-black shadow-lg shadow-[#d4af37]/25">
                   TV SERIES
                 </span>
                 {show.firstAirYear > 0 && (
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/10 backdrop-blur-md text-white/80 border border-white/10">
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#110f0b] text-white/80 border border-white/10">
                     {show.firstAirYear}
                   </span>
                 )}
@@ -547,15 +547,15 @@ export default function ShowDetail() {
                   <RatingBadge rating={show.contentRating} size="md" />
                 )}
                 {show.rating && show.rating > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 backdrop-blur-md text-[#c8945c] border border-[#c8945c]/30">
-                    <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#110f0b] text-[#d4af37] border border-[#d4af37]/35">
+                    <svg className="w-3.5 h-3.5 fill-current drop-shadow-[0_0_3px_rgba(212,175,55,0.5)]" viewBox="0 0 24 24">
                       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                     </svg>
-                    {show.rating.toFixed(1)}
+                    <span className="text-gold-metallic">{show.rating.toFixed(1)}</span>
                   </span>
                 )}
                 {show.seasons && (
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/10 backdrop-blur-md text-white/70 border border-white/10">
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#110f0b] text-white/70 border border-white/10">
                     {show.seasons.length} {show.seasons.length === 1 ? 'Season' : 'Seasons'}
                   </span>
                 )}
@@ -592,7 +592,6 @@ export default function ShowDetail() {
           {/* Main Content Area: Seasons & Episodes */}
           <div className="pb-16">
 
-        {/* Season Selector Tabs with Sliding Indicator */}
         {/* Season Selector Tabs with Sliding Apple Glass Indicator */}
         <LayoutGroup id="show-seasons">
           <div className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl apple-glass mb-8 scrollbar-none relative">
@@ -611,8 +610,8 @@ export default function ShowDetail() {
                       layoutId="activeSeasonTab"
                       className="absolute inset-0 rounded-xl"
                       style={{
-                        background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
-                        boxShadow: '0 4px 16px rgba(207, 167, 110, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.7)',
+                        background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
+                        boxShadow: '0 4px 16px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
                         zIndex: -1,
                       }}
                       transition={{ type: 'spring', damping: 26, stiffness: 360 }}
@@ -671,7 +670,7 @@ export default function ShowDetail() {
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/30 group-hover/thumb:bg-black/10 transition-colors flex items-center justify-center">
-                      <div className="w-12 h-12 rounded-full bg-[#c8945c] text-black flex items-center justify-center shadow-lg transform group-hover/thumb:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-[#d4af37] text-black flex items-center justify-center shadow-[0_4px_16px_rgba(212,175,55,0.4)] transform group-hover/thumb:scale-110 transition-transform">
                         <svg className="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M8 5v14l11-7z" />
                         </svg>
@@ -687,7 +686,7 @@ export default function ShowDetail() {
                   {/* Episode Details */}
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className="text-xs font-mono font-bold text-[#c8945c]">
+                      <span className="text-xs font-mono font-bold text-[#d4af37]">
                         EPISODE {ep.episodeNumber}
                       </span>
                       {ep.airDate && (
@@ -696,16 +695,16 @@ export default function ShowDetail() {
                         </span>
                       )}
                       {ep.rating && ep.rating > 0 && (
-                        <span className="inline-flex items-center gap-1 text-xs text-[#c8945c] font-medium ml-1">
-                          <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
+                        <span className="inline-flex items-center gap-1 text-xs text-[#d4af37] font-medium ml-1">
+                          <svg className="w-3 h-3 fill-current drop-shadow-[0_0_3px_rgba(212,175,55,0.5)]" viewBox="0 0 24 24">
                             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                           </svg>
-                          {ep.rating.toFixed(1)}
+                          <span className="text-gold-metallic">{ep.rating.toFixed(1)}</span>
                         </span>
                       )}
                     </div>
 
-                    <h3 className="text-lg font-bold text-white group-hover:text-[#c8945c] transition-colors truncate">
+                    <h3 className="text-lg font-bold text-white group-hover:text-[#d4af37] transition-colors truncate">
                       {ep.title}
                     </h3>
 
@@ -727,7 +726,7 @@ export default function ShowDetail() {
                         </>
                       )}
                       {ep.badges && ep.badges.map((b) => (
-                        <span key={b} className="apple-glass-capsule text-[10px] font-bold text-[#c8945c] !p-0.5 !px-2">
+                        <span key={b} className="apple-glass-capsule text-[10px] font-bold text-[#d4af37] !p-0.5 !px-2">
                           {b}
                         </span>
                       ))}
@@ -740,9 +739,9 @@ export default function ShowDetail() {
                       onClick={() => handlePlayEpisode(ep)}
                       className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 flex items-center justify-center gap-1.5"
                       style={{
-                        background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
-                        color: '#060608',
-                        boxShadow: '0 4px 14px rgba(207, 167, 110, 0.4), inset 0 1px 1px rgba(255,255,255,0.7)',
+                        background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
+                        color: '#060504',
+                        boxShadow: '0 4px 14px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255,255,255,0.7)',
                       }}
                     >
                       <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">

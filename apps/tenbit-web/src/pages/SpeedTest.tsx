@@ -30,8 +30,8 @@ export default function SpeedTest() {
             color: 'rgba(255,255,255,0.7)',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.color = '#c8945c';
-            e.currentTarget.style.borderColor = 'rgba(200, 148, 92, 0.4)';
+            e.currentTarget.style.color = '#d4af37';
+            e.currentTarget.style.borderColor = 'rgba(212, 175, 55, 0.4)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.color = 'rgba(255,255,255,0.7)';

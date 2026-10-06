@@ -95,7 +95,7 @@ export default function RatingBadge({ rating, size = 'sm', className = '' }: Rat
   return (
     <span
       title={description}
-      className={`inline-flex items-center justify-center uppercase select-none transition-colors backdrop-blur-sm cursor-help whitespace-nowrap shrink-0 leading-none ${sizeClasses[size]} ${style} ${className}`}
+      className={`inline-flex items-center justify-center uppercase select-none transition-colors cursor-help whitespace-nowrap shrink-0 leading-none ${sizeClasses[size]} ${style} ${className}`}
     >
       {label}
     </span>

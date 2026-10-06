@@ -84,13 +84,11 @@ export default function Layout({ children }: LayoutProps) {
         }`}
         style={{
           background: scrolled
-            ? 'radial-gradient(130% 100% at 50% 0%, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 40%, rgba(12, 10, 14, 0.8) 100%), rgba(8, 7, 9, 0.72)'
+            ? '#080706'
             : 'transparent',
-          backdropFilter: scrolled ? 'blur(48px) saturate(240%) brightness(108%)' : 'none',
-          WebkitBackdropFilter: scrolled ? 'blur(48px) saturate(240%) brightness(108%)' : 'none',
-          borderBottomColor: scrolled ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
+          borderBottomColor: scrolled ? 'rgba(212, 175, 55, 0.22)' : 'transparent',
           boxShadow: scrolled
-            ? 'inset 0 1px 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0.5px 0 rgba(0,0,0,0.5), 0 20px 50px rgba(0, 0, 0, 0.65)'
+            ? 'inset 0 1px 0 0 rgba(255, 243, 176, 0.12), 0 12px 36px rgba(0, 0, 0, 0.85)'
             : 'none',
         }}
       >
@@ -100,10 +98,9 @@ export default function Layout({ children }: LayoutProps) {
             <div className="flex items-center gap-4">
               <Link
                 to="/"
-                className="group flex items-center gap-2 text-[11px] font-bold tracking-[0.35em] uppercase transition-all duration-300"
-                style={{ color: 'var(--theme-accent, #c8945c)' }}
+                className="group flex items-center gap-2 text-[11px] font-bold tracking-[0.35em] uppercase transition-all duration-300 text-gold-metallic"
               >
-                <span className="h-2 w-2 rounded-full bg-current shadow-[0_0_8px_currentColor] transition-transform duration-300 group-hover:scale-125" />
+                <span className="h-2 w-2 rounded-full bg-[#d4af37] shadow-[0_0_10px_#d4af37] transition-transform duration-300 group-hover:scale-125" />
                 <span className="group-hover:tracking-[0.4em] transition-all duration-300">Tenbit</span>
               </Link>
 
@@ -143,7 +140,7 @@ export default function Layout({ children }: LayoutProps) {
                 title={speedProfile ? `Edge Speed: ${speedProfile.downloadSpeedMbps} Mbps · Click to test` : 'Test playback performance & speed'}
                 aria-label="Speed test & playback diagnostics"
               >
-                <svg className="w-3.5 h-3.5 text-[#c8945c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3.5 h-3.5 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
                 <span className="text-[11px] font-mono font-semibold hidden sm:inline">
@@ -159,11 +156,11 @@ export default function Layout({ children }: LayoutProps) {
                 title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               >
                 {theme === 'dark' ? (
-                  <svg className="w-3.5 h-3.5 text-[#c8945c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3.5 h-3.5 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                   </svg>
                 ) : (
-                  <svg className="w-3.5 h-3.5 text-[#c8945c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3.5 h-3.5 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                   </svg>
                 )}
@@ -172,13 +169,13 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
-        {/* Dynamic Scroll Progress Indicator (Modern Web Guidance) */}
+        {/* Dynamic Scroll Progress Indicator */}
         <motion.div
           className="absolute bottom-0 left-0 right-0 h-[2px] origin-left z-50 pointer-events-none"
           style={{
             scaleX,
-            background: 'linear-gradient(90deg, #c8945c 0%, #dbb07c 50%, #f0ede8 100%)',
-            boxShadow: '0 0 10px rgba(200, 148, 92, 0.8), 0 0 20px rgba(200, 148, 92, 0.4)',
+            background: 'var(--gold-metallic-gradient, linear-gradient(90deg, #8c6414 0%, #d4af37 40%, #fff3b0 70%, #d4af37 100%))',
+            boxShadow: '0 0 10px rgba(212, 175, 55, 0.8), 0 0 20px rgba(212, 175, 55, 0.4)',
             opacity: scrolled ? 1 : 0,
             transition: 'opacity 0.3s ease',
           }}
@@ -203,12 +200,12 @@ export default function Layout({ children }: LayoutProps) {
             whileHover={{ scale: 1.08, y: -2 }}
             whileTap={{ scale: 0.94 }}
             onClick={() => scrollTo(0, { duration: 1.2 })}
-            className="fixed bottom-6 right-6 z-40 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 shadow-2xl backdrop-blur-xl group transition-all duration-300"
+            className="fixed bottom-6 right-6 z-40 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 shadow-2xl group transition-all duration-300"
             style={{
-              backgroundColor: 'rgba(18, 15, 13, 0.85)',
-              border: '1px solid rgba(200, 148, 92, 0.25)',
-              boxShadow: '0 10px 30px rgba(0,0,0,0.6), 0 0 20px rgba(200,148,92,0.15)',
-              color: 'var(--theme-accent, #c8945c)',
+              backgroundColor: '#0e0d0a',
+              border: '1px solid rgba(212, 175, 55, 0.3)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255, 243, 176, 0.15), 0 0 15px rgba(212,175,55,0.12)',
+              color: 'var(--theme-accent, #d4af37)',
             }}
             aria-label="Scroll to top"
           >
@@ -226,28 +223,28 @@ export default function Layout({ children }: LayoutProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
           <div className="flex flex-col items-center gap-6">
             <div className="flex items-center gap-4">
-              <span className="text-[10px] tracking-[0.35em] uppercase font-bold" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>
+              <span className="text-[10px] tracking-[0.35em] uppercase font-bold text-gold-metallic">
                 Tenbit
               </span>
-              <span className="w-1 h-1 rounded-full bg-[#c8945c]/25" />
+              <span className="w-1 h-1 rounded-full bg-[#d4af37]/40" />
               <span className="text-[10px] tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 12%, transparent)' }}>
                 Personal cinema archive
               </span>
             </div>
             <div className="flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)' }}>
-              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(200, 148, 92, 0.15)' }}>Curated with care</span>
-              <span className="w-px h-3" style={{ background: 'rgba(200, 148, 92, 0.06)' }} />
+              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(212, 175, 55, 0.25)' }}>Curated with care</span>
+              <span className="w-px h-3" style={{ background: 'rgba(212, 175, 55, 0.1)' }} />
               <Link
                 to="/speedtest"
-                className="text-[10px] uppercase font-mono tracking-wider transition-colors hover:text-[#c8945c] inline-flex items-center gap-1.5"
+                className="text-[10px] uppercase font-mono tracking-wider transition-colors hover:text-[#d4af37] inline-flex items-center gap-1.5"
                 style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}
               >
-                <svg className="w-3 h-3 text-[#c8945c]/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3 h-3 text-[#d4af37]/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
                 <span>Speed Test</span>
               </Link>
-              <span className="w-px h-3" style={{ background: 'rgba(200, 148, 92, 0.06)' }} />
+              <span className="w-px h-3" style={{ background: 'rgba(212, 175, 55, 0.1)' }} />
               <span className="text-[9px] uppercase tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)' }}>v1.0</span>
             </div>
           </div>

@@ -134,15 +134,11 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                   className="w-8 h-[2px] rounded-full"
                   style={{
                     background:
-                      'linear-gradient(90deg, var(--theme-accent, #c8945c) 0%, transparent 100%)',
+                      'linear-gradient(90deg, var(--theme-accent, #d4af37) 0%, transparent 100%)',
                   }}
                 />
                 <span
-                  className="text-[11px] tracking-[0.3em] uppercase font-bold"
-                  style={{
-                    color:
-                      'color-mix(in srgb, var(--theme-accent, #c8945c) 85%, white)',
-                  }}
+                  className="text-[11px] tracking-[0.3em] uppercase font-bold text-gold-metallic"
                 >
                   {isMovie ? 'Featured Film' : 'Featured Series'}
                 </span>
@@ -171,7 +167,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
                 {isMovie && movie!.duration > 0 && (
                   <>
-                    <span className="shrink-0" style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="shrink-0" style={{ color: 'rgba(212, 175, 55, 0.4)' }}>/</span>
                     <span className="text-white/75 font-medium shrink-0">
                       {formatDuration(movie!.duration)}
                     </span>
@@ -180,7 +176,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
                 {!isMovie && show && (
                   <>
-                    <span className="shrink-0" style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="shrink-0" style={{ color: 'rgba(212, 175, 55, 0.4)' }}>/</span>
                     <span className="text-white/75 font-medium shrink-0">
                       {show.seasons.length}{' '}
                       {show.seasons.length === 1 ? 'Season' : 'Seasons'}
@@ -191,26 +187,26 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
                 {data.rating && data.rating > 0 && (
                   <>
-                    <span className="shrink-0" style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
-                    <span className="flex items-center gap-1.5 font-bold text-[#cfa76e] shrink-0">
-                      <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <span className="shrink-0" style={{ color: 'rgba(212, 175, 55, 0.4)' }}>/</span>
+                    <span className="flex items-center gap-1.5 font-bold text-[#d4af37] shrink-0">
+                      <svg className="w-4 h-4 fill-current drop-shadow-[0_0_6px_rgba(212,175,55,0.6)]" viewBox="0 0 24 24">
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                       </svg>
-                      <span>{data.rating.toFixed(1)}</span>
+                      <span className="text-gold-metallic">{data.rating.toFixed(1)}</span>
                     </span>
                   </>
                 )}
 
                 {data.contentRating && (
                   <>
-                    <span className="shrink-0" style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="shrink-0" style={{ color: 'rgba(212, 175, 55, 0.4)' }}>/</span>
                     <RatingBadge rating={data.contentRating} size="sm" className="shrink-0" />
                   </>
                 )}
 
                 {isMovie && movie!.resolution && (
                   <>
-                    <span className="shrink-0" style={{ color: 'rgba(207, 167, 110, 0.35)' }}>/</span>
+                    <span className="shrink-0" style={{ color: 'rgba(212, 175, 55, 0.4)' }}>/</span>
                     <span className="font-mono text-xs text-white/60 shrink-0">
                       {movie!.resolution}
                     </span>
@@ -257,15 +253,15 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                   className="group relative inline-flex items-center gap-2.5 sm:gap-3 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
                   style={{
                     background:
-                      'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
-                    color: '#060608',
+                      'linear-gradient(135deg, #fff3b0 0%, #e6ca65 20%, #d4af37 50%, #ffd966 70%, #b38728 85%, #8c6414 100%)',
+                    color: '#060504',
                     boxShadow:
-                      '0 10px 32px rgba(207, 167, 110, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8)',
+                      '0 10px 32px rgba(212, 175, 55, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8), inset 0 -2px 4px rgba(140, 100, 20, 0.6)',
                   }}
                 >
                   <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
                   <svg
-                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110"
+                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_2px_rgba(255,255,255,0.4)]"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -283,7 +279,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                     />
                   </svg>
-                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-widest">
+                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-widest text-[#060504]">
                     {isMovie ? 'Watch Movie' : 'Watch Series'}
                   </span>
                 </Link>
@@ -293,7 +289,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                   className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
                 >
                   <svg
-                    className="w-4 h-4 transition-transform duration-200 group-hover:scale-110 text-[#cfa76e]"
+                    className="w-4 h-4 transition-transform duration-200 group-hover:scale-110 text-[#d4af37]"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -323,23 +319,23 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                   {movie.codec && <span>{movie.codec.toUpperCase()}</span>}
                   {movie.bitrate > 0 && (
                     <>
-                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span style={{ color: 'rgba(212, 175, 55, 0.25)' }}>/</span>
                       <span>{formatBitrate(movie.bitrate)}</span>
                     </>
                   )}
                   {movie.fileSize > 0 && (
                     <>
-                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span style={{ color: 'rgba(212, 175, 55, 0.25)' }}>/</span>
                       <span>{formatFileSize(movie.fileSize)}</span>
                     </>
                   )}
                   {movie.versions && movie.versions.length > 1 && (
                     <>
-                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span style={{ color: 'rgba(212, 175, 55, 0.25)' }}>/</span>
                       <span
                         style={{
                           color:
-                            'color-mix(in srgb, var(--theme-accent, #c8945c) 80%, transparent)',
+                            'color-mix(in srgb, var(--theme-accent, #d4af37) 80%, transparent)',
                         }}
                       >
                         {movie.versions.length} versions
@@ -348,7 +344,7 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                   )}
                   {movie.container && (
                     <>
-                      <span style={{ color: 'rgba(200, 148, 92, 0.2)' }}>/</span>
+                      <span style={{ color: 'rgba(212, 175, 55, 0.25)' }}>/</span>
                       <span>{movie.container.toUpperCase()}</span>
                     </>
                   )}

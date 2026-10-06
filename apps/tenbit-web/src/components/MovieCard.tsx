@@ -36,7 +36,7 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
     >
       <Link
         to={`/movie/${encodeURIComponent(movie.id)}`}
-        className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c8945c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
+        className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
       >
         {/* Poster wrapper */}
         <div className={isLandscape ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-[rgba(240,237,232,0.03)]' : 'poster-wrapper'}>
@@ -92,8 +92,8 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
                       const chLabel = ({2: '2.0', 6: '5.1', 8: '7.1', 4: '4.0', 1: '1.0'} as Record<number, string>)[atmos.channels] || `${atmos.channels}ch`;
                       return (
                         <>
-                          <span style={{ color: 'rgba(200,148,92,0.15)' }}>•</span>
-                          <span style={{ color: 'rgba(200,148,92,0.4)' }}>Atmos {chLabel}</span>
+                          <span style={{ color: 'rgba(212,175,55,0.2)' }}>•</span>
+                          <span style={{ color: 'rgba(212,175,55,0.5)' }}>Atmos {chLabel}</span>
                         </>
                       );
                     }
@@ -103,11 +103,11 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
                 {/* Rating */}
                 {movie.rating && movie.rating > 0 && (
                   <span className="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-xl text-[11px] font-semibold" style={{
-                    backgroundColor: 'rgba(12,10,9,0.5)',
-                    backdropFilter: 'blur(8px)',
-                    color: 'var(--theme-accent, #c8945c)',
+                    backgroundColor: '#110f0b',
+                    border: '1px solid rgba(212, 175, 55, 0.25)',
+                    color: 'var(--theme-accent, #d4af37)',
                   }}>
-                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3 h-3 fill-current drop-shadow-[0_0_4px_rgba(212,175,55,0.5)]" viewBox="0 0 24 24">
                       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                     </svg>
                     {movie.rating.toFixed(1)}
@@ -146,7 +146,7 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
         {/* Title & info */}
         <div className="mt-3 px-0.5">
           <h3
-            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 group-hover:text-[#c8945c]"
+            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 group-hover:text-[#d4af37]"
             style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 92%, transparent)' }}
           >
             {movie.title}

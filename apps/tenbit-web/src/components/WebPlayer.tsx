@@ -278,7 +278,7 @@ export default function WebPlayer({
           <div className="flex items-center gap-3 pointer-events-auto">
             <button
               onClick={onClose}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 bg-white/10 hover:bg-white/20 backdrop-blur-xl border border-white/10 text-[#f0ede8]"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 bg-[#110f0b] hover:bg-[#1a1814] border border-white/10 text-[#f0ede8]"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -289,10 +289,10 @@ export default function WebPlayer({
             {tvShow && (
               <button
                 onClick={() => setShowEpisodeDrawer(!showEpisodeDrawer)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 backdrop-blur-xl border ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 border ${
                   showEpisodeDrawer
-                    ? 'bg-[#c8945c] text-black border-[#c8945c]'
-                    : 'bg-white/10 hover:bg-white/20 text-[#f0ede8] border-white/10'
+                    ? 'bg-[#d4af37] text-black border-[#d4af37] font-bold'
+                    : 'bg-[#110f0b] hover:bg-[#1a1814] text-[#f0ede8] border-white/10'
                 }`}
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -303,14 +303,14 @@ export default function WebPlayer({
             )}
 
             {sources.length > 1 && (
-              <div className="flex items-center bg-black/60 backdrop-blur-xl border border-white/15 rounded-xl p-1 gap-1">
+              <div className="flex items-center bg-[#0e0d0a] border border-[#d4af37]/30 rounded-xl p-1 gap-1">
                 {sources.map((s) => (
                   <button
                     key={s.id}
                     onClick={() => setSelectedSource(s.id)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeSource === s.id
-                        ? 'bg-[#c8945c] text-black shadow-md font-bold'
+                        ? 'bg-[#d4af37] text-black shadow-md font-bold'
                         : 'text-[#f0ede8]/70 hover:text-[#f0ede8] hover:bg-white/10'
                     }`}
                   >
@@ -339,7 +339,7 @@ export default function WebPlayer({
               {title}
             </h2>
             {version?.resolution && (
-              <span className="text-xs font-mono text-[#c8945c] tracking-wider">
+              <span className="text-xs font-mono text-[#d4af37] tracking-wider">
                 {version.resolution} • {version.codec?.toUpperCase() || 'HEVC'}
               </span>
             )}
@@ -350,7 +350,7 @@ export default function WebPlayer({
               <button
                 onClick={tvShow.onPrevEpisode}
                 title="Previous Episode (P)"
-                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-xl border border-white/10 transition-all hover:scale-105"
+                className="p-2.5 rounded-xl bg-[#110f0b] hover:bg-[#1a1814] text-white border border-white/10 transition-all hover:scale-105"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -361,7 +361,7 @@ export default function WebPlayer({
               <button
                 onClick={tvShow.onNextEpisode}
                 title="Next Episode (N)"
-                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-xl border border-white/10 transition-all hover:scale-105"
+                className="p-2.5 rounded-xl bg-[#110f0b] hover:bg-[#1a1814] text-white border border-white/10 transition-all hover:scale-105"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -378,9 +378,9 @@ export default function WebPlayer({
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
-              className="absolute top-20 z-50 px-4 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#c8945c]/50 text-[#c8945c] text-xs font-semibold shadow-2xl flex items-center gap-2 pointer-events-none"
+              className="absolute top-20 z-50 px-4 py-2 rounded-2xl bg-[#0e0d0a] border border-[#d4af37]/50 text-[#d4af37] text-xs font-semibold shadow-2xl flex items-center gap-2 pointer-events-none"
             >
-              <div className="w-2 h-2 rounded-full bg-[#c8945c] animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37] animate-pulse" />
               <span>{resumeToast}</span>
             </motion.div>
           )}
@@ -418,7 +418,7 @@ export default function WebPlayer({
           />
         ) : (
           <div className="text-center px-6 relative z-10">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center border border-white/10 bg-white/[0.03] text-[#c8945c]">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center border border-white/10 bg-white/[0.03] text-[#d4af37]">
               <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
               </svg>
@@ -430,7 +430,7 @@ export default function WebPlayer({
             {sources.length > 1 && (
               <button
                 onClick={() => setShowServerModal(true)}
-                className="px-6 py-3 rounded-2xl bg-[#c8945c] text-black font-bold text-sm hover:scale-105 transition-all shadow-lg"
+                className="px-6 py-3 rounded-2xl bg-[#d4af37] text-black font-bold text-sm hover:scale-105 transition-all shadow-[0_4px_16px_rgba(212,175,55,0.4)]"
               >
                 Choose Server
               </button>
@@ -457,12 +457,12 @@ export default function WebPlayer({
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 300 }}
               transition={{ duration: 0.3, ease: 'easeOut' }}
-              className="absolute top-0 right-0 bottom-0 w-80 sm:w-96 bg-[#0c0a09]/95 backdrop-blur-2xl border-l border-white/10 z-50 flex flex-col shadow-2xl"
+              className="absolute top-0 right-0 bottom-0 w-80 sm:w-96 bg-[#0a0806] border-l border-white/10 z-50 flex flex-col shadow-2xl"
             >
               <div className="flex items-center justify-between p-5 border-b border-white/10">
                 <div>
                   <h3 className="font-bold text-white text-base">Episodes</h3>
-                  <p className="text-xs text-[#c8945c]">
+                  <p className="text-xs text-[#d4af37] font-mono">
                     Season {tvShow.seasonNumber}
                   </p>
                 </div>
@@ -492,12 +492,12 @@ export default function WebPlayer({
                       }}
                       className={`w-full text-left p-3 rounded-xl transition-all flex items-center justify-between ${
                         isCurrent
-                          ? 'bg-[#c8945c] text-black font-semibold shadow-md'
+                          ? 'bg-[#d4af37] text-black font-semibold shadow-md'
                           : 'bg-white/[0.03] hover:bg-white/10 text-white/80'
                       }`}
                     >
                       <div className="min-w-0 flex-1 pr-3">
-                        <span className={`text-[11px] font-mono block ${isCurrent ? 'text-black/70' : 'text-[#c8945c]'}`}>
+                        <span className={`text-[11px] font-mono block ${isCurrent ? 'text-black/70' : 'text-[#d4af37]'}`}>
                           EPISODE {ep.episodeNumber}
                         </span>
                         <span className="text-sm truncate block mt-0.5">

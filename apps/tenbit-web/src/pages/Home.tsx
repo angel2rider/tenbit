@@ -259,7 +259,7 @@ export default function Home() {
         <div className="text-center">
           <div className="flex justify-center mb-4">
             <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
-              <svg className="w-8 h-8 text-[#c8945c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-8 h-8 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
@@ -279,8 +279,9 @@ export default function Home() {
             onClick={() => window.location.reload()}
             className="mt-6 px-6 py-3 rounded-2xl font-medium transition-all duration-300 hover:scale-105"
             style={{
-              backgroundColor: 'rgba(200, 148, 92, 0.15)',
-              color: '#c8945c',
+              backgroundColor: 'rgba(212, 175, 55, 0.15)',
+              color: '#d4af37',
+              border: '1px solid rgba(212, 175, 55, 0.3)',
             }}
           >
             Try Again
@@ -393,7 +394,7 @@ export default function Home() {
           >
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-2 h-2 rounded-full bg-[#c8945c] animate-pulse" />
+                <div className="w-2 h-2 rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37] animate-pulse" />
                 <h2 className="text-base sm:text-lg font-bold tracking-tight text-white/90">
                   Continue Watching
                 </h2>
@@ -422,7 +423,7 @@ export default function Home() {
                 return (
                   <div
                     key={`${item.id}_${item.episodeId || ''}`}
-                    className="group relative shrink-0 w-64 sm:w-72 snap-start rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:border-[#c8945c]/40 transition-all duration-300 overflow-hidden"
+                    className="group relative shrink-0 w-64 sm:w-72 snap-start rounded-2xl bg-[#0e0d0a] border border-white/[0.08] hover:border-[#d4af37]/50 transition-all duration-300 overflow-hidden"
                   >
                     <Link to={link} className="block relative aspect-video bg-black/40 overflow-hidden">
                       {posterUrl ? (
@@ -452,7 +453,7 @@ export default function Home() {
                       )}
                       {/* Play icon overlay */}
                       <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                        <div className="w-10 h-10 rounded-full bg-black/60 backdrop-blur-md border border-[#c8945c]/40 flex items-center justify-center text-[#c8945c] group-hover:scale-110 group-hover:bg-[#c8945c] group-hover:text-black transition-all">
+                        <div className="w-10 h-10 rounded-full bg-[#110f0b] border border-[#d4af37]/40 flex items-center justify-center text-[#d4af37] group-hover:scale-110 group-hover:bg-[#d4af37] group-hover:text-black transition-all shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
                           <svg className="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
                             <path d="M8 5v14l11-7z" />
                           </svg>
@@ -461,7 +462,7 @@ export default function Home() {
                       {/* Progress bar */}
                       <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20">
                         <div
-                          className="h-full bg-gradient-to-r from-[#ad7f42] via-[#cfa76e] to-[#f5ebd9]"
+                          className="h-full bg-gradient-to-r from-[#8c6414] via-[#d4af37] to-[#fff3b0]"
                           style={{ width: `${Math.min(100, Math.max(2, item.percentage))}%` }}
                         />
                       </div>
@@ -470,7 +471,7 @@ export default function Home() {
                       <div className="min-w-0 flex-1">
                         <Link
                           to={item.detailUrl || link}
-                          className="block text-sm font-semibold text-white/90 truncate hover:text-[#c8945c] transition-colors"
+                          className="block text-sm font-semibold text-white/90 truncate hover:text-[#d4af37] transition-colors"
                         >
                           {item.title}
                         </Link>
@@ -558,8 +559,8 @@ export default function Home() {
                             layoutId="activeFilterPill"
                             className="absolute inset-0 rounded-xl"
                             style={{
-                              background: 'linear-gradient(135deg, #f5ebd9 0%, #cfa76e 50%, #ad7f42 100%)',
-                              boxShadow: '0 4px 16px rgba(207, 167, 110, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.7)',
+                              background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
+                              boxShadow: '0 4px 16px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
                               zIndex: -1,
                             }}
                             transition={{ type: 'spring', damping: 26, stiffness: 360 }}
@@ -588,7 +589,7 @@ export default function Home() {
                       onClick={() => setFilterSort(chip.id as any)}
                       className={`px-3 py-1.5 rounded-xl text-[11px] font-medium tracking-wide transition-all ${
                         isActive
-                          ? 'bg-[#c8945c]/25 text-[#c8945c] border border-[#c8945c]/50 font-semibold shadow-[0_0_12px_rgba(200,148,92,0.2)]'
+                          ? 'bg-[#d4af37]/25 text-[#d4af37] border border-[#d4af37]/50 font-semibold shadow-[0_0_12px_rgba(212,175,55,0.25)]'
                           : 'bg-white/[0.03] text-white/60 hover:text-white/90 border border-white/[0.06] hover:bg-white/[0.06]'
                       }`}
                     >
@@ -613,7 +614,7 @@ export default function Home() {
               <p className="text-white/60 font-medium">No titles match the selected filter</p>
               <button
                 onClick={() => setFilterSort('all')}
-                className="mt-3 text-xs text-[#c8945c] hover:underline"
+                className="mt-3 text-xs text-[#d4af37] hover:underline"
               >
                 Clear filter
               </button>
@@ -627,7 +628,7 @@ export default function Home() {
                 {processedShows.length > 0 && (
                   <div className="col-span-full mb-2">
                     <div className="flex items-center gap-2 mb-4">
-                      <span className="text-xs font-bold uppercase tracking-widest text-[#c8945c]">
+                      <span className="text-xs font-bold uppercase tracking-widest text-gold-metallic">
                         Series & Shows ({processedShows.length})
                       </span>
                       <div className="h-[1px] flex-1 bg-white/10" />

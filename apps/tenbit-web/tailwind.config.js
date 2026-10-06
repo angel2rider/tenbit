@@ -5,26 +5,32 @@ export default {
     extend: {
       colors: {
         surface: {
-          50: '#1c1816',
-          100: '#161311',
-          200: '#12100d',
-          300: '#0e0c0a',
-          400: '#0a0908',
-          500: '#0c0a09',
-          600: '#060504',
+          50: '#1a1815',
+          100: '#14120f',
+          200: '#100e0b',
+          300: '#0d0b09',
+          400: '#0a0806',
+          500: '#080705',
+          600: '#050403',
         },
         accent: {
-          DEFAULT: '#c8945c',
-          light: '#dbb07c',
-          dark: '#a6784a',
-          muted: '#c8945c20',
+          DEFAULT: '#d4af37', // Pure 24K Metallic Bullion Gold
+          light: '#fff3b0',   // Specular Sheen Highlight
+          dark: '#8c6414',    // Deep Molten Bronze Shadow
+          muted: '#d4af3725',
         },
-        gold: '#c8945c',
+        gold: {
+          DEFAULT: '#d4af37',
+          light: '#fff3b0',
+          mid: '#e6c86e',
+          dark: '#8c6414',
+          bronze: '#664606',
+        },
         warm: {
-          DEFAULT: '#f0ede8',
-          muted: '#f0ede880',
-          subtle: '#f0ede840',
-          faint: '#f0ede815',
+          DEFAULT: '#f5f3ef',
+          muted: '#f5f3ef80',
+          subtle: '#f5f3ef40',
+          faint: '#f5f3ef15',
         },
       },
       fontFamily: {
@@ -78,8 +84,8 @@ export default {
           '50%': { opacity: '0.8' },
         },
         gentleGlow: {
-          '0%': { boxShadow: '0 0 20px rgba(200, 148, 92, 0.05)' },
-          '100%': { boxShadow: '0 0 40px rgba(200, 148, 92, 0.12)' },
+          '0%': { boxShadow: '0 0 20px rgba(212, 175, 55, 0.08)' },
+          '100%': { boxShadow: '0 0 40px rgba(212, 175, 55, 0.22)' },
         },
       },
       backgroundImage: {

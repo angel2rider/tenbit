@@ -38,7 +38,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
     >
       <Link
         to={`/show/${encodeURIComponent(show.id)}`}
-        className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c8945c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
+        className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
       >
         {/* Poster wrapper */}
         <div className={isLandscape ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-[rgba(240,237,232,0.03)]' : 'poster-wrapper'}>
@@ -67,7 +67,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
             {show.contentRating && (
               <RatingBadge rating={show.contentRating} size="xs" />
             )}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase backdrop-blur-md bg-black/60 text-[#c8945c] border border-[#c8945c]/20 whitespace-nowrap shrink-0 leading-none">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-[#110f0b] text-[#d4af37] border border-[#d4af37]/30 whitespace-nowrap shrink-0 leading-none shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
               SERIES
             </span>
           </div>
@@ -92,12 +92,12 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
                   <span
                     className="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-xl text-[11px] font-semibold"
                     style={{
-                      backgroundColor: 'rgba(12,10,9,0.5)',
-                      backdropFilter: 'blur(8px)',
-                      color: 'var(--theme-accent, #c8945c)',
+                      backgroundColor: '#110f0b',
+                      border: '1px solid rgba(212, 175, 55, 0.25)',
+                      color: 'var(--theme-accent, #d4af37)',
                     }}
                   >
-                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3 h-3 fill-current drop-shadow-[0_0_4px_rgba(212,175,55,0.5)]" viewBox="0 0 24 24">
                       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                     </svg>
                     {show.rating.toFixed(1)}
@@ -131,7 +131,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
         {/* Title & info */}
         <div className="mt-3 px-0.5">
           <h3
-            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 text-white/90 group-hover:text-[#c8945c]"
+            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 text-white/90 group-hover:text-[#d4af37]"
           >
             {show.title}
           </h3>

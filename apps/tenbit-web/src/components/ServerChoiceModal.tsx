@@ -41,7 +41,7 @@ export default function ServerChoiceModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/80 backdrop-blur-md"
+            className="fixed inset-0 bg-black/85"
           />
 
           {/* Dialog Container */}
@@ -50,16 +50,19 @@ export default function ServerChoiceModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
             transition={{ type: 'spring', duration: 0.35, bounce: 0.1 }}
-            className="relative w-full max-w-2xl bg-[#0e0d0c] border border-white/15 rounded-3xl p-6 sm:p-8 shadow-2xl z-10 my-auto text-left"
+            className="relative w-full max-w-2xl bg-[#0e0d0a] border border-[#d4af37]/30 rounded-3xl p-6 sm:p-8 shadow-2xl z-10 my-auto text-left"
+            style={{
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 243, 176, 0.12)',
+            }}
           >
             {/* Background luxury gradient glow */}
-            <div className="absolute -top-24 -left-24 w-72 h-72 bg-[#c8945c]/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-[#c8945c]/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -top-24 -left-24 w-72 h-72 bg-[#d4af37]/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-[#d4af37]/10 rounded-full blur-3xl pointer-events-none" />
 
             {/* Header */}
             <div className="flex items-start justify-between pb-5 border-b border-white/10 relative z-10">
               <div>
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#c8945c]/15 border border-[#c8945c]/30 text-[#c8945c] text-[11px] font-mono font-semibold tracking-wider uppercase mb-2">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-[#d4af37] text-[11px] font-mono font-semibold tracking-wider uppercase mb-2">
                   <span>Streaming Mirror Options</span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
@@ -94,8 +97,8 @@ export default function ServerChoiceModal({
                   onClick={() => onSelect('vidara')}
                   className={`group cursor-pointer flex flex-col justify-between rounded-2xl p-5 border transition-all duration-200 relative overflow-hidden ${
                     activeSource === 'vidara'
-                      ? 'bg-[#c8945c]/15 border-[#c8945c] ring-1 ring-[#c8945c]/50 shadow-lg'
-                      : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 hover:border-[#c8945c]/50'
+                      ? 'bg-[#d4af37]/15 border-[#d4af37] ring-1 ring-[#d4af37]/50 shadow-lg'
+                      : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 hover:border-[#d4af37]/50'
                   }`}
                 >
                   <div>
@@ -104,13 +107,13 @@ export default function ServerChoiceModal({
                         Server 1
                       </span>
                       {activeSource === 'vidara' && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#c8945c]">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4af37]">
                           Currently Playing
                         </span>
                       )}
                     </div>
 
-                    <h4 className="text-lg font-bold text-white group-hover:text-[#c8945c] transition-colors">
+                    <h4 className="text-lg font-bold text-white group-hover:text-[#d4af37] transition-colors">
                       Vidara
                     </h4>
                     <p className="text-xs text-white/50 mb-4 font-medium">
@@ -160,8 +163,8 @@ export default function ServerChoiceModal({
                     }}
                     className={`mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold tracking-wide uppercase transition-all duration-200 ${
                       activeSource === 'vidara'
-                        ? 'bg-[#c8945c] text-black shadow-md'
-                        : 'bg-white/10 group-hover:bg-[#c8945c] text-white group-hover:text-black'
+                        ? 'bg-[#d4af37] text-black shadow-md font-bold'
+                        : 'bg-white/10 group-hover:bg-[#d4af37] text-white group-hover:text-black font-semibold'
                     }`}
                   >
                     Play with Vidara
@@ -175,8 +178,8 @@ export default function ServerChoiceModal({
                   onClick={() => onSelect('byse')}
                   className={`group cursor-pointer flex flex-col justify-between rounded-2xl p-5 border transition-all duration-200 relative overflow-hidden ${
                     activeSource === 'byse'
-                      ? 'bg-[#c8945c]/15 border-[#c8945c] ring-1 ring-[#c8945c]/50 shadow-lg'
-                      : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 hover:border-[#c8945c]/50'
+                      ? 'bg-[#d4af37]/15 border-[#d4af37] ring-1 ring-[#d4af37]/50 shadow-lg'
+                      : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 hover:border-[#d4af37]/50'
                   }`}
                 >
                   <div>
@@ -185,13 +188,13 @@ export default function ServerChoiceModal({
                         Server 2
                       </span>
                       {activeSource === 'byse' && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#c8945c]">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4af37]">
                           Currently Playing
                         </span>
                       )}
                     </div>
 
-                    <h4 className="text-lg font-bold text-white group-hover:text-[#c8945c] transition-colors">
+                    <h4 className="text-lg font-bold text-white group-hover:text-[#d4af37] transition-colors">
                       Byse
                     </h4>
                     <p className="text-xs text-white/50 mb-4 font-medium">
@@ -239,8 +242,8 @@ export default function ServerChoiceModal({
                     }}
                     className={`mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold tracking-wide uppercase transition-all duration-200 ${
                       activeSource === 'byse'
-                        ? 'bg-[#c8945c] text-black shadow-md'
-                        : 'bg-white/10 group-hover:bg-[#c8945c] text-white group-hover:text-black'
+                        ? 'bg-[#d4af37] text-black shadow-md font-bold'
+                        : 'bg-white/10 group-hover:bg-[#d4af37] text-white group-hover:text-black font-semibold'
                     }`}
                   >
                     Play with Byse
@@ -252,7 +255,7 @@ export default function ServerChoiceModal({
             {/* Footer note */}
             <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/50 relative z-10">
               <span className="inline-flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5 text-[#c8945c] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="w-3.5 h-3.5 text-[#d4af37] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
                 </svg>
                 <span>You can switch servers anytime in the player's top bar.</span>

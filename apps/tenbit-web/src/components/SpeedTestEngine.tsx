@@ -92,9 +92,9 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
     if (mbps >= 25) {
       return {
         badge: '4K CINEMA READY',
-        color: 'text-[#e6be8a]',
-        bg: 'bg-[#c8945c]/10 border-[#c8945c]/30',
-        glow: 'rgba(200, 148, 92, 0.25)',
+        color: 'text-[#e6c86e]',
+        bg: 'bg-[#d4af37]/10 border-[#d4af37]/30',
+        glow: 'rgba(212, 175, 55, 0.25)',
         desc: 'Optimal high-bitrate streaming. Seamless 4K HDR and pristine 1080p with zero buffering.',
         bufferRatio: '8.2x Real-time playback speed',
       };
@@ -136,10 +136,10 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 rounded-full border border-[#c8945c]/30 bg-[#c8945c]/10 px-3.5 py-1 text-xs font-semibold text-[#e6be8a] mb-3 shadow-[0_0_15px_rgba(200,148,92,0.15)]"
+          className="inline-flex items-center gap-2 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3.5 py-1 text-xs font-semibold text-[#e6c86e] mb-3 shadow-[0_0_15px_rgba(212,175,55,0.18)]"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-[#c8945c] animate-pulse" />
-          <span className="font-mono tracking-wider uppercase text-[11px]">Tenbit CDN Streaming Lab</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-[#d4af37] animate-pulse" />
+          <span className="font-mono tracking-wider uppercase text-[11px] text-gold-metallic">Tenbit CDN Streaming Lab</span>
         </motion.div>
 
         <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
@@ -151,14 +151,17 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
       </div>
 
       {/* Main Dial & Gauge Container */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#12100e]/80 backdrop-blur-2xl p-6 sm:p-10 shadow-2xl mb-8">
+      <div
+        className="relative overflow-hidden rounded-3xl border border-[#d4af37]/25 bg-[#0e0d0a] p-6 sm:p-10 shadow-2xl mb-8"
+        style={{ boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 243, 176, 0.12)' }}
+      >
         {/* Subtle Ambient Radial Lighting */}
         <div
           className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full pointer-events-none opacity-25 blur-3xl transition-opacity duration-700"
           style={{
             background: testing
-              ? 'radial-gradient(circle, #c8945c 0%, #10b981 100%)'
-              : certificationTier?.glow || 'rgba(200, 148, 92, 0.2)',
+              ? 'radial-gradient(circle, #d4af37 0%, #10b981 100%)'
+              : certificationTier?.glow || 'rgba(212, 175, 55, 0.2)',
           }}
         />
 
@@ -167,7 +170,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
           <div
             className={`px-3 py-1 rounded-xl border transition-all duration-300 ${
               progress.phase === 'ping'
-                ? 'bg-[#c8945c]/20 border-[#c8945c] text-[#e6be8a] shadow-[0_0_12px_rgba(200,148,92,0.3)]'
+                ? 'bg-[#d4af37]/20 border-[#d4af37] text-[#e6c86e] shadow-[0_0_12px_rgba(212,175,55,0.3)]'
                 : progress.pingMs
                 ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
                 : 'bg-white/[0.03] border-white/5 text-white/40'
@@ -185,7 +188,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
           <div
             className={`px-3 py-1 rounded-xl border transition-all duration-300 ${
               progress.phase === 'download'
-                ? 'bg-[#c8945c]/20 border-[#c8945c] text-[#e6be8a] shadow-[0_0_12px_rgba(200,148,92,0.3)]'
+                ? 'bg-[#d4af37]/20 border-[#d4af37] text-[#e6c86e] shadow-[0_0_12px_rgba(212,175,55,0.3)]'
                 : progress.phase === 'done' || profile
                 ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
                 : 'bg-white/[0.03] border-white/5 text-white/40'
@@ -222,8 +225,8 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
               <defs>
                 <linearGradient id="speed-arc-gradient" x1="0%" y1="100%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="35%" stopColor="#c8945c" />
-                  <stop offset="70%" stopColor="#e6be8a" />
+                  <stop offset="35%" stopColor="#d4af37" />
+                  <stop offset="70%" stopColor="#e6c86e" />
                   <stop offset="100%" stopColor="#34d399" />
                 </linearGradient>
 
@@ -303,8 +306,8 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
               })}
 
               {/* Center Hub */}
-              <circle cx="100" cy="100" r="8" fill="#181512" stroke="#c8945c" strokeWidth="2.5" />
-              <circle cx="100" cy="100" r="3" fill="#e6be8a" />
+              <circle cx="100" cy="100" r="8" fill="#181512" stroke="#d4af37" strokeWidth="2.5" />
+              <circle cx="100" cy="100" r="3" fill="#e6c86e" />
             </svg>
 
             {/* Central Animated Digital Readout */}
@@ -320,7 +323,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                   {currentSpeed.toFixed(1)}
                 </span>
               </motion.div>
-              <span className="text-xs font-mono font-bold tracking-[0.25em] uppercase text-[#c8945c] mt-1">
+              <span className="text-xs font-mono font-bold tracking-[0.25em] uppercase text-[#d4af37] mt-1">
                 Mbps
               </span>
             </div>
@@ -347,7 +350,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                       initial={{ height: 0 }}
                       animate={{ height: `${hPct}%` }}
                       transition={{ duration: 0.15 }}
-                      className="flex-1 bg-gradient-to-t from-[#c8945c] to-emerald-400 rounded-sm opacity-80"
+                      className="flex-1 bg-gradient-to-t from-[#d4af37] to-emerald-400 rounded-sm opacity-80"
                     />
                   );
                 })}
@@ -358,8 +361,8 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
           {/* Test Status Indicator */}
           <div className="mt-4 text-center">
             {testing ? (
-              <span className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-accent/15 border border-[#c8945c]/40 text-xs font-mono font-semibold text-[#e6be8a] shadow-[0_0_16px_rgba(200,148,92,0.25)]">
-                <span className="h-2 w-2 rounded-full bg-[#c8945c] animate-ping" />
+              <span className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-accent/15 border border-[#d4af37]/40 text-xs font-mono font-semibold text-[#e6c86e] shadow-[0_0_16px_rgba(212,175,55,0.25)]">
+                <span className="h-2 w-2 rounded-full bg-[#d4af37] animate-ping" />
                 {progress.phase === 'ping'
                   ? 'Measuring Edge Latency & Jitter…'
                   : `Downloading CDN Payload (${progress.percent}%)…`}
@@ -390,7 +393,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 disabled={testing}
                 className={`px-3 py-1.5 rounded-xl transition-all duration-300 ${
                   selectedSize === sz
-                    ? 'bg-[#c8945c] text-black font-bold shadow-md shadow-[#c8945c]/30'
+                    ? 'bg-[#d4af37] text-black font-bold shadow-md shadow-[#d4af37]/30'
                     : 'text-white/60 hover:text-white'
                 }`}
               >
@@ -404,21 +407,19 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
             disabled={testing}
             className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 shadow-xl flex items-center justify-center gap-2 disabled:opacity-50"
             style={{
-              backgroundColor: '#c8945c',
-              color: '#0c0a09',
-              boxShadow: '0 8px 24px rgba(200, 148, 92, 0.35)',
+              background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
+              color: '#060504',
+              boxShadow: '0 8px 24px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
             }}
             onMouseEnter={(e) => {
               if (!testing) {
-                e.currentTarget.style.backgroundColor = '#d6a56e';
                 e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 12px 30px rgba(200, 148, 92, 0.5)';
+                e.currentTarget.style.boxShadow = '0 12px 30px rgba(212, 175, 55, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.9)';
               }
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#c8945c';
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 8px 24px rgba(200, 148, 92, 0.35)';
+              e.currentTarget.style.boxShadow = '0 8px 24px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)';
             }}
           >
             {testing ? (
@@ -510,7 +511,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
         <div className="rounded-2xl border border-white/10 bg-[#141210]/90 p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-white/50">Jitter Stability</span>
-            <svg className="w-4 h-4 text-[#c8945c]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <svg className="w-4 h-4 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
             </svg>
           </div>
