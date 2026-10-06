@@ -462,7 +462,7 @@ export default function Home() {
                       {/* Progress bar */}
                       <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20">
                         <div
-                          className="h-full bg-gradient-to-r from-[#8c6414] via-[#d4af37] to-[#fff3b0]"
+                          className="h-full bg-gradient-to-r from-[#5e3704] via-[#dea42b] to-[#fce092]"
                           style={{ width: `${Math.min(100, Math.max(2, item.percentage))}%` }}
                         />
                       </div>
@@ -557,12 +557,8 @@ export default function Home() {
                         {isActive && (
                           <motion.div
                             layoutId="activeFilterPill"
-                            className="absolute inset-0 rounded-xl"
-                            style={{
-                              background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
-                              boxShadow: '0 4px 16px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
-                              zIndex: -1,
-                            }}
+                            className="absolute inset-0 rounded-xl gold-pill-active"
+                            style={{ zIndex: -1 }}
                             transition={{ type: 'spring', damping: 26, stiffness: 360 }}
                           />
                         )}

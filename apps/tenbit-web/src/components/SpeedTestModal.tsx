@@ -7,6 +7,7 @@ import {
   type SpeedTestResult,
   type SpeedTestProgress,
 } from '../lib/speedtest';
+import GoldButton from './GoldButton';
 
 interface SpeedTestModalProps {
   isOpen: boolean;
@@ -310,25 +311,10 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
             </div>
 
             {/* Run Button */}
-            <button
+            <GoldButton
               onClick={handleRunTest}
               disabled={testing}
-              className="w-full py-3.5 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
-              style={{
-                background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
-                color: '#060504',
-                boxShadow: '0 8px 24px rgba(212, 175, 55, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7)',
-              }}
-              onMouseEnter={(e) => {
-                if (!testing) {
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.boxShadow = '0 12px 30px rgba(212, 175, 55, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.8)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = '0 8px 24px rgba(212, 175, 55, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7)';
-              }}
+              className="w-full !py-3.5 !rounded-2xl !text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {testing ? (
                 <>
@@ -353,7 +339,7 @@ export default function SpeedTestModal({ isOpen, onClose, onCompleted }: SpeedTe
                   <span>Start Diagnostics</span>
                 </>
               )}
-            </button>
+            </GoldButton>
           </div>
         </motion.div>
       </div>

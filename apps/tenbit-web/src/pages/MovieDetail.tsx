@@ -23,6 +23,7 @@ import WebPlayer from '../components/WebPlayer';
 import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 import RatingBadge from '../components/RatingBadge';
+import GoldButton from '../components/GoldButton';
 
 function resolutionLabel(res: string | undefined): string {
   if (!res) return '';
@@ -816,26 +817,20 @@ export default function MovieDetail() {
             >
               {/* Copy Stream URL — the main action */}
               <div className="flex flex-wrap gap-3">
-                <button
+                <GoldButton
                   onClick={handleCopyStreamUrl}
-                  className="group relative inline-flex items-center gap-3 px-8 py-4 font-semibold rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
-                  style={{
-                    background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
-                    color: '#060504',
-                    boxShadow: '0 10px 32px rgba(212, 175, 55, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8), inset 0 -2px 4px rgba(140, 100, 20, 0.6)',
-                  }}
+                  className="!px-8 !py-4 !rounded-2xl"
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
-                  <svg className="w-6 h-6 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_2px_rgba(255,255,255,0.4)]" fill="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-6 h-6 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_1px_rgba(255,245,210,0.6)]" fill="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                   </svg>
                   <span className="flex flex-col items-start relative z-10">
-                    <span className="text-lg font-bold tracking-tight text-[#060504]">{copied ? 'Copied!' : 'Copy Stream URL'}</span>
-                    <span className="text-[10px] font-semibold uppercase tracking-widest opacity-75 text-[#060504]">
+                    <span className="text-lg font-bold tracking-tight text-[#140b02]">{copied ? 'Copied!' : 'Copy Stream URL'}</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-widest opacity-80 text-[#140b02]">
                       Paste in any player
                     </span>
                   </span>
-                </button>
+                </GoldButton>
               </div>
 
               {/* Watch in Browser */}

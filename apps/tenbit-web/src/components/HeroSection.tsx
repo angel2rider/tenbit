@@ -5,6 +5,7 @@ import { getBackdropUrl, getTmdbBackdropUrl } from '../lib/api';
 import { formatDuration, formatBitrate, formatFileSize } from '../lib/storage';
 import Badge from './Badge';
 import RatingBadge from './RatingBadge';
+import { GoldButton } from './GoldButton';
 
 export type FeaturedItem =
   | { type: 'movie'; data: Movie }
@@ -248,20 +249,13 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
 
               {/* Actions */}
               <div className="flex flex-wrap gap-3 sm:gap-4">
-                <Link
+                <GoldButton
+                  as="link"
                   to={detailLink}
-                  className="group relative inline-flex items-center gap-2.5 sm:gap-3 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
-                  style={{
-                    background:
-                      'linear-gradient(135deg, #fff3b0 0%, #e6ca65 20%, #d4af37 50%, #ffd966 70%, #b38728 85%, #8c6414 100%)',
-                    color: '#060504',
-                    boxShadow:
-                      '0 10px 32px rgba(212, 175, 55, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.8), inset 0 -2px 4px rgba(140, 100, 20, 0.6)',
-                  }}
+                  className="!px-6 sm:!px-8 !py-3.5 sm:!py-4 !rounded-2xl"
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
                   <svg
-                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_2px_rgba(255,255,255,0.4)]"
+                    className="w-5 h-5 relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-[0_1px_1px_rgba(255,245,210,0.6)]"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -279,10 +273,10 @@ export default function HeroSection({ item, direction = 0, priority = true }: He
                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                     />
                   </svg>
-                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-widest text-[#060504]">
+                  <span className="relative z-10 text-xs font-extrabold uppercase tracking-widest text-[#140b02]">
                     {isMovie ? 'Watch Movie' : 'Watch Series'}
                   </span>
-                </Link>
+                </GoldButton>
 
                 <Link
                   to={detailLink}

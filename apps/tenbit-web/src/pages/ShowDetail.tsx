@@ -22,6 +22,7 @@ import WebPlayer from '../components/WebPlayer';
 import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 import RatingBadge from '../components/RatingBadge';
+import GoldButton from '../components/GoldButton';
 
 export default function ShowDetail() {
   const { id } = useParams<{ id: string }>();
@@ -608,12 +609,8 @@ export default function ShowDetail() {
                   {isActive && (
                     <motion.div
                       layoutId="activeSeasonTab"
-                      className="absolute inset-0 rounded-xl"
-                      style={{
-                        background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
-                        boxShadow: '0 4px 16px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
-                        zIndex: -1,
-                      }}
+                      className="absolute inset-0 rounded-xl gold-pill-active"
+                      style={{ zIndex: -1 }}
                       transition={{ type: 'spring', damping: 26, stiffness: 360 }}
                     />
                   )}
@@ -735,20 +732,15 @@ export default function ShowDetail() {
 
                   {/* Actions (Watch + External Players) */}
                   <div className="flex sm:flex-col items-center sm:items-end gap-2 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-white/5">
-                    <button
+                    <GoldButton
                       onClick={() => handlePlayEpisode(ep)}
-                      className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 flex items-center justify-center gap-1.5"
-                      style={{
-                        background: 'linear-gradient(135deg, #fff3b0 0%, #e6ca65 25%, #d4af37 55%, #ffd966 75%, #b38728 88%, #8c6414 100%)',
-                        color: '#060504',
-                        boxShadow: '0 4px 14px rgba(212, 175, 55, 0.4), inset 0 1px 1px rgba(255,255,255,0.7)',
-                      }}
+                      className="flex-1 sm:flex-none !px-4 !py-2 !rounded-xl !text-xs"
                     >
-                      <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-3.5 h-3.5 relative z-10" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z" />
                       </svg>
-                      {ep.vidmoly?.canplay || ep.byse?.canplay || ep.vidara?.canplay ? 'Watch Preview' : 'Watch'}
-                    </button>
+                      <span className="relative z-10">{ep.vidmoly?.canplay || ep.byse?.canplay || ep.vidara?.canplay ? 'Watch Preview' : 'Watch'}</span>
+                    </GoldButton>
 
                     <div className="flex items-center gap-1.5">
                       <button
