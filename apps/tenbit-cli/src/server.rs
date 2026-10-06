@@ -4503,6 +4503,7 @@ struct DispatchIngestRequest {
     custom_filename: Option<String>,
     extract_archives: Option<bool>,
     resync_vps: Option<bool>,
+    runner_type: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -4541,12 +4542,19 @@ async fn actions_dispatch_ingest_handler(
         GITHUB_REPO
     );
 
+    let runner_type = req
+        .runner_type
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("ubuntu-22.04");
+
     let inputs = serde_json::json!({
         "url": req.url.trim(),
         "target_folder": req.target_folder.trim(),
         "custom_filename": req.custom_filename.as_deref().unwrap_or("").trim(),
         "extract_archives": req.extract_archives.unwrap_or(true),
         "resync_vps": req.resync_vps.unwrap_or(true),
+        "runner_type": runner_type.trim(),
     });
 
     let payload = serde_json::json!({

@@ -87,6 +87,7 @@ export default function RemoteIngestModal({
 
   // --- Common Options ---
   const [resyncVps, setResyncVps] = useState(true);
+  const [runnerType, setRunnerType] = useState<'ubuntu-22.04' | 'macos-latest'>('ubuntu-22.04');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -393,6 +394,7 @@ export default function RemoteIngestModal({
         custom_filename: customFilenamePayload,
         extract_archives: activeTab === 'shows' ? extractArchives : true,
         resync_vps: resyncVps,
+        runner_type: runnerType,
       });
 
       if (res.ok) {
@@ -936,6 +938,60 @@ export default function RemoteIngestModal({
                 </div>
               </div>
             )}
+
+            {/* Runner Compute & Bandwidth Selector */}
+            <div className="pt-2 border-t border-warm-faint space-y-2">
+              <label className="text-[11px] font-semibold text-warm-subtle uppercase tracking-wider block">
+                Runner Compute & Bandwidth Environment
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRunnerType('ubuntu-22.04')}
+                  className={`flex flex-col text-left p-3 rounded-xl border transition-all ${
+                    runnerType === 'ubuntu-22.04'
+                      ? 'border-emerald-500/50 bg-emerald-500/10 text-warm'
+                      : 'border-white/[0.08] bg-white/[0.02] text-warm-subtle hover:border-white/20'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold text-warm flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                      Ubuntu 22.04 (Standard)
+                    </span>
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-mono font-medium text-emerald-300">
+                      1x Quota (Free)
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-warm-subtle leading-tight">
+                    1.73 Gbps bandwidth (206 MB/s). Ideal for shows & multi-season batches without depleting monthly minutes.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRunnerType('macos-latest')}
+                  className={`flex flex-col text-left p-3 rounded-xl border transition-all ${
+                    runnerType === 'macos-latest'
+                      ? 'border-accent/60 bg-accent/10 text-warm shadow-sm shadow-accent/10'
+                      : 'border-white/[0.08] bg-white/[0.02] text-warm-subtle hover:border-white/20'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold text-warm flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-accent" />
+                      macOS Apple Silicon (Turbo)
+                    </span>
+                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-mono font-medium text-amber-300">
+                      10x Quota
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-warm-subtle leading-tight">
+                    2.05 Gbps peak bandwidth, 95 GB NVMe cache (2.6 GB/s disk). Recommended for urgent single files.
+                  </p>
+                </button>
+              </div>
+            </div>
 
             {/* Checkbox Options */}
             <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-warm-faint">

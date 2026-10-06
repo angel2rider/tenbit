@@ -564,6 +564,7 @@ export interface RemoteIngestPayload {
   custom_filename?: string;
   extract_archives?: boolean;
   resync_vps?: boolean;
+  runner_type?: string;
 }
 
 export interface IngestProbeResult {
