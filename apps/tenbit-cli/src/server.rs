@@ -1068,6 +1068,10 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/actions/dispatch-ingest", post(actions_dispatch_ingest_handler))
         .route("/actions/dispatch-subtitles", post(actions_dispatch_subtitles_handler))
         .route("/actions/runs", get(actions_runs_handler))
+        .route("/actions/runs/:id/jobs", get(actions_run_jobs_handler))
+        .route("/actions/runs/:id/cancel", post(actions_run_cancel_handler))
+        .route("/actions/runs/:id/logs", get(actions_run_logs_handler))
+        .route("/actions/ingest-progress", get(actions_ingest_progress_handler))
         .route("/cookies/youtube", get(cookies_youtube_get_handler))
         .route("/cookies/youtube", post(cookies_youtube_save_handler))
         .route("/actions/probe-url", post(actions_probe_url_handler))
@@ -5059,6 +5063,293 @@ async fn actions_runs_handler(
         )
             .into_response()
     }
+}
+
+async fn actions_run_jobs_handler(
+    headers: axum::http::HeaderMap,
+    AxPath(run_id): AxPath<u64>,
+) -> Response {
+    let token = match get_github_token(&headers) {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "GITHUB_TOKEN not configured" })),
+            )
+                .into_response();
+        }
+    };
+
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.github.com/repos/{}/actions/runs/{}/jobs",
+        GITHUB_REPO, run_id
+    );
+
+    let resp = match client
+        .get(&url)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "Tenbit-Admin")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Failed to fetch jobs: {}", e) })),
+            )
+                .into_response();
+        }
+    };
+
+    if resp.status().is_success() {
+        let body: serde_json::Value = resp.json().await.unwrap_or_default();
+        let jobs = body.get("jobs").cloned().unwrap_or(serde_json::json!([]));
+        Json(serde_json::json!({
+            "ok": true,
+            "jobs": jobs,
+        }))
+        .into_response()
+    } else {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": format!("GitHub API {}: {}", status, body) })),
+        )
+            .into_response()
+    }
+}
+
+async fn actions_run_cancel_handler(
+    headers: axum::http::HeaderMap,
+    AxPath(run_id): AxPath<u64>,
+) -> Response {
+    let token = match get_github_token(&headers) {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "GITHUB_TOKEN not configured" })),
+            )
+                .into_response();
+        }
+    };
+
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.github.com/repos/{}/actions/runs/{}/cancel",
+        GITHUB_REPO, run_id
+    );
+
+    let resp = match client
+        .post(&url)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "Tenbit-Admin")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Failed to cancel run: {}", e) })),
+            )
+                .into_response();
+        }
+    };
+
+    if resp.status().is_success() || resp.status() == StatusCode::ACCEPTED {
+        Json(serde_json::json!({
+            "ok": true,
+            "message": "Cancellation request submitted to GitHub Actions"
+        }))
+        .into_response()
+    } else {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": format!("GitHub API {}: {}", status, body) })),
+        )
+            .into_response()
+    }
+}
+
+async fn actions_run_logs_handler(
+    headers: axum::http::HeaderMap,
+    AxPath(job_id): AxPath<u64>,
+) -> Response {
+    let token = match get_github_token(&headers) {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "GITHUB_TOKEN not configured" })),
+            )
+                .into_response();
+        }
+    };
+
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::limited(10))
+        .build()
+        .unwrap_or_default();
+
+    let url = format!(
+        "https://api.github.com/repos/{}/actions/jobs/{}/logs",
+        GITHUB_REPO, job_id
+    );
+
+    let resp = match client
+        .get(&url)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("User-Agent", "Tenbit-Admin")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Failed to fetch logs: {}", e) })),
+            )
+                .into_response();
+        }
+    };
+
+    if resp.status().is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        let tail_lines = if lines.len() > 300 {
+            lines[lines.len() - 300..].join("\n")
+        } else {
+            text
+        };
+        Json(serde_json::json!({
+            "ok": true,
+            "logs": tail_lines,
+        }))
+        .into_response()
+    } else {
+        (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Job logs not yet available (may still be running or archived)" })),
+        )
+            .into_response()
+    }
+}
+
+fn read_local_ingest_progress() -> Option<serde_json::Value> {
+    let candidates = [
+        std::path::Path::new("ingest_progress.json"),
+        std::path::Path::new("/opt/tenbit/ingest_progress.json"),
+        std::path::Path::new("/tmp/ingest_progress.json"),
+    ];
+
+    for path in &candidates {
+        if path.is_file() {
+            if let Ok(content) = std::fs::read_to_string(path) {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                    return Some(val);
+                }
+            }
+        }
+    }
+    None
+}
+
+async fn actions_ingest_progress_handler(headers: axum::http::HeaderMap) -> Response {
+    let live_progress = read_local_ingest_progress();
+    let token = get_github_token(&headers);
+
+    let (runs_val, latest_job_val) = if let Some(ref t) = token {
+        let client = reqwest::Client::new();
+        let runs_url = format!(
+            "https://api.github.com/repos/{}/actions/workflows/remote-ingest.yml/runs?per_page=6",
+            GITHUB_REPO
+        );
+
+        let runs_res = client
+            .get(&runs_url)
+            .header("Authorization", format!("Bearer {}", t))
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Tenbit-Admin")
+            .send()
+            .await;
+
+        if let Ok(resp) = runs_res {
+            if resp.status().is_success() {
+                let body: serde_json::Value = resp.json().await.unwrap_or_default();
+                let runs = body
+                    .get("workflow_runs")
+                    .and_then(|r| r.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+
+                let latest_run_id = runs.first().and_then(|r| r.get("id")).and_then(|id| id.as_u64());
+
+                let job_val = if let Some(run_id) = latest_run_id {
+                    let jobs_url = format!(
+                        "https://api.github.com/repos/{}/actions/runs/{}/jobs",
+                        GITHUB_REPO, run_id
+                    );
+                    let j_res = client
+                        .get(&jobs_url)
+                        .header("Authorization", format!("Bearer {}", t))
+                        .header("Accept", "application/vnd.github+json")
+                        .header("User-Agent", "Tenbit-Admin")
+                        .send()
+                        .await;
+
+                    if let Ok(jr) = j_res {
+                        if jr.status().is_success() {
+                            let jb: serde_json::Value = jr.json().await.unwrap_or_default();
+                            jb.get("jobs")
+                                .and_then(|j| j.as_array())
+                                .and_then(|arr| arr.first())
+                                .cloned()
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+
+                (serde_json::Value::Array(runs), job_val)
+            } else {
+                (serde_json::json!([]), None)
+            }
+        } else {
+            (serde_json::json!([]), None)
+        }
+    } else {
+        (serde_json::json!([]), None)
+    };
+
+    let runs_list = runs_val.as_array().cloned().unwrap_or_default();
+    let latest_run = runs_list.first().cloned();
+    let is_active = latest_run.as_ref().map_or(false, |r| {
+        let status = r.get("status").and_then(|s| s.as_str()).unwrap_or("");
+        status == "in_progress" || status == "queued"
+    });
+
+    Json(serde_json::json!({
+        "ok": true,
+        "has_active_run": is_active,
+        "latest_run": latest_run,
+        "active_job": latest_job_val,
+        "live_runner": live_progress,
+        "recent_runs": runs_list,
+        "github_configured": token.is_some()
+    }))
+    .into_response()
 }
 
 // ---------------------------------------------------------------------------

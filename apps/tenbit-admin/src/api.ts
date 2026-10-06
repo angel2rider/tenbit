@@ -50,6 +50,10 @@ import type {
   SubtitleStats,
   SubtitleSyncProgress,
   WorkflowRunItem,
+  WorkflowJobStep,
+  WorkflowJob,
+  LiveRunnerProgress,
+  IngestProgressResponse,
   RemoteIngestPayload,
   IngestProbeResult,
   SubtitleDispatchPayload,
@@ -61,6 +65,10 @@ export type {
   CookiesStatusResponse,
   CookiesSaveResponse,
   WorkflowRunItem,
+  WorkflowJobStep,
+  WorkflowJob,
+  LiveRunnerProgress,
+  IngestProgressResponse,
   RemoteIngestPayload,
   IngestProbeResult,
   SubtitleDispatchPayload,
@@ -483,6 +491,17 @@ export const api = {
     request<{ ok: boolean; runs: WorkflowRunItem[]; total_count: number }>(
       `/api/actions/runs?workflow=${encodeURIComponent(workflow)}`
     ),
+  getIngestProgress: () =>
+    request<IngestProgressResponse>('/api/actions/ingest-progress'),
+  getRunJobs: (runId: number) =>
+    request<{ ok: boolean; jobs: WorkflowJob[] }>(`/api/actions/runs/${runId}/jobs`),
+  cancelWorkflowRun: (runId: number) =>
+    request<{ ok: boolean; message: string }>(`/api/actions/runs/${runId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  getJobLogs: (jobId: number) =>
+    request<{ ok: boolean; logs: string }>(`/api/actions/runs/${jobId}/logs`),
 
   // YouTube Cookies Management
   getCookiesStatus: () => request<CookiesStatusResponse>('/api/cookies/youtube'),

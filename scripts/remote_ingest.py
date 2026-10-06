@@ -21,6 +21,7 @@ Performance optimizations (v2):
 import os
 import sys
 import re
+import json
 import argparse
 import subprocess
 import shutil
@@ -29,6 +30,7 @@ import urllib.request
 import time
 import zipfile
 import threading
+from collections import deque
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, Future
 from queue import Queue, Empty
@@ -53,6 +55,98 @@ MEDIA_EXTENSIONS = {
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 SEASON_REGEX = re.compile(r'(?:[._\s-]|^)(?:s|season)[._\s]*(\d+)', re.IGNORECASE)
+
+class ProgressReporter:
+    """
+    Live telemetry reporter for the Ingest Pipeline.
+    Maintains real-time status and non-blockingly syncs to /opt/tenbit/ingest_progress.json
+    on the VPS so the Tenbit Admin Panel can display live progress without querying GitHub.
+    """
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.vps_host = os.environ.get("VPS_HOST")
+        self.vps_user = os.environ.get("VPS_USER", "ubuntu")
+        self.ssh_key = Path(os.path.expanduser("~/.ssh/id_rsa"))
+        self._logs = deque(maxlen=80)
+        self.state = {
+            "active": True,
+            "phase": "starting",
+            "item_idx": 1,
+            "total_items": 1,
+            "target_folder": "",
+            "current_file": "",
+            "file_idx": 0,
+            "total_files": 0,
+            "percent": 0.0,
+            "speed": "",
+            "eta": "",
+            "detail": "Initializing runner environment...",
+            "recent_logs": [],
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        self._dirty = True
+        self._running = True
+        self._sync_thread = threading.Thread(target=self._worker, daemon=True)
+        self._sync_thread.start()
+
+    def log(self, text: str):
+        print(text, flush=True)
+        with self.lock:
+            clean_line = text.strip()
+            if clean_line:
+                self._logs.append(clean_line)
+                self.state["recent_logs"] = list(self._logs)
+                self.state["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                self._dirty = True
+
+    def update(self, **kwargs):
+        with self.lock:
+            for k, v in kwargs.items():
+                self.state[k] = v
+            self.state["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            self._dirty = True
+
+    def finish(self, success: bool = True, message: str = ""):
+        with self.lock:
+            self.state["active"] = False
+            self.state["phase"] = "completed" if success else "failed"
+            if success:
+                self.state["percent"] = 100.0
+            self.state["detail"] = message or ("Ingest completed successfully" if success else "Ingest failed")
+            self.state["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            self._dirty = True
+        self._push_sync()
+        self._running = False
+
+    def _push_sync(self):
+        try:
+            local_json = Path("/tmp/ingest_progress.json")
+            with self.lock:
+                data = json.dumps(self.state, indent=2)
+            local_json.write_text(data)
+
+            if self.vps_host and self.ssh_key.exists():
+                subprocess.run(
+                    [
+                        "scp", "-q", "-o", "ConnectTimeout=3", "-o", "StrictHostKeyChecking=no",
+                        "-i", str(self.ssh_key),
+                        str(local_json),
+                        f"{self.vps_user}@{self.vps_host}:/opt/tenbit/ingest_progress.json"
+                    ],
+                    capture_output=True,
+                    timeout=5
+                )
+        except Exception:
+            pass
+
+    def _worker(self):
+        while self._running:
+            if self._dirty:
+                self._dirty = False
+                self._push_sync()
+            time.sleep(2.5)
+
+PROGRESS = ProgressReporter()
 
 def format_bytes(bytes_num):
     """Format bytes into human-readable representation."""
@@ -97,11 +191,17 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
     Includes automatic retries with exponential backoff for network resilience.
     """
     if not os.path.exists(local_path):
-        print(f"[ERROR] Local file does not exist: {local_path}", flush=True)
+        PROGRESS.log(f"[ERROR] Local file does not exist: {local_path}")
         return False
 
     file_size = os.path.getsize(local_path)
-    print(f"[UPLOAD] Uploading to HF: {remote_path} ({format_bytes(file_size)})...", flush=True)
+    clean_fn = Path(local_path).name
+    PROGRESS.log(f"[UPLOAD] Uploading to HF: {remote_path} ({format_bytes(file_size)})...")
+    PROGRESS.update(
+        phase="uploading",
+        current_file=clean_fn,
+        detail=f"Uploading {clean_fn} to {remote_path} ({format_bytes(file_size)})"
+    )
 
     env = os.environ.copy()
     if token:
@@ -116,20 +216,23 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
             if res.returncode == 0:
                 elapsed = max(time.time() - start_up, 0.001)
                 speed = file_size / elapsed if elapsed > 0 else 0
-                print(f"[OK] Uploaded in {format_duration(elapsed)} ({format_bytes(speed)}/s): {remote_path}", flush=True)
+                speed_str = f"{format_bytes(speed)}/s"
+                msg = f"[OK] Uploaded in {format_duration(elapsed)} ({speed_str}): {remote_path}"
+                PROGRESS.log(msg)
+                PROGRESS.update(speed=speed_str, detail=msg)
                 return True
             else:
                 err_msg = (res.stderr or "").strip() or (res.stdout or "").strip()
-                print(f"[WARN] hf buckets cp attempt {attempt}/{max_retries} failed: {err_msg}", flush=True)
+                PROGRESS.log(f"[WARN] hf buckets cp attempt {attempt}/{max_retries} failed: {err_msg}")
         except Exception as e:
-            print(f"[WARN] hf buckets cp attempt {attempt}/{max_retries} error: {e}", flush=True)
+            PROGRESS.log(f"[WARN] hf buckets cp attempt {attempt}/{max_retries} error: {e}")
 
         if attempt < max_retries:
             backoff = attempt * 2
-            print(f"[INFO] Retrying upload in {backoff}s...", flush=True)
+            PROGRESS.log(f"[INFO] Retrying upload in {backoff}s...")
             time.sleep(backoff)
 
-    print(f"[ERROR] Failed to upload {remote_path} after {max_retries} attempts.", flush=True)
+    PROGRESS.log(f"[ERROR] Failed to upload {remote_path} after {max_retries} attempts.")
     return False
 
 
@@ -146,7 +249,12 @@ def extract_subs_from_video(local_path: str, dest_remote_path: str, target_folde
     if local_p.suffix.lower() not in SUB_VIDEO_EXTS:
         return
 
-    print(f"[SUB] Extracting embedded subtitles from {local_p.name}...", flush=True)
+    PROGRESS.log(f"[SUB] Extracting embedded subtitles from {local_p.name}...")
+    PROGRESS.update(
+        phase="extracting_subtitles",
+        current_file=local_p.name,
+        detail=f"Extracting subtitles from {local_p.name}..."
+    )
     try:
         tracks = extract_and_upload_subtitles(
             local_p,
@@ -157,13 +265,13 @@ def extract_subs_from_video(local_path: str, dest_remote_path: str, target_folde
             upload_file_to_hf
         )
         if tracks:
-            print(f"[SUB] [OK] Extracted {len(tracks)} subtitle track(s) -> uploaded to HF for deferred provider linking", flush=True)
+            PROGRESS.log(f"[SUB] [OK] Extracted {len(tracks)} subtitle track(s) -> uploaded to HF for deferred provider linking")
         elif shutil.which("ffprobe") is None or shutil.which("ffmpeg") is None:
-            print(f"[SUB] [WARN] Subtitle extraction skipped: ffprobe/ffmpeg is not installed in the environment", flush=True)
+            PROGRESS.log(f"[SUB] [WARN] Subtitle extraction skipped: ffprobe/ffmpeg is not installed in the environment")
         else:
-            print(f"[SUB] [INFO] No text-based embedded subtitles found in {local_p.name}", flush=True)
+            PROGRESS.log(f"[SUB] [INFO] No text-based embedded subtitles found in {local_p.name}")
     except Exception as e:
-        print(f"[SUB] [WARN] Subtitle extraction failed (non-fatal): {e}", flush=True)
+        PROGRESS.log(f"[SUB] [WARN] Subtitle extraction failed (non-fatal): {e}")
 
 def get_clean_basename(path_str: str) -> str:
     """Strip query parameters and decode URL escaping to get the filename."""
@@ -231,22 +339,32 @@ def extract_member_with_progress(
                 pct_str = f"{pct:5.1f}%" if total_size > 0 else "..."
                 size_str = f"{format_bytes(extracted_bytes)} / {format_bytes(total_size)}" if total_size > 0 else format_bytes(extracted_bytes)
                 prefix = f"{overall_prefix} " if overall_prefix else ""
+                speed_str = f"{format_bytes(speed)}/s"
+                eta_str = format_duration(eta)
 
-                print(
+                line = (
                     f"{prefix}Unpacking [{file_label}]: {pct_str} ({size_str}) | "
-                    f"Speed: {format_bytes(speed)}/s | ETA: {format_duration(eta)}",
-                    flush=True
+                    f"Speed: {speed_str} | ETA: {eta_str}"
+                )
+                PROGRESS.log(line)
+                PROGRESS.update(
+                    phase="unpacking",
+                    current_file=file_label,
+                    percent=pct,
+                    speed=speed_str,
+                    eta=eta_str,
+                    detail=line
                 )
                 last_log_time = now
 
     elapsed_total = max(time.time() - start_time, 0.001)
     avg_speed = extracted_bytes / elapsed_total
     prefix = f"{overall_prefix} " if overall_prefix else ""
-    print(
+    msg = (
         f"{prefix}[OK] Extracted [{file_label}] ({format_bytes(extracted_bytes)}) in "
-        f"{format_duration(elapsed_total)} (avg {format_bytes(avg_speed)}/s)",
-        flush=True
+        f"{format_duration(elapsed_total)} (avg {format_bytes(avg_speed)}/s)"
     )
+    PROGRESS.log(msg)
 
 
 # ---------------------------------------------------------------------------
@@ -426,9 +544,12 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
     output_path = work_dir / clean_name
 
-    print(f"[DOWNLOAD] Starting high-speed download via aria2c (16 connections, optimized)...", flush=True)
-    print(f"   URL: {url}", flush=True)
-    print(f"   Target: {output_path}", flush=True)
+    PROGRESS.log(f"[DOWNLOAD] Starting high-speed download via aria2c: {clean_name}")
+    PROGRESS.update(
+        phase="downloading",
+        current_file=clean_name,
+        detail=f"Downloading {clean_name} via aria2c (16 connections)..."
+    )
 
     aria_cmd = [
         "aria2c",
@@ -454,16 +575,20 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
     res = subprocess.run(aria_cmd)
     if res.returncode != 0 or not output_path.exists():
-        print(f"[ERROR] aria2c download failed with exit code {res.returncode}", flush=True)
+        PROGRESS.log(f"[ERROR] aria2c download failed with exit code {res.returncode}")
         return False
 
     downloaded_size = output_path.stat().st_size
-    print(f"[OK] Download complete: {clean_name} ({format_bytes(downloaded_size)})", flush=True)
+    PROGRESS.log(f"[OK] Download complete: {clean_name} ({format_bytes(downloaded_size)})")
+    PROGRESS.update(
+        detail=f"Download complete: {clean_name} ({format_bytes(downloaded_size)})"
+    )
 
     is_archive = output_path.suffix.lower() in [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"]
 
     if extract_archives and is_archive:
-        print(f"[EXTRACT] Extracting archive: {clean_name}...", flush=True)
+        PROGRESS.log(f"[EXTRACT] Extracting archive: {clean_name}...")
+        PROGRESS.update(phase="extracting", current_file=clean_name, detail=f"Extracting archive: {clean_name}...")
         extract_dir = Path("/tmp/archive_extracted")
         extract_dir.mkdir(parents=True, exist_ok=True)
 
@@ -741,13 +866,22 @@ def main():
         item_name = item.get("custom_name", "")
         item_label = item.get("label", f"Item {idx}")
 
-        print("\n" + "-" * 65, flush=True)
-        print(f"[{idx}/{total_items}] Starting Ingest: {item_label}", flush=True)
-        print(f"  URL:           {item_url}", flush=True)
-        print(f"  Destination:   {item_target}", flush=True)
+        PROGRESS.update(
+            phase="ingesting",
+            item_idx=idx,
+            total_items=total_items,
+            target_folder=item_target,
+            current_file=item_name or get_clean_basename(item_url),
+            detail=f"[{idx}/{total_items}] Ingesting {item_label} -> {item_target}"
+        )
+
+        PROGRESS.log("\n" + "-" * 65)
+        PROGRESS.log(f"[{idx}/{total_items}] Starting Ingest: {item_label}")
+        PROGRESS.log(f"  URL:           {item_url}")
+        PROGRESS.log(f"  Destination:   {item_target}")
         if item_name:
-            print(f"  Custom Name:   {item_name}", flush=True)
-        print("-" * 65, flush=True)
+            PROGRESS.log(f"  Custom Name:   {item_name}")
+        PROGRESS.log("-" * 65)
 
         cleanup_temp_dirs()
         item_start = time.time()
@@ -764,9 +898,9 @@ def main():
         })
 
         if item_success:
-            print(f"[OK] [{idx}/{total_items}] Completed in {format_duration(item_elapsed)}: {item_label}", flush=True)
+            PROGRESS.log(f"[OK] [{idx}/{total_items}] Completed in {format_duration(item_elapsed)}: {item_label}")
         else:
-            print(f"[FAIL] [{idx}/{total_items}] Failed after {format_duration(item_elapsed)}: {item_label}", flush=True)
+            PROGRESS.log(f"[FAIL] [{idx}/{total_items}] Failed after {format_duration(item_elapsed)}: {item_label}")
 
         print_disk_space()
 
@@ -774,25 +908,27 @@ def main():
     successful_count = sum(1 for r in results if r["success"])
     failed_count = total_items - successful_count
 
-    print("\n" + "=" * 65, flush=True)
-    print("BATCH INGEST EXECUTION SUMMARY", flush=True)
-    print("=" * 65, flush=True)
-    print(f"Total Execution Time: {format_duration(batch_duration)}", flush=True)
-    print(f"Total Seasons/Items:  {total_items}", flush=True)
-    print(f"[OK] Successful:      {successful_count}", flush=True)
-    print(f"[FAIL] Failed:        {failed_count}", flush=True)
-    print("=" * 65, flush=True)
+    PROGRESS.log("\n" + "=" * 65)
+    PROGRESS.log("BATCH INGEST EXECUTION SUMMARY")
+    PROGRESS.log("=" * 65)
+    PROGRESS.log(f"Total Execution Time: {format_duration(batch_duration)}")
+    PROGRESS.log(f"Total Seasons/Items:  {total_items}")
+    PROGRESS.log(f"[OK] Successful:      {successful_count}")
+    PROGRESS.log(f"[FAIL] Failed:        {failed_count}")
+    PROGRESS.log("=" * 65)
 
     for r in results:
         status_sym = "[OK]" if r["success"] else "[FAIL]"
         dur = format_duration(r.get("duration", 0))
-        print(f"  {status_sym} {r['label']}: {r['target']} ({dur})", flush=True)
+        PROGRESS.log(f"  {status_sym} {r['label']}: {r['target']} ({dur})")
 
     if failed_count > 0:
-        print("\n[WARN] One or more items in the batch failed to ingest.", flush=True)
+        PROGRESS.finish(success=False, message=f"Batch completed with {failed_count} failure(s)")
+        PROGRESS.log("\n[WARN] One or more items in the batch failed to ingest.")
         sys.exit(1)
     else:
-        print("\n[SUCCESS] All items successfully ingested!", flush=True)
+        PROGRESS.finish(success=True, message=f"All {total_items} item(s) successfully ingested and verified!")
+        PROGRESS.log("\n[SUCCESS] All items successfully ingested!")
         sys.exit(0)
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ export default function App() {
   const [checking, setChecking] = useState(true);
   const [showIngestModal, setShowIngestModal] = useState(false);
   const [showCookiesModal, setShowCookiesModal] = useState(false);
+  const [hasActiveIngest, setHasActiveIngest] = useState(false);
 
   // Initialize view and selected IDs directly from URL hash or persistent localStorage
   const [view, setView] = useState<View>(() => {
@@ -109,6 +110,11 @@ export default function App() {
       const s = await api.status();
       setStatus(s);
       setAuthed(s.authed);
+      if (s.authed) {
+        api.getIngestProgress().then((p) => {
+          if (p.ok) setHasActiveIngest(p.has_active_run);
+        }).catch(() => {});
+      }
     } catch {
       // Server unreachable — keep the shell alive with a hint
       setAuthed(true);
@@ -210,11 +216,19 @@ export default function App() {
             ))}
             <button
               onClick={() => setShowIngestModal(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/15 px-3 py-2 text-sm font-semibold text-accent-light shadow-sm transition-all hover:bg-accent/25 active:scale-95 ml-1"
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold shadow-sm transition-all active:scale-95 ml-1 ${
+                hasActiveIngest
+                  ? 'border-accent bg-accent/25 text-accent-light shadow-md shadow-accent/20 animate-pulse'
+                  : 'border-accent/40 bg-accent/15 text-accent-light hover:bg-accent/25'
+              }`}
               title="Remote Media Ingest (GitHub Actions runner)"
             >
-              <CloudDownloadIcon className="h-4 w-4" />
-              <span>Remote Ingest</span>
+              {hasActiveIngest ? (
+                <span className="h-2 w-2 rounded-full bg-accent animate-ping" />
+              ) : (
+                <CloudDownloadIcon className="h-4 w-4" />
+              )}
+              <span>{hasActiveIngest ? 'Ingest Active' : 'Remote Ingest'}</span>
             </button>
             <button
               onClick={() => setShowCookiesModal(true)}

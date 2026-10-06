@@ -83,6 +83,8 @@ jobs:
           TARGET_FOLDER: ${{ inputs.target_folder }}
           CUSTOM_FILENAME: ${{ inputs.custom_filename }}
           EXTRACT_ARCHIVES: ${{ inputs.extract_archives }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           python3 scripts/remote_ingest.py
 
@@ -101,8 +103,18 @@ jobs:
             fi
 
             echo "Triggering incremental tenbit sync on the VPS..."
-            ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit sync </dev/null > /tmp/tenbit-sync.log 2>&1 &" || true
+            ssh -f -n -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sh -c 'cd /opt/tenbit && nohup /opt/tenbit/tenbit sync > /tmp/tenbit-sync.log 2>&1 </dev/null &'" || true
             echo "Sync dispatched on VPS!"
+          fi
+
+      - name: Cleanup Ingest Live Status on VPS
+        if: always()
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          if [ -f ~/.ssh/id_rsa ] && [ -n "$VPS_HOST" ]; then
+            ssh -i ~/.ssh/id_rsa -o ConnectTimeout=5 -o StrictHostKeyChecking=no "$VPS_USER@$VPS_HOST" "rm -f /opt/tenbit/ingest_progress.json" 2>/dev/null || true
           fi
 
       - name: Backup Subtitles State to Git

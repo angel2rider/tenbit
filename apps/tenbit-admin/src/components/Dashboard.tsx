@@ -22,6 +22,7 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
 } from './Icons';
+import IngestProgressView from './IngestProgressView';
 
 /**
  * Common tasks mapped to catalog commands. These are the plain-language
@@ -389,27 +390,8 @@ export default function Dashboard({
         />
       </div>
 
-      {/* Cloud Automation & Ingest Quick Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-accent/30 bg-accent/5 p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-accent-light">
-            <CloudDownloadIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <h4 className="text-sm font-semibold text-warm">Remote Media Ingest (GitHub Actions)</h4>
-            <p className="text-xs text-warm-subtle">
-              Download direct movie links or season archive ZIPs with aria2c directly to Hugging Face storage using free cloud runners.
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={() => onOpenIngest?.()}
-          className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-stone-950 shadow-md shadow-accent/20 transition-all hover:bg-accent-light active:scale-95 shrink-0"
-        >
-          <PlayIcon className="h-3.5 w-3.5" />
-          <span>Launch Ingest Runner</span>
-        </button>
-      </div>
+      {/* Remote Media Ingest Live Telemetry & Pipeline Monitor */}
+      <IngestProgressView onOpenNewIngest={onOpenIngest} />
 
       {/* Controls — interactive command runner */}
       <motion.div

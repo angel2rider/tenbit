@@ -19,6 +19,7 @@ import {
   PlayIcon,
   FolderIcon,
 } from './Icons';
+import IngestProgressView from './IngestProgressView';
 
 interface IngestLinkItem {
   id: string;
@@ -48,6 +49,7 @@ export default function RemoteIngestModal({
   // Determine initial tab from defaultFolder
   const initialTab = defaultFolder.toLowerCase().includes('shows') ? 'shows' : 'movies';
   const [activeTab, setActiveTab] = useState<'movies' | 'shows'>(initialTab);
+  const [modalMode, setModalMode] = useState<'form' | 'monitor'>('form');
 
   // --- Movie State ---
   const [movieTitle, setMovieTitle] = useState('');
@@ -394,7 +396,8 @@ export default function RemoteIngestModal({
       });
 
       if (res.ok) {
-        setStatusMsg({ text: 'Ingest runner dispatched on GitHub Actions. Tracking execution progress below.' });
+        setStatusMsg({ text: 'Ingest runner dispatched on GitHub Actions. Tracking execution progress live.' });
+        setModalMode('monitor');
         if (activeTab === 'movies') {
           setMovieLinks([
             {
@@ -554,33 +557,68 @@ export default function RemoteIngestModal({
             </div>
           )}
 
-          {/* Navigation Tabs (Movies vs TV Shows) */}
+          {/* Main Mode Tabs (Dispatch Ingest vs Live Progress Monitor) */}
           <div className="flex rounded-2xl border border-warm-faint bg-black/40 p-1">
             <button
               type="button"
-              onClick={() => setActiveTab('movies')}
+              onClick={() => setModalMode('form')}
               className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
-                activeTab === 'movies'
+                modalMode === 'form'
                   ? 'bg-surface-400 text-warm shadow-md border border-warm-faint'
                   : 'text-warm-subtle hover:text-warm hover:bg-white/[0.03]'
               }`}
             >
-              <FilmIcon className="h-4 w-4" />
-              <span>Movies</span>
+              <CloudDownloadIcon className="h-4 w-4" />
+              <span>Launch Ingest Runner</span>
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('shows')}
+              onClick={() => setModalMode('monitor')}
               className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
-                activeTab === 'shows'
+                modalMode === 'monitor'
                   ? 'bg-surface-400 text-warm shadow-md border border-warm-faint'
                   : 'text-warm-subtle hover:text-warm hover:bg-white/[0.03]'
               }`}
             >
-              <TvIcon className="h-4 w-4" />
-              <span>TV Shows</span>
+              <BoltIcon className="h-4 w-4" />
+              <span>Live Pipeline Monitor</span>
+              {runs.some((r) => r.status === 'in_progress' || r.status === 'queued') && (
+                <span className="h-2 w-2 rounded-full bg-accent animate-ping" />
+              )}
             </button>
           </div>
+
+          {modalMode === 'monitor' ? (
+            <IngestProgressView onOpenNewIngest={() => setModalMode('form')} />
+          ) : (
+            <>
+              {/* Navigation Tabs (Movies vs TV Shows) */}
+              <div className="flex rounded-2xl border border-warm-faint bg-black/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('movies')}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+                    activeTab === 'movies'
+                      ? 'bg-surface-400 text-warm shadow-md border border-warm-faint'
+                      : 'text-warm-subtle hover:text-warm hover:bg-white/[0.03]'
+                  }`}
+                >
+                  <FilmIcon className="h-4 w-4" />
+                  <span>Movies</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('shows')}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+                    activeTab === 'shows'
+                      ? 'bg-surface-400 text-warm shadow-md border border-warm-faint'
+                      : 'text-warm-subtle hover:text-warm hover:bg-white/[0.03]'
+                  }`}
+                >
+                  <TvIcon className="h-4 w-4" />
+                  <span>TV Shows</span>
+                </button>
+              </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* ================= MOVIES TAB ================= */}
@@ -1017,6 +1055,8 @@ export default function RemoteIngestModal({
               </div>
             )}
           </div>
+            </>
+          )}
         </div>
       </motion.div>
     </div>

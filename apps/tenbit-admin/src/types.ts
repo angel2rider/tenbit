@@ -605,3 +605,53 @@ export interface CookiesSaveResponse {
   byte_size: number;
   updated_at: string;
 }
+
+export interface WorkflowJobStep {
+  name: string;
+  status: 'queued' | 'in_progress' | 'completed' | string;
+  conclusion: 'success' | 'failure' | 'skipped' | 'cancelled' | null | string;
+  number: number;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface WorkflowJob {
+  id: number;
+  run_id: number;
+  name: string;
+  status: 'queued' | 'in_progress' | 'completed' | string;
+  conclusion: 'success' | 'failure' | 'cancelled' | null | string;
+  started_at: string | null;
+  completed_at: string | null;
+  steps: WorkflowJobStep[];
+  runner_name?: string;
+  html_url?: string;
+}
+
+export interface LiveRunnerProgress {
+  active: boolean;
+  phase: 'starting' | 'downloading' | 'unpacking' | 'extracting' | 'uploading' | 'extracting_subtitles' | 'ingesting' | 'completed' | 'failed' | string;
+  item_idx: number;
+  total_items: number;
+  target_folder?: string;
+  current_file?: string;
+  file_idx?: number;
+  total_files?: number;
+  percent?: number;
+  speed?: string;
+  eta?: string;
+  detail?: string;
+  recent_logs?: string[];
+  updated_at?: string;
+}
+
+export interface IngestProgressResponse {
+  ok: boolean;
+  has_active_run: boolean;
+  latest_run: WorkflowRunItem | null;
+  active_job: WorkflowJob | null;
+  live_runner: LiveRunnerProgress | null;
+  recent_runs: WorkflowRunItem[];
+  github_configured: boolean;
+}
+
