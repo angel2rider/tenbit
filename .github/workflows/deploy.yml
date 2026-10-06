@@ -78,5 +78,5 @@ jobs:
           ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sudo mv /tmp/tenbit-new /opt/tenbit/tenbit && sudo chmod +x /opt/tenbit/tenbit && sudo systemctl restart tenbit.service"
 
           echo "🩺 Checking service status..."
-          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "systemctl is-active tenbit.service"
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sleep 2 && systemctl is-active tenbit.service"
           echo "✨ Successfully deployed to VPS!"
