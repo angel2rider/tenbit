@@ -469,28 +469,29 @@ export default function ShowDetail() {
             animate="animate"
             className="flex flex-col md:flex-row gap-8 md:gap-12 mb-12"
           >
-            {/* Poster Thumbnail */}
+            {/* Poster Thumbnail with organic golden halo & depth */}
             <motion.div
               variants={fadeUp}
               className="flex-shrink-0 mx-auto md:mx-0"
               whileHover={{ y: -6 }}
               transition={{ duration: 0.4, ease: CINEMATIC_EASE }}
             >
-              <div className="relative group">
+              <div className="relative group poster-halo-wrapper">
+                {/* Natural Organic Golden Halo Emitters (Asymmetrical ambient + warm core) */}
+                <div className="poster-halo-ambient" aria-hidden="true" />
+                <div className="poster-halo-core" aria-hidden="true" />
+
                 <div
-                  className="w-48 sm:w-60 md:w-72 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl will-change-transform"
+                  className="w-48 sm:w-60 md:w-72 aspect-[2/3] poster-luxury-frame will-change-transform"
                   style={{
-                    boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent), 0 0 30px rgba(200,148,92,0.05)',
                     transform: 'perspective(1000px) rotateY(0deg)',
-                    transition: 'transform 0.5s ease, box-shadow 0.5s ease',
+                    transition: 'transform 0.5s ease',
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'perspective(1000px) rotateY(-2deg)';
-                    e.currentTarget.style.boxShadow = '0 25px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(200,148,92,0.2), 0 0 40px rgba(200,148,92,0.1)';
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.transform = 'perspective(1000px) rotateY(0deg)';
-                    e.currentTarget.style.boxShadow = '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent), 0 0 30px rgba(200,148,92,0.05)';
                   }}
                 >
                   {posterUrl ? (
@@ -510,7 +511,7 @@ export default function ShowDetail() {
                   <div
                     className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                     style={{
-                      background: 'radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255,255,255,0.06) 0%, transparent 60%)',
+                      background: 'radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255,255,255,0.08) 0%, transparent 60%)',
                     }}
                   />
                 </div>

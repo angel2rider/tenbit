@@ -141,6 +141,13 @@ export default {
 
     // GET /api/speedtest - Stream generated payload for speed measurement and latency check
     if (path === "/api/speedtest") {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (rateLimited(ip, speedtestBuckets, SPEEDTEST_RATE_LIMIT, SPEEDTEST_RATE_WINDOW_MS)) {
+        return new Response("Too Many Requests", {
+          status: 429,
+          headers: { "Retry-After": "60", "Access-Control-Allow-Origin": "*" },
+        });
+      }
       return handleSpeedtest(url);
     }
 
@@ -310,11 +317,12 @@ export default {
       [
         "default-src 'self'",
         "script-src 'self'",
-        "img-src 'self' data: https: blob:",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
         "font-src 'self'",
-        "media-src 'self' blob: https:",
-        "frame-src 'self' https: blob: data:",
-        "connect-src 'self' https:",
+        "media-src 'self' blob:",
+        "frame-src 'self' https://byse.sx https://*.byse.sx https://bysefujedu.com https://*.bysefujedu.com https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
+        "connect-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -463,6 +471,10 @@ const MINT_RATE_WINDOW_MS = 60_000;
 const apiBuckets = new Map<string, { count: number; windowStart: number }>();
 const API_RATE_LIMIT = 120; // all other /api/* endpoints per min per IP
 const API_RATE_WINDOW_MS = 60_000;
+const speedtestBuckets = new Map<string, { count: number; windowStart: number }>();
+const SPEEDTEST_RATE_LIMIT = 20; // /api/speedtest requests per min per IP
+const SPEEDTEST_RATE_WINDOW_MS = 60_000;
+const SPEEDTEST_MAX_BYTES = 10 * 1024 * 1024; // 10 MB payload ceiling
 const RATE_MAX_BUCKETS = 10_000;
 
 function rateLimited(
@@ -565,16 +577,28 @@ function stripTmdbHost(value: unknown): unknown {
 }
 
 function sanitizeManifest(manifest: any): any {
-  if (manifest && Array.isArray(manifest.movies)) {
-    for (const m of manifest.movies) {
-      if (!m) continue;
-      m.poster = stripTmdbHost(m.poster);
-      m.backdrop = stripTmdbHost(m.backdrop);
-      m.tmdbPosterUrl = stripTmdbHost(m.tmdbPosterUrl);
-      m.tmdbBackdropUrl = stripTmdbHost(m.tmdbBackdropUrl);
+  if (!manifest) return manifest;
+
+  const sanitizeValue = (val: any): any => {
+    if (typeof val === "string") {
+      return stripTmdbHost(val);
     }
-  }
-  return manifest;
+    if (Array.isArray(val)) {
+      for (let i = 0; i < val.length; i++) {
+        val[i] = sanitizeValue(val[i]);
+      }
+      return val;
+    }
+    if (val && typeof val === "object") {
+      for (const k of Object.keys(val)) {
+        val[k] = sanitizeValue(val[k]);
+      }
+      return val;
+    }
+    return val;
+  };
+
+  return sanitizeValue(manifest);
 }
 
 
@@ -1480,8 +1504,8 @@ function handleSpeedtest(url: URL): Response {
   else if (sizeParam === "probe" || sizeParam === "ping") totalBytes = 64 * 1024; // 64 KB
   else if (sizeParam) {
     const parsed = parseInt(sizeParam, 10);
-    if (!isNaN(parsed) && parsed > 0 && parsed <= 25 * 1024 * 1024) {
-      totalBytes = parsed;
+    if (!isNaN(parsed) && parsed > 0) {
+      totalBytes = Math.min(parsed, SPEEDTEST_MAX_BYTES);
     }
   }
 

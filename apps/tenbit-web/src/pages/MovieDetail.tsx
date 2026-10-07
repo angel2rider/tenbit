@@ -568,27 +568,29 @@ export default function MovieDetail() {
             animate="animate"
             className="flex flex-col md:flex-row gap-8 md:gap-12"
           >
-          {/* === POSTER with floating depth === */}
+          {/* === POSTER with organic golden halo & depth === */}
           <motion.div
             variants={fadeUp}
             className="flex-shrink-0 mx-auto md:mx-0"
             whileHover={{ y: -6 }}
             transition={{ duration: 0.4, ease: CINEMATIC_EASE }}
           >
-            <div className="relative group">
-              <div className="w-48 sm:w-60 md:w-72 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl will-change-transform"
+            <div className="relative group poster-halo-wrapper">
+              {/* Natural Organic Golden Halo Emitters (Asymmetrical ambient + warm core) */}
+              <div className="poster-halo-ambient" aria-hidden="true" />
+              <div className="poster-halo-core" aria-hidden="true" />
+
+              <div
+                className="w-48 sm:w-60 md:w-72 aspect-[2/3] poster-luxury-frame will-change-transform"
                 style={{
-                  boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent), 0 0 30px rgba(200,148,92,0.05)',
                   transform: 'perspective(1000px) rotateY(0deg)',
-                  transition: 'transform 0.5s ease, box-shadow 0.5s ease',
+                  transition: 'transform 0.5s ease',
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'perspective(1000px) rotateY(-2deg)';
-                  e.currentTarget.style.boxShadow = '0 25px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(200,148,92,0.2), 0 0 40px rgba(200,148,92,0.1)';
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = 'perspective(1000px) rotateY(0deg)';
-                  e.currentTarget.style.boxShadow = '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent), 0 0 30px rgba(200,148,92,0.05)';
                 }}
               >
                 {posterUrl ? (
@@ -601,9 +603,10 @@ export default function MovieDetail() {
                   </div>
                 )}
                 {/* Poster glass reflection */}
-                <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                <div
+                  className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{
-                    background: 'radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255,255,255,0.06) 0%, transparent 60%)',
+                    background: 'radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255,255,255,0.08) 0%, transparent 60%)',
                   }}
                 />
               </div>
@@ -970,8 +973,8 @@ export default function MovieDetail() {
               className="rounded-2xl p-6 sm:p-8"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--theme-text, #f0ede8) 1.5%, transparent)',
-                border: '1px solid rgba(200, 148, 92, 0.04)',
-                boxShadow: '0 0 60px rgba(200, 148, 92, 0.02)',
+                border: '1px solid rgba(212, 175, 55, 0.12)',
+                boxShadow: '0 0 60px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(254, 240, 199, 0.05)',
               }}
             >
               <h3 className="text-sm font-semibold mb-8 tracking-tight flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)' }}>
@@ -1135,7 +1138,7 @@ export default function MovieDetail() {
                               {track.codec.replace(/_.*/, '')}
                             </span>
                             {track.isDefault && (
-                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: 'rgba(200,148,92,0.08)', color: 'rgba(200,148,92,0.4)' }}>
+                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: 'rgba(212,175,55,0.12)', color: 'rgba(212,175,55,0.75)' }}>
                                 Default
                               </span>
                             )}
@@ -1191,9 +1194,9 @@ export default function MovieDetail() {
                         </div>
                         {track.forced && (
                           <span className="text-[7px] font-bold px-1 py-0.5 rounded" style={{
-                            backgroundColor: 'rgba(200, 148, 92, 0.08)',
-                            color: 'rgba(200, 148, 92, 0.4)',
-                            border: '1px solid rgba(200, 148, 92, 0.08)',
+                            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+                            color: 'rgba(212, 175, 55, 0.85)',
+                            border: '1px solid rgba(212, 175, 55, 0.2)',
                           }}>FORCED</span>
                         )}
                         {track.isDefault && !track.forced && (

@@ -312,18 +312,18 @@ export default function Home() {
             onClick={() => paginate(-1)}
             className="hidden sm:flex absolute left-3 sm:left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none opacity-60 hover:opacity-100"
             style={{
-              backgroundColor: 'rgba(12, 10, 9, 0.55)',
+              backgroundColor: 'rgba(12, 10, 9, 0.65)',
               backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(200, 148, 92, 0.25)',
-              color: 'rgba(200, 148, 92, 0.85)',
+              border: '1px solid rgba(212, 175, 55, 0.3)',
+              color: 'rgba(212, 175, 55, 0.95)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.3)';
+              e.currentTarget.style.backgroundColor = 'rgba(212, 175, 55, 0.2)';
               e.currentTarget.style.color = '#ffffff';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.55)';
-              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.85)';
+              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.65)';
+              e.currentTarget.style.color = 'rgba(212, 175, 55, 0.95)';
             }}
             aria-label="Previous featured title"
           >
@@ -350,18 +350,18 @@ export default function Home() {
             onClick={() => paginate(1)}
             className="hidden sm:flex absolute right-3 sm:right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full items-center justify-center transition-all duration-150 hover:scale-110 active:scale-95 group shadow-2xl focus:outline-none opacity-60 hover:opacity-100"
             style={{
-              backgroundColor: 'rgba(12, 10, 9, 0.55)',
+              backgroundColor: 'rgba(12, 10, 9, 0.65)',
               backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(200, 148, 92, 0.25)',
-              color: 'rgba(200, 148, 92, 0.85)',
+              border: '1px solid rgba(212, 175, 55, 0.3)',
+              color: 'rgba(212, 175, 55, 0.95)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(200, 148, 92, 0.3)';
+              e.currentTarget.style.backgroundColor = 'rgba(212, 175, 55, 0.2)';
               e.currentTarget.style.color = '#ffffff';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.55)';
-              e.currentTarget.style.color = 'rgba(200, 148, 92, 0.85)';
+              e.currentTarget.style.backgroundColor = 'rgba(12, 10, 9, 0.65)';
+              e.currentTarget.style.color = 'rgba(212, 175, 55, 0.95)';
             }}
             aria-label="Next featured title"
           >

@@ -981,12 +981,116 @@
 }
 
 /* ============================================================
-   Theme crossfade
-   ============================================================
-   The dark<->light shift is driven entirely by the @property-registered
-   palette variables above, which transition on <html>. Every var() consumer
-   (text, surfaces, gradients, vignette) inherits the interpolated value each
-   frame — one smooth pass instead of the old per-element transition storm
-   that repainted the whole page and stuttered. The subtle stagger on the
-   html transition keeps a hint of layering: background first, text shortly
-   after, vignette last. */
+   Natural Organic Golden Halo for Movie / Show Posters
+   Non-mathematical, warm atmospheric dispersion with living luminescence
+   ============================================================ */
+@keyframes poster-halo-breathe {
+  0%, 100% {
+    transform: scale(1) translate(0px, 0px) rotate(0deg);
+    opacity: 0.75;
+  }
+  33% {
+    transform: scale(1.04, 1.06) translate(4px, -3px) rotate(0.8deg);
+    opacity: 0.92;
+  }
+  66% {
+    transform: scale(0.98, 1.03) translate(-3px, 2px) rotate(-0.6deg);
+    opacity: 0.80;
+  }
+}
+
+@keyframes poster-halo-core-pulse {
+  0%, 100% {
+    transform: scale(1) translate(0px, 0px);
+    opacity: 0.68;
+  }
+  50% {
+    transform: scale(1.05, 1.03) translate(-2px, -2px);
+    opacity: 0.90;
+  }
+}
+
+.poster-halo-wrapper {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Ambient wide atmospheric dispersion */
+.poster-halo-ambient {
+  position: absolute;
+  inset: -38px -32px -48px -32px;
+  border-radius: 2.25rem;
+  background: radial-gradient(
+    ellipse 130% 120% at 48% 44%,
+    rgba(254, 215, 102, 0.28) 0%,
+    rgba(212, 175, 55, 0.22) 28%,
+    rgba(180, 115, 18, 0.14) 52%,
+    rgba(120, 65, 5, 0.05) 72%,
+    transparent 85%
+  );
+  filter: blur(48px);
+  pointer-events: none;
+  z-index: -2;
+  animation: poster-halo-breathe 10s ease-in-out infinite;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s ease;
+  will-change: transform, opacity;
+}
+
+/* Inner golden core luminescence */
+.poster-halo-core {
+  position: absolute;
+  inset: -16px -12px -20px -12px;
+  border-radius: 1.75rem;
+  background: radial-gradient(
+    ellipse 100% 95% at 52% 48%,
+    rgba(255, 238, 168, 0.38) 0%,
+    rgba(222, 164, 43, 0.30) 32%,
+    rgba(179, 121, 22, 0.18) 62%,
+    transparent 82%
+  );
+  filter: blur(24px);
+  pointer-events: none;
+  z-index: -1;
+  animation: poster-halo-core-pulse 7s ease-in-out infinite;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s ease;
+  will-change: transform, opacity;
+}
+
+.poster-halo-wrapper:hover .poster-halo-ambient {
+  opacity: 1;
+  transform: scale(1.08, 1.06);
+  filter: blur(52px);
+}
+
+.poster-halo-wrapper:hover .poster-halo-core {
+  opacity: 0.98;
+  transform: scale(1.06, 1.04);
+  filter: blur(28px);
+}
+
+/* Luxury obsidian & gold frame for the poster */
+.poster-luxury-frame {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #090807;
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  box-shadow:
+    0 25px 60px -10px rgba(0, 0, 0, 0.85),
+    0 10px 25px -5px rgba(0, 0, 0, 0.6),
+    inset 0 1px 1px rgba(254, 240, 199, 0.28),
+    inset 0 0 16px rgba(0, 0, 0, 0.5),
+    0 0 35px rgba(212, 175, 55, 0.14);
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.5s ease;
+}
+
+.poster-luxury-frame:hover {
+  border-color: rgba(254, 226, 140, 0.48);
+  box-shadow:
+    0 35px 80px -15px rgba(0, 0, 0, 0.9),
+    0 15px 35px -5px rgba(0, 0, 0, 0.7),
+    inset 0 1px 2px rgba(255, 255, 255, 0.38),
+    inset 0 0 20px rgba(0, 0, 0, 0.6),
+    0 0 55px rgba(212, 175, 55, 0.28);
+}
+

@@ -185,20 +185,20 @@ export interface StatusResponse {
   auth_required: boolean;
   google_auth: boolean;
   authed: boolean;
-  hf_token_set: boolean;
-  hf_bucket: string;
-  tmdb_configured: boolean;
-  ffprobe_present: boolean;
+  hf_token_set?: boolean;
+  hf_bucket?: string;
+  tmdb_configured?: boolean;
+  ffprobe_present?: boolean;
   ui_built: boolean;
-  manifest: {
+  manifest?: {
     generated_at: string;
     total_movies: number;
     total_shows?: number;
     total_episodes?: number;
     total_size: number;
   } | null;
-  sync: SyncState;
-  overrides_count: number;
+  sync?: SyncState;
+  overrides_count?: number;
 }
 
 export interface TmdbSearchHit {

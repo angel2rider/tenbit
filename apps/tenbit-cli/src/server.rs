@@ -711,14 +711,21 @@ pub struct StatusResponse {
     pub auth_required: bool,
     pub google_auth: bool,
     pub authed: bool,
-    pub hf_token_set: bool,
-    pub hf_bucket: String,
-    pub tmdb_configured: bool,
-    pub ffprobe_present: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hf_token_set: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hf_bucket: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tmdb_configured: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ffprobe_present: Option<bool>,
     pub ui_built: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub manifest: Option<ManifestSummary>,
-    pub sync: SyncState,
-    pub overrides_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sync: Option<SyncState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overrides_count: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1101,7 +1108,8 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
     // Static UI: serve embedded assets with SPA fallback to index.html
     let app = Router::new()
         .nest("/api", api)
-        .fallback(serve_embedded_ui);
+        .fallback(serve_embedded_ui)
+        .layer(axum::middleware::from_fn(security_headers_middleware));
 
     let addr = format!("{}:{}", host, port);
     let listener = tokio::net::TcpListener::bind(&addr)
@@ -1256,6 +1264,33 @@ async fn no_store_middleware(req: axum::extract::Request, next: Next) -> Respons
     resp
 }
 
+/// Attach standard security headers to every response served by the admin server.
+/// Prevents MIME-confusion attacks, disables referrer leaks, blocks clickjacking,
+/// and enforces a strict Content Security Policy with self-hosted fonts.
+async fn security_headers_middleware(req: axum::extract::Request, next: Next) -> Response {
+    let mut resp = next.run(req).await;
+    let headers = resp.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        axum::http::HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        axum::http::HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        header::X_FRAME_OPTIONS,
+        axum::http::HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        axum::http::HeaderValue::from_static(
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self';",
+        ),
+    );
+    resp
+}
+
 // Auth middleware
 // ---------------------------------------------------------------------------
 
@@ -1328,32 +1363,49 @@ async fn status_handler(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
-    let manifest = load_manifest().ok();
-    let overrides = Overrides::load().unwrap_or_default();
-    let sync = state.sync.lock().await.clone();
     let authed = is_authed(&state, &headers).await;
 
-    Json(StatusResponse {
-        version: env!("CARGO_PKG_VERSION"),
-        auth_required: state.token.is_some() || state.google.is_some(),
-        google_auth: state.google.is_some(),
-        authed,
-        hf_token_set: std::env::var("HF_TOKEN").is_ok(),
-        hf_bucket: std::env::var("HF_BUCKET")
-            .unwrap_or_else(|_| "Angelrider/test".to_string()),
-        tmdb_configured: std::env::var("TMDB_API_KEY").is_ok(),
-        ffprobe_present: ffprobe_present(),
-        ui_built: AdminAssets::get("index.html").is_some(),
-        manifest: manifest.as_ref().map(|m| ManifestSummary {
-            generated_at: m.generated_at.clone(),
-            total_movies: m.total_movies,
-            total_shows: m.total_shows,
-            total_episodes: m.total_episodes,
-            total_size: m.total_size,
-        }),
-        sync,
-        overrides_count: overrides.movies.len(),
-    })
+    if authed {
+        let manifest = load_manifest().ok();
+        let overrides = Overrides::load().unwrap_or_default();
+        let sync = state.sync.lock().await.clone();
+
+        Json(StatusResponse {
+            version: env!("CARGO_PKG_VERSION"),
+            auth_required: state.token.is_some() || state.google.is_some(),
+            google_auth: state.google.is_some(),
+            authed: true,
+            hf_token_set: Some(std::env::var("HF_TOKEN").is_ok()),
+            hf_bucket: std::env::var("HF_BUCKET").ok(),
+            tmdb_configured: Some(std::env::var("TMDB_API_KEY").is_ok()),
+            ffprobe_present: Some(ffprobe_present()),
+            ui_built: AdminAssets::get("index.html").is_some(),
+            manifest: manifest.as_ref().map(|m| ManifestSummary {
+                generated_at: m.generated_at.clone(),
+                total_movies: m.total_movies,
+                total_shows: m.total_shows,
+                total_episodes: m.total_episodes,
+                total_size: m.total_size,
+            }),
+            sync: Some(sync),
+            overrides_count: Some(overrides.movies.len()),
+        })
+    } else {
+        Json(StatusResponse {
+            version: env!("CARGO_PKG_VERSION"),
+            auth_required: state.token.is_some() || state.google.is_some(),
+            google_auth: state.google.is_some(),
+            authed: false,
+            hf_token_set: None,
+            hf_bucket: None,
+            tmdb_configured: None,
+            ffprobe_present: None,
+            ui_built: AdminAssets::get("index.html").is_some(),
+            manifest: None,
+            sync: None,
+            overrides_count: None,
+        })
+    }
 }
 
 async fn logs_handler(Query(q): Query<std::collections::HashMap<String, String>>) -> impl IntoResponse {
