@@ -341,21 +341,6 @@ export default function MovieDetail() {
   };
 
   const handleLaunchPlayer = async (scheme: 'vlc' | 'iina' | 'mpv') => {
-    const currentVer = selectedVersion || (movie?.versions && movie.versions[0]) || null;
-    const hasEmbed = Boolean(currentVer?.vidara?.embed_url || currentVer?.byse?.embed_url || movie?.vidara?.embed_url || movie?.byse?.embed_url);
-
-    // If stream is hosted on Vidara/Byse web mirrors, open directly in the luxury web player
-    // to prevent desktop players like IINA/VLC from failing on protected web streams
-    if (hasEmbed) {
-      if ((currentVer?.vidara?.embed_url || movie?.vidara?.embed_url) && (currentVer?.byse?.embed_url || movie?.byse?.embed_url)) {
-        setShowServerChoiceModal(true);
-      } else {
-        setWebPlayerSource((currentVer?.vidara?.embed_url || movie?.vidara?.embed_url) ? 'vidara' : 'byse');
-        setShowWebPlayer(true);
-      }
-      return;
-    }
-
     const fullUrl = await resolveCurrentStreamUrl();
     if (scheme === 'iina') {
       window.location.href = `iina://weblink?url=${encodeURIComponent(fullUrl)}`;
@@ -835,13 +820,34 @@ export default function MovieDetail() {
               transition={{ delay: 0.75, duration: 0.6 }}
               className="flex flex-col gap-4 mb-10"
             >
-              {/* Primary Actions: Watch Movie & Copy Link */}
+              {/* Copy Stream URL — the main action */}
+              <div className="flex flex-wrap gap-3">
+                <GoldButton
+                  onClick={handleCopyStreamUrl}
+                  className="rounded-2xl"
+                  innerClassName="px-7 sm:px-8 py-3.5 sm:py-4"
+                >
+                  <svg className="w-5 sm:w-6 h-5 sm:h-6 relative z-10 transition-transform duration-300 group-hover:scale-110 text-[#dea42b] drop-shadow-[0_0_8px_rgba(222,164,43,0.5)]" fill="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                  </svg>
+                  <span className="flex flex-col items-start relative z-10">
+                    <span className="text-base sm:text-lg font-bold tracking-tight text-[#f7f5f0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{copied ? 'Copied!' : 'Copy Stream URL'}</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-widest text-[#dea42b]/80">
+                      Paste in any player
+                    </span>
+                  </span>
+                </GoldButton>
+              </div>
+
+              {/* Watch in Browser */}
               {(() => {
                 const currentVer = selectedVersion || (movie.versions && movie.versions[0]) || null;
                 const byseEmbed = currentVer?.byse?.embed_url ?? currentVer?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url ?? null;
                 const vidaraEmbed = currentVer?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null;
                 const hasByse = Boolean(byseEmbed);
                 const hasVidara = Boolean(vidaraEmbed);
+
+                if (!hasVidara && !hasByse) return null;
 
                 const handleWatchClick = () => {
                   if (hasVidara && hasByse) {
@@ -860,47 +866,25 @@ export default function MovieDetail() {
 
                 return (
                   <div className="flex flex-wrap items-center gap-3">
-                    <GoldButton
+                    <button
                       onClick={handleWatchClick}
-                      className="rounded-2xl"
-                      innerClassName="px-7 sm:px-8 py-3.5 sm:py-4"
+                      className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
                     >
-                      <svg className="w-5 sm:w-6 h-5 sm:h-6 relative z-10 transition-transform duration-300 group-hover:scale-110 text-[#dea42b] drop-shadow-[0_0_8px_rgba(222,164,43,0.5)]" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M8 5v14l11-7z" />
+                      <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      <span className="flex flex-col items-start relative z-10">
-                        <span className="text-base sm:text-lg font-bold tracking-tight text-[#f7f5f0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                          Watch Movie
-                        </span>
-                        <span className="text-[10px] font-semibold uppercase tracking-widest text-[#dea42b]/80">
+                      <span className="flex flex-col items-start">
+                        <span className="font-bold tracking-tight text-white">Watch in Browser</span>
+                        <span className="text-[10px] font-medium uppercase tracking-widest text-white/50">
                           {hasVidara && hasByse
-                            ? 'Vidara & Byse Mirrors'
-                            : (hasVidara ? 'Vidara 4K/1080p' : 'Instant Player')}
+                            ? 'Vidara & Byse Available'
+                            : (hasVidara || hasByse)
+                            ? 'Encoded Preview'
+                            : 'Preview'}
                         </span>
                       </span>
-                    </GoldButton>
-
-                    <button
-                      onClick={handleCopyStreamUrl}
-                      className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl flex items-center gap-2.5 cursor-pointer transition-all"
-                    >
-                      {copied ? (
-                        <>
-                          <svg className="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                          </svg>
-                          <span className="font-bold tracking-tight text-emerald-400">Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <svg className="w-5 h-5 text-[#d4af37] transition-transform duration-300 group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                          </svg>
-                          <span className="font-bold tracking-tight text-white">Copy Link</span>
-                        </>
-                      )}
                     </button>
-
                     {hasVidara && hasByse && (
                       <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-[#f0ede8]/70 font-mono">
                         <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">

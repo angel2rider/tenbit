@@ -744,19 +744,12 @@ export default function ShowDetail() {
                       <svg className="w-3.5 h-3.5 relative z-10 text-[#dea42b]" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z" />
                       </svg>
-                      <span className="relative z-10 text-xs font-bold text-[#f7f5f0]">Watch Episode</span>
+                      <span className="relative z-10 text-xs font-bold text-[#f7f5f0]">{ep.vidmoly?.canplay || ep.byse?.canplay || ep.vidara?.canplay ? 'Watch Preview' : 'Watch'}</span>
                     </GoldButton>
 
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => {
-                          const hasEmbed = Boolean(ep.vidara?.embed_url || ep.byse?.embed_url || ep.vidmoly?.embed_url || ep.versions?.some(v => v.vidara?.embed_url || v.byse?.embed_url));
-                          if (hasEmbed) {
-                            handlePlayEpisode(ep, selectedVersionId ?? undefined);
-                            return;
-                          }
-                          handleVlcPlaylist(ep);
-                        }}
+                        onClick={() => handleVlcPlaylist(ep)}
                         title="Open in VLC"
                         className="apple-glass-capsule text-xs font-mono text-white/70"
                       >
@@ -765,11 +758,6 @@ export default function ShowDetail() {
                       <button
                         onClick={() => {
                           const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
-                          const hasEmbed = Boolean(ep.vidara?.embed_url || ep.byse?.embed_url || ep.vidmoly?.embed_url || ep.versions?.some(v => v.vidara?.embed_url || v.byse?.embed_url));
-                          if (hasEmbed) {
-                            handlePlayEpisode(ep, selectedVersionId ?? undefined);
-                            return;
-                          }
                           fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then((url) => {
                             const target = url || getDirectEpisodeStreamUrl(vStream || ep.stream);
                             const fullUrl = target.startsWith('http') ? target : `${window.location.origin}${target}`;
