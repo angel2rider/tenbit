@@ -203,4 +203,49 @@ export function formatBitrate(bps: number): string {
   return `${bps} bps`;
 }
 
+/**
+ * Universal clipboard copy supporting both modern secure contexts (HTTPS/localhost)
+ * and non-secure contexts (plain HTTP IP addresses like http://140.245.223.105).
+ */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (!text) return false;
+
+  // 1. Modern Clipboard API in secure contexts
+  if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to textarea fallback
+    }
+  }
+
+  // 2. Fallback for plain HTTP / IP address contexts
+  try {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.top = '0';
+    textArea.style.left = '0';
+    textArea.style.width = '2em';
+    textArea.style.height = '2em';
+    textArea.style.padding = '0';
+    textArea.style.border = 'none';
+    textArea.style.outline = 'none';
+    textArea.style.boxShadow = 'none';
+    textArea.style.background = 'transparent';
+    textArea.setAttribute('readonly', '');
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    return successful;
+  } catch (err) {
+    console.error('[COPY] Clipboard copy failed:', err);
+    return false;
+  }
+}
+
+
 

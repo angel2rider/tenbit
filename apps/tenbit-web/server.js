@@ -765,6 +765,31 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      // Check Vidara and Byse encode entries before falling back to bucket
+      const vidaraEntry = getEncodeEntry(catalog.vidara, targetPath);
+      if (vidaraEntry?.embed_url) {
+        res.writeHead(302, {
+          Location: vidaraEntry.embed_url,
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-cache',
+          ...SECURITY_HEADERS,
+        });
+        res.end();
+        return;
+      }
+
+      const byseEntry = getEncodeEntry(catalog.byse, targetPath);
+      if (byseEntry?.embed_url) {
+        res.writeHead(302, {
+          Location: byseEntry.embed_url,
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-cache',
+          ...SECURITY_HEADERS,
+        });
+        res.end();
+        return;
+      }
+
       // Direct bucket fallback redirect
       const fallbackUrl = bucketUrl(targetPath);
       res.writeHead(302, {
