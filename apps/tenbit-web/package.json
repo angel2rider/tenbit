@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -n fe,api -c cyan,yellow \"vite\" \"wrangler dev --port 8787 --local\"",
     "build": "vite build",
+    "start": "node server.js",
     "preview": "concurrently -n api,fe -c yellow,cyan \"wrangler dev --port 8787 --local\" \"vite preview\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",
