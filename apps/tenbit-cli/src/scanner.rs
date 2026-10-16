@@ -120,7 +120,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     let hf_token = std::env::var("HF_TOKEN")
         .context("HF_TOKEN environment variable not set")?;
     let hf_bucket = std::env::var("HF_BUCKET")
-        .unwrap_or_else(|_| "Angelrider/test".to_string());
+        .unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string());
     let tmdb_key = std::env::var("TMDB_API_KEY").ok();
 
     // Initialize clients (Arc for sharing across concurrent tasks)
@@ -986,7 +986,7 @@ pub async fn run_trailer_list() -> Result<(), anyhow::Error> {
     let hf_token = std::env::var("HF_TOKEN")
         .context("HF_TOKEN environment variable not set")?;
     let hf_bucket = std::env::var("HF_BUCKET")
-        .unwrap_or_else(|_| "Angelrider/test".to_string());
+        .unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string());
 
     let hf = HfClient::new(&hf_token, &hf_bucket)?;
     let files = hf.list_files().await?;

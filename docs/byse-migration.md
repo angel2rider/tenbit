@@ -17,7 +17,7 @@ TenBit is migrating its browser-streaming backend from **Vidmoly** to **Byse** (
 ```
                           ┌──────────────────────────┐
                           │  Hugging Face Bucket     │
-                          │  (Angelrider/test)       │
+                          │  (sacreblue/tenbit-bkp)  │
                           └─────────────┬────────────┘
                                         │ (Byte-range streams)
                                         ▼

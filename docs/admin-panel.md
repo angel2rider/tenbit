@@ -82,7 +82,7 @@ cargo build --release
 ```bash
 cd apps/tenbit-cli
 HF_TOKEN=... \
-HF_BUCKET=Angelrider/test \
+HF_BUCKET=sacreblue/tenbit-bkp \
 TMDB_API_KEY=... \
 TENBIT_ADMIN_TOKEN=your-secret-token \
 ./target/release/tenbit serve --host 127.0.0.1 --port 8788

@@ -13,7 +13,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | Var | Value | Used by |
 |---|---|---|
 | `HF_TOKEN` | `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` | CLI, Worker, sync.sh, VPS |
-| `HF_BUCKET` | `Angelrider/test` | CLI, Worker, sync.sh, VPS |
+| `HF_BUCKET` | `sacreblue/tenbit-bkp` | CLI, Worker, sync.sh, VPS |
 | `TMDB_API_KEY` | `d67b9d3c45a34b9aee9a231b6b87a8db` | CLI (enrichment), Worker |
 | `TMDB_READ_ACCESS_TOKEN` | (see `.env`/history) | CLI TMDb API auth |
 | `CF_API_TOKEN` | `cfut_rpuQf9FgFsyeYeehyIbRJ3WxqCyj4euYVrZcEeun29c4aed5` | CLI KV push |
@@ -41,7 +41,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 
 | Service | Account/URL | Limits / notes |
 |---|---|---|
-| Hugging Face bucket | `Angelrider/test` | free-tier storage; media proxied via Worker |
+| Hugging Face bucket | `sacreblue/tenbit-bkp` | free-tier storage; media proxied via Worker |
 | TMDb | api.themoviedb.org | free key; used for posters/backdrops/metadata |
 | Vidmoly | vidmoly.me (API key above) | **50 API requests/day** — cache everything; encodes take days; files > ~10GB often fail remote upload |
 | Gemini | generativelanguage.googleapis.com | optional AI pass for the filename analyzer; rate limits apply |
@@ -55,7 +55,7 @@ Set these when running `cargo run` / the release binary directly:
 
 ```
 HF_TOKEN=...                 # required — HF bucket access
-HF_BUCKET=Angelrider/test    # required — bucket name
+HF_BUCKET=sacreblue/tenbit-bkp    # required — bucket name
 TMDB_API_KEY=...             # enrichment (recommended)
 TENBIT_ADMIN_TOKEN=...       # serve only — bearer token for the panel
 TENBIT_WORKER_URL=...        # serve — worker base for dl links

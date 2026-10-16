@@ -30,10 +30,12 @@ LAUNCH_DIR="$HOME/Library/LaunchAgents"
 SERVE_PLIST="$LAUNCH_DIR/com.tenbit.serve.plist"
 mkdir -p "$LOG_DIR"
 
-# ── credentials (hardcoded — matches sync.sh / the VPS .env) ───────────────
-HF_TOKEN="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"
-HF_BUCKET="Angelrider/test"
-TMDB_API_KEY="d67b9d3c45a34b9aee9a231b6b87a8db"
+# ── credentials (loads from .env if present) ──────────────────────────────
+if [ -f "$ROOT_DIR/.env" ]; then
+  set -a && source "$ROOT_DIR/.env" && set +a
+fi
+HF_BUCKET="${HF_BUCKET:-sacreblue/tenbit-bkp}"
+TMDB_API_KEY="${TMDB_API_KEY:-d67b9d3c45a34b9aee9a231b6b87a8db}"
 CF_API_TOKEN="cfut_rpuQf9FgFsyeYeehyIbRJ3WxqCyj4euYVrZcEeun29c4aed5"
 CF_ACCOUNT_ID="cc4668baab24a44ebe315a3807279d15"
 CF_KV_NAMESPACE_ID="5014c9be679146ce8e0d333eb2feb61a"

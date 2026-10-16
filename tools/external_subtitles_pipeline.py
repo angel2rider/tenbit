@@ -35,7 +35,7 @@ for p in ["/opt/tenbit/.env", ".env", "state/.env"]:
     load_env_file(p)
 
 HF_TOKEN = os.environ.get("HF_TOKEN")
-HF_BUCKET = os.environ.get("HF_BUCKET", "Angelrider/test")
+HF_BUCKET = os.environ.get("HF_BUCKET", "sacreblue/tenbit-bkp")
 BYSE_API_KEY = os.environ.get("BYSE_API_KEY")
 VIDARA_API_KEY = os.environ.get("VIDARA_API_KEY")
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "d67b9d3c45a34b9aee9a231b6b87a8db")

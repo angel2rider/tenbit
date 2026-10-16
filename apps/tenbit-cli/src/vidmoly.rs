@@ -36,7 +36,7 @@
 //! Env vars:
 //! - `VIDMOLY_API_KEY` (required) — the vidmoly API key
 //! - `HF_BUCKET` (optional) — bucket for upload source URLs (defaults to
-//!   `Angelrider/test`); the direct HF resolve URL is handed to vidmoly
+//!   `sacreblue/tenbit-bkp`); the direct HF resolve URL is handed to vidmoly
 
 use anyhow::{Context, Result};
 use chrono::Utc;

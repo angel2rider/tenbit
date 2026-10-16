@@ -44,7 +44,7 @@ pub const STATE_FILES: [&str; 6] = [
 ];
 
 fn bucket() -> String {
-    std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string())
+    std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string())
 }
 
 /// Pull the latest shared state from the bucket into the current directory.

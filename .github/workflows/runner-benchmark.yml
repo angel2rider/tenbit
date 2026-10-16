@@ -55,7 +55,7 @@ jobs:
           RUNNER_OS_NAME: ${{ matrix.os }}
           PYTHONIOENCODING: utf-8
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_BUCKET: ${{ secrets.HF_BUCKET || 'Angelrider/test' }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET || 'sacreblue/tenbit-bkp' }}
           HF_TEST_FILE: 'Drishyam.2.Hindi.2022.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.mkv'
           ARIA_TEST_URL: 'https://speed.cloudflare.com/__down?bytes=1073741824'
         run: |

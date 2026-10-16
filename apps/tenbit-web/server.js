@@ -49,7 +49,7 @@ loadEnvFile(path.join(DATA_DIR, '.env'));
 loadEnvFile(path.join(__dirname, '.env'));
 
 const HF_TOKEN = process.env.HF_TOKEN || '';
-const HF_BUCKET = process.env.HF_BUCKET || 'Angelrider/test';
+const HF_BUCKET = process.env.HF_BUCKET || 'sacreblue/tenbit-bkp';
 const STREAM_SIGNING_SECRET = process.env.STREAM_SIGNING_SECRET || '';
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '';
 const HF_API_BASE = 'https://huggingface.co';

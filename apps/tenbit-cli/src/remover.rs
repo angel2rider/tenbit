@@ -31,7 +31,7 @@ pub struct RemoveResult {
 }
 
 fn bucket() -> String {
-    std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string())
+    std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string())
 }
 
 /// Delete a file or folder from the Hugging Face bucket using the `hf` CLI.

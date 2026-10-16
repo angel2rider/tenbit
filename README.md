@@ -57,7 +57,7 @@ commands, and hard-won gotchas:
 | tenbit-cli | Rust | Mac (launchd) + Oracle VPS (systemd) | — |
 | tenbit serve (admin panel) | Rust + React | Mac / VPS | 8788 |
 | tenbit-web (public site) | Cloudflare Worker + React | Cloudflare edge | — |
-| Hugging Face bucket | HF storage | HF | `Angelrider/test` |
+| Hugging Face bucket | HF storage | HF | `sacreblue/tenbit-bkp` |
 
 ## Feature highlights
 

@@ -33,8 +33,8 @@ migrations_dir = "migrations"
 
 # Environment variables
 [vars]
-HF_TOKEN = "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"
-HF_BUCKET = "Angelrider/test"
+HF_TOKEN = ""
+HF_BUCKET = "sacreblue/tenbit-bkp"
 TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
 # HMAC secret for signed stream URLs (/api/dl & /api/stream). When set, every
 # stream request needs a per-path signature issued by /api/stream-url (or the

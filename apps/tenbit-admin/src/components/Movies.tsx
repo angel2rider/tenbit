@@ -438,7 +438,7 @@ export default function Movies({
               <span className="text-xs leading-tight text-warm-subtle">
                 <strong className="text-warm">Also delete media files from Hugging Face storage</strong>
                 <br />
-                Permanently removes the video files from bucket <code className="text-accent-light">Angelrider/test</code>.
+                Permanently removes the video files from bucket <code className="text-accent-light">sacreblue/tenbit-bkp</code>.
               </span>
             </label>
 

@@ -827,7 +827,7 @@ def main():
     args = parser.parse_args()
 
     token = os.environ.get("HF_TOKEN")
-    bucket = os.environ.get("HF_BUCKET", "Angelrider/test")
+    bucket = os.environ.get("HF_BUCKET", "sacreblue/tenbit-bkp")
 
     if not token:
         print("[ERROR] HF_TOKEN environment variable is not set!", flush=True)

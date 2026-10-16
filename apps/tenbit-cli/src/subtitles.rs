@@ -390,7 +390,7 @@ pub async fn upload_batch_to_hf_bucket(items: &[(std::path::PathBuf, String)]) -
         return Ok(());
     }
 
-    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string());
     let token = std::env::var("HF_TOKEN").context("HF_TOKEN environment variable not set")?;
 
     let payload = serde_json::json!({
@@ -444,7 +444,7 @@ pub async fn upload_file_to_hf_bucket(local_path: &Path, hf_dest_rel_path: &str)
         return Ok(());
     }
 
-    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string());
     let token = std::env::var("HF_TOKEN").context("HF_TOKEN environment variable not set")?;
     let dest_uri = format!("hf://buckets/{}/{}", bucket, hf_dest_rel_path);
 

@@ -150,7 +150,7 @@ pub async fn run_trailer_fetch(
     );
 
     // 4. Upload via the hf CLI to trailers/{slug}.mp4.
-    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string());
     let dest = format!("hf://buckets/{}/trailers/{}.mp4", bucket, slug);
     println!("  {} Uploading to {}{}", "↑".bright_cyan(), dest.bright_white(), " …".bright_black());
     let mut hf_cmd = tokio::process::Command::new("hf");

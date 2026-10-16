@@ -259,7 +259,7 @@ def benchmark_hf_cli(test_dir: Path, bucket: str, remote_file: str, token: str):
 
 def main():
     runner_os = os.environ.get("RUNNER_OS_NAME", platform.system())
-    bucket = os.environ.get("HF_BUCKET", "Angelrider/test")
+    bucket = os.environ.get("HF_BUCKET", "sacreblue/tenbit-bkp")
     remote_file = os.environ.get("HF_TEST_FILE", "Drishyam.2.Hindi.2022.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.mkv")
     hf_token = os.environ.get("HF_TOKEN", "")
     cf_url = os.environ.get("ARIA_TEST_URL", "https://speed.cloudflare.com/__down?bytes=1073741824")

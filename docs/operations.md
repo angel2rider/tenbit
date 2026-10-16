@@ -64,7 +64,7 @@ no key or a failed call just leaves the movie unmatched.
 
 ```bash
 cd apps/tenbit-cli
-HF_TOKEN=... HF_BUCKET=Angelrider/test TMDB_API_KEY=... cargo run -- <cmd>
+HF_TOKEN=... HF_BUCKET=sacreblue/tenbit-bkp TMDB_API_KEY=... cargo run -- <cmd>
 ```
 
 | Command | What it does |

@@ -11,28 +11,11 @@ permissions:
 
 jobs:
   backup-and-health:
-    name: VPS Health Check, State Redundancy & Bucket Mirror
+    name: VPS Health Check & State Redundancy
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Hugging Face CLI
-        run: |
-          pip install --upgrade huggingface_hub
-
-      - name: Mirror Primary HF Bucket to Backup Bucket
-        env:
-          HF_TOKEN: ${{ secrets.HF_BACKUP_TOKEN }}
-        run: |
-          echo "Mirroring Angelrider/test to sacreblue/tenbit-bkp..."
-          hf cp hf://buckets/Angelrider/test hf://buckets/sacreblue/tenbit-bkp/
-          echo "Bucket mirror completed successfully."
 
       - name: Connect to VPS & Download State Files
         env:

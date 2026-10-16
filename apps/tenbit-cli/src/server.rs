@@ -2639,7 +2639,7 @@ async fn trailers_assign_handler(Json(req): Json<AssignTrailerRequest>) -> Respo
 
 async fn list_bucket_trailers() -> Result<Vec<String>> {
     let token = std::env::var("HF_TOKEN").context("HF_TOKEN not set")?;
-    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "Angelrider/test".to_string());
+    let bucket = std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string());
     let client = crate::hf::HfClient::new(&token, &bucket)?;
     let files = client.list_files().await?;
     Ok(crate::hf::list_trailer_files(&files))

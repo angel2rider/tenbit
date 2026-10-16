@@ -39,7 +39,7 @@ interface ManifestData {
 }
 
 const HF_API_BASE = "https://huggingface.co";
-const DEFAULT_BUCKET = "Angelrider/test";
+const DEFAULT_BUCKET = "sacreblue/tenbit-bkp";
 const MANIFEST_KV_KEY = "manifest";
 
 // In-memory cache for the bucket's trailers/ listing, so trailer resolution
