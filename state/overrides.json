@@ -1,14 +1,35 @@
 {
   "version": 1,
   "movies": {
-    "American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv": {
-      "trailer": "trailers/american-psycho.mp4"
+    "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv": {
+      "trailer": "trailers/the-terminator.mp4"
     },
-    "The Social Network 2010 UHD 2160p 10bit BluRay DV HDR HEVC [Hindi DDP 5.1 + English TrueHD 7.1] x265 W4NK3R-XDMovies.mkv": {
-      "trailer": "trailers/the-social-network.mp4"
+    "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv": {
+      "title": "Dhurandhar",
+      "year": 2025,
+      "tmdbId": 1291608,
+      "overview": "In the early 2000s, an undercover operative infiltrates Karachi's underworld, breaking into its inner circle to dismantle a violent nexus from within.",
+      "genres": [
+        "Action",
+        "Crime",
+        "Thriller"
+      ],
+      "rating": 7.3,
+      "poster": "https://image.tmdb.org/t/p/w500/8FHOtUpNIk5ZPEay2N2EY5lrxkv.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/snYOXem8pUGOffnLbbGq4aB1pg4.jpg",
+      "badges": [
+        "1080p",
+        "4K",
+        "H264",
+        "HEVC"
+      ],
+      "contentRating": "NR"
     },
     "Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv": {
       "trailer": "trailers/dune.mp4"
+    },
+    "American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv": {
+      "trailer": "trailers/american-psycho.mp4"
     },
     "movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv": {
       "title": "Nobody",
@@ -31,22 +52,6 @@
       ],
       "contentRating": "R"
     },
-    "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv": {
-      "title": "#Home",
-      "year": 2021,
-      "tmdbId": 859987,
-      "overview": "The humble, technology-challenged Oliver Twist struggles to keep close with his sons as they grow up and become active on social media.",
-      "genres": [
-        "Drama",
-        "Family"
-      ],
-      "rating": 7.817,
-      "poster": "https://image.tmdb.org/t/p/w500/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg",
-      "backdrop": "https://image.tmdb.org/t/p/w1280/4pmn9WZgoFzXvC9eLEyA5BfMMhr.jpg"
-    },
-    "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv": {
-      "trailer": "trailers/the-terminator.mp4"
-    },
     "(Movies4u.Foo).Jawan.2023.1080p.Multi.Audio.EXT-CUT.WEB-DL.ESub.mkv": {
       "title": "Jawan",
       "year": 2023,
@@ -59,6 +64,22 @@
       "rating": 7.05,
       "poster": "https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg",
       "backdrop": "https://image.tmdb.org/t/p/w1280/5LtSjMNw6j3LkG29Oa4O0iY5U8.jpg"
+    },
+    "The Social Network 2010 UHD 2160p 10bit BluRay DV HDR HEVC [Hindi DDP 5.1 + English TrueHD 7.1] x265 W4NK3R-XDMovies.mkv": {
+      "trailer": "trailers/the-social-network.mp4"
+    },
+    "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv": {
+      "title": "#Home",
+      "year": 2021,
+      "tmdbId": 859987,
+      "overview": "The humble, technology-challenged Oliver Twist struggles to keep close with his sons as they grow up and become active on social media.",
+      "genres": [
+        "Drama",
+        "Family"
+      ],
+      "rating": 7.817,
+      "poster": "https://image.tmdb.org/t/p/w500/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/4pmn9WZgoFzXvC9eLEyA5BfMMhr.jpg"
     }
   },
   "shows": {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-11-06T17:58:19.036222384+00:00",
+  "generated_at": "2026-11-06T18:00:46.341902296+00:00",
   "total_movies": 68,
   "total_shows": 9,
   "total_episodes": 682,
@@ -2162,6 +2162,224 @@
           "badges": [
             "720p",
             "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv",
+      "title": "Dhurandhar",
+      "year": 2025,
+      "duration": 12340,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 7010147,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "matroska,webm",
+      "fileSize": 10813292623,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "eac3",
+          "language": "hin",
+          "channels": 6,
+          "bitrate": 768000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "eac3",
+          "language": "tam",
+          "channels": 6,
+          "bitrate": 640000,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "eac3",
+          "language": "tel",
+          "channels": 6,
+          "bitrate": 640000,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [
+        {
+          "index": 0,
+          "language": "hin",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        },
+        {
+          "index": 1,
+          "language": "hin",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        },
+        {
+          "index": 2,
+          "language": "eng",
+          "codec": "subrip",
+          "isDefault": false,
+          "forced": false
+        }
+      ],
+      "stream": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv",
+      "trailer": null,
+      "poster": "https://image.tmdb.org/t/p/w500/8FHOtUpNIk5ZPEay2N2EY5lrxkv.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/snYOXem8pUGOffnLbbGq4aB1pg4.jpg",
+      "tmdbId": 1291608,
+      "overview": "In the early 2000s, an undercover operative infiltrates Karachi's underworld, breaking into its inner circle to dismantle a violent nexus from within.",
+      "genres": [
+        "Action",
+        "Crime",
+        "Thriller"
+      ],
+      "rating": 7.3,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/8FHOtUpNIk5ZPEay2N2EY5lrxkv.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/snYOXem8pUGOffnLbbGq4aB1pg4.jpg",
+      "contentRating": "NR",
+      "badges": [
+        "1080p",
+        "4K",
+        "H264",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "1080p-f756",
+          "label": "1080p SDR",
+          "stream": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 7010147,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 10813292623,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 768000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "hin",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "hin",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 2,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        },
+        {
+          "id": "2160p-b2bd",
+          "label": "4K SDR",
+          "stream": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.2160p.NF.WEB-DL.DDP5.1.Atmos.H.265-XDMovies.com.mkv",
+          "resolution": "3840x2160",
+          "codec": "hevc",
+          "bitrate": 17176116,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 26494502591,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 6,
+              "bitrate": 768000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "eac3",
+              "language": "tam",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "eac3",
+              "language": "tel",
+              "channels": 6,
+              "bitrate": 640000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [
+            {
+              "index": 0,
+              "language": "hin",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 1,
+              "language": "hin",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            },
+            {
+              "index": 2,
+              "language": "eng",
+              "codec": "subrip",
+              "isDefault": false,
+              "forced": false
+            }
+          ],
+          "badges": [
+            "4K",
+            "HEVC"
           ]
         }
       ]
@@ -8905,219 +9123,6 @@
           ],
           "badges": [
             "1080p",
-            "HEVC"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv",
-      "title": "Movies/Dhurandhar Raw and Undekha",
-      "year": 0,
-      "duration": 12340,
-      "resolution": "1920x1080",
-      "codec": "h264",
-      "bitrate": 7010147,
-      "fps": 0.0,
-      "hdr": false,
-      "dolbyVision": false,
-      "container": "matroska,webm",
-      "fileSize": 10813292623,
-      "audioTracks": [
-        {
-          "index": 0,
-          "codec": "eac3",
-          "language": "hin",
-          "channels": 6,
-          "bitrate": 768000,
-          "isDefault": true
-        },
-        {
-          "index": 1,
-          "codec": "eac3",
-          "language": "tam",
-          "channels": 6,
-          "bitrate": 640000,
-          "isDefault": false
-        },
-        {
-          "index": 2,
-          "codec": "eac3",
-          "language": "tel",
-          "channels": 6,
-          "bitrate": 640000,
-          "isDefault": false
-        }
-      ],
-      "subtitleTracks": [
-        {
-          "index": 0,
-          "language": "hin",
-          "codec": "subrip",
-          "isDefault": false,
-          "forced": false
-        },
-        {
-          "index": 1,
-          "language": "hin",
-          "codec": "subrip",
-          "isDefault": false,
-          "forced": false
-        },
-        {
-          "index": 2,
-          "language": "eng",
-          "codec": "subrip",
-          "isDefault": false,
-          "forced": false
-        }
-      ],
-      "stream": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv",
-      "trailer": null,
-      "poster": null,
-      "backdrop": null,
-      "tmdbId": null,
-      "overview": null,
-      "genres": null,
-      "rating": null,
-      "tmdbPosterUrl": null,
-      "tmdbBackdropUrl": null,
-      "badges": [
-        "1080p",
-        "4K",
-        "H264",
-        "HEVC"
-      ],
-      "versions": [
-        {
-          "id": "1080p-f756",
-          "label": "1080p SDR",
-          "stream": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv",
-          "resolution": "1920x1080",
-          "codec": "h264",
-          "bitrate": 7010147,
-          "fps": 24.0,
-          "hdr": false,
-          "dolbyVision": false,
-          "container": "matroska,webm",
-          "fileSize": 10813292623,
-          "audioTracks": [
-            {
-              "index": 0,
-              "codec": "eac3",
-              "language": "hin",
-              "channels": 6,
-              "bitrate": 768000,
-              "isDefault": true
-            },
-            {
-              "index": 1,
-              "codec": "eac3",
-              "language": "tam",
-              "channels": 6,
-              "bitrate": 640000,
-              "isDefault": false
-            },
-            {
-              "index": 2,
-              "codec": "eac3",
-              "language": "tel",
-              "channels": 6,
-              "bitrate": 640000,
-              "isDefault": false
-            }
-          ],
-          "subtitleTracks": [
-            {
-              "index": 0,
-              "language": "hin",
-              "codec": "subrip",
-              "isDefault": false,
-              "forced": false
-            },
-            {
-              "index": 1,
-              "language": "hin",
-              "codec": "subrip",
-              "isDefault": false,
-              "forced": false
-            },
-            {
-              "index": 2,
-              "language": "eng",
-              "codec": "subrip",
-              "isDefault": false,
-              "forced": false
-            }
-          ],
-          "badges": [
-            "1080p",
-            "H264"
-          ]
-        },
-        {
-          "id": "2160p-b2bd",
-          "label": "4K SDR",
-          "stream": "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.2160p.NF.WEB-DL.DDP5.1.Atmos.H.265-XDMovies.com.mkv",
-          "resolution": "3840x2160",
-          "codec": "hevc",
-          "bitrate": 17176116,
-          "fps": 24.0,
-          "hdr": false,
-          "dolbyVision": false,
-          "container": "matroska,webm",
-          "fileSize": 26494502591,
-          "audioTracks": [
-            {
-              "index": 0,
-              "codec": "eac3",
-              "language": "hin",
-              "channels": 6,
-              "bitrate": 768000,
-              "isDefault": true
-            },
-            {
-              "index": 1,
-              "codec": "eac3",
-              "language": "tam",
-              "channels": 6,
-              "bitrate": 640000,
-              "isDefault": false
-            },
-            {
-              "index": 2,
-              "codec": "eac3",
-              "language": "tel",
-              "channels": 6,
-              "bitrate": 640000,
-              "isDefault": false
-            }
-          ],
-          "subtitleTracks": [
-            {
-              "index": 0,
-              "language": "hin",
-              "codec": "subrip",
-              "isDefault": false,
-              "forced": false
-            },
-            {
-              "index": 1,
-              "language": "hin",
-              "codec": "subrip",
-              "isDefault": false,
-              "forced": false
-            },
-            {
-              "index": 2,
-              "language": "eng",
-              "codec": "subrip",
-              "isDefault": false,
-              "forced": false
-            }
-          ],
-          "badges": [
-            "4K",
             "HEVC"
           ]
         }
