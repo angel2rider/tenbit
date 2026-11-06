@@ -198,9 +198,12 @@ def cleanup_temp_dirs():
         if p.exists():
             shutil.rmtree(p, ignore_errors=True)
     # Purge Hugging Face cache so upload chunks do not accumulate across items
-    for cache_dir in [Path.home() / ".cache" / "huggingface", Path("/root/.cache/huggingface")]:
+    try:
+        cache_dir = Path.home() / ".cache" / "huggingface"
         if cache_dir.exists():
             shutil.rmtree(cache_dir, ignore_errors=True)
+    except Exception:
+        pass
 
 
 def check_file_exists_in_hf(remote_path: str, bucket: str, token: str) -> bool:
