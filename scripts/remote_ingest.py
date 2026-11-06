@@ -177,12 +177,64 @@ def print_disk_space():
     except Exception:
         pass
 
+def cleanup_runner_system_disk():
+    """Aggressively free up runner disk space if running in GitHub Actions Linux environment."""
+    if os.environ.get("GITHUB_ACTIONS") == "true" and sys.platform.startswith("linux"):
+        try:
+            print("[CLEANUP] Reclaiming maximum runner disk space...", flush=True)
+            subprocess.run(
+                "sudo systemctl stop docker.socket docker.service 2>/dev/null || true; "
+                "sudo rm -rf /var/lib/docker /opt/hostedtoolcache /usr/share/dotnet /usr/local/lib/android "
+                "/usr/local/share/boost /usr/share/swift /usr/lib/jvm /usr/local/share/powershell 2>/dev/null || true",
+                shell=True
+            )
+        except Exception:
+            pass
+
 def cleanup_temp_dirs():
     """Remove any temporary folders to ensure runner SSD remains completely clean."""
     for d in ["/tmp/stream_extract", "/tmp/aria2_downloads", "/tmp/archive_extracted"]:
         p = Path(d)
         if p.exists():
             shutil.rmtree(p, ignore_errors=True)
+    # Purge Hugging Face cache so upload chunks do not accumulate across items
+    for cache_dir in [Path.home() / ".cache" / "huggingface", Path("/root/.cache/huggingface")]:
+        if cache_dir.exists():
+            shutil.rmtree(cache_dir, ignore_errors=True)
+
+
+def check_file_exists_in_hf(remote_path: str, bucket: str, token: str) -> bool:
+    """
+    Check if a file already exists in the Hugging Face bucket.
+    Returns True if it exists (HTTP 302 or 200), avoiding duplicate re-downloads on retries.
+    """
+    if not token or not bucket or not remote_path:
+        return False
+    try:
+        encoded_path = '/'.join(urllib.parse.quote(seg) for seg in remote_path.strip('/').split('/'))
+        url = f"https://huggingface.co/buckets/{bucket}/resolve/{encoded_path}"
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {token}", "User-Agent": USER_AGENT},
+            method="HEAD"
+        )
+
+        class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
+        opener = urllib.request.build_opener(NoRedirectHandler)
+        try:
+            with opener.open(req, timeout=10) as resp:
+                if resp.status in (200, 302):
+                    return True
+        except urllib.error.HTTPError as e:
+            if e.code in (200, 302):
+                return True
+            return False
+    except Exception as e:
+        return False
+    return False
 
 
 def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str, max_retries: int = 3) -> bool:
@@ -483,6 +535,10 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
             for idx, member in enumerate(media_files, 1):
                 clean_name = Path(member).name
                 dest_remote_path = f"{target_folder.strip('/')}/{clean_name}"
+                if check_file_exists_in_hf(dest_remote_path, bucket, token):
+                    print(f"\n[{idx}/{total}] [SKIP] Episode already in HF bucket: {clean_name}", flush=True)
+                    continue
+
                 local_extracted = work_dir / clean_name
                 member_size = rz.getinfo(member).file_size
 
@@ -541,6 +597,19 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
     clean_name = custom_filename.strip() if custom_filename else get_clean_basename(url)
     if not clean_name:
         clean_name = f"download_{int(time.time())}.media"
+
+    is_archive = any(clean_name.lower().endswith(ext) for ext in [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"])
+    remote_dest = f"{target_folder.strip('/')}/{clean_name}"
+
+    if not (extract_archives and is_archive):
+        if check_file_exists_in_hf(remote_dest, bucket, token):
+            PROGRESS.log(f"[SKIP] Remote file already exists in HF bucket: {remote_dest}")
+            PROGRESS.update(
+                phase="completed",
+                current_file=clean_name,
+                detail=f"Already uploaded in bucket: {clean_name}"
+            )
+            return True
 
     output_path = work_dir / clean_name
 
@@ -612,6 +681,10 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                 for idx, member in enumerate(media_members, 1):
                     clean_file_name = Path(member).name
                     remote_dest = f"{target_folder.strip('/')}/{clean_file_name}"
+                    if check_file_exists_in_hf(remote_dest, bucket, token):
+                        print(f"\n[{idx}/{total_files}] [SKIP] Already uploaded to HF bucket: {clean_file_name}", flush=True)
+                        continue
+
                     local_extracted = extract_dir / clean_file_name
                     member_size = zf.getinfo(member).file_size
 
@@ -818,6 +891,9 @@ def parse_ingest_items(urls_input: str, default_target: str, custom_filename: st
     return items
 
 def main():
+    cleanup_runner_system_disk()
+    cleanup_temp_dirs()
+
     parser = argparse.ArgumentParser(description="Remote Media Ingest & Upload to Hugging Face Bucket")
     parser.add_argument("--url", default="", help="Direct download URL or newline-separated list of URLs for batch multi-season ingest")
     parser.add_argument("--target", default="", help="Target folder in Hugging Face bucket (e.g. movies/Title or shows/Title)")

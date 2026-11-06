@@ -43,12 +43,27 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Free Runner Disk Space & Install Dependencies
         run: |
           if [ "${{ runner.os }}" = "Linux" ]; then
-            # --- Maximize SSD (remove pre-installed runtimes) ---
-            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL &
+            # --- Maximize SSD (reclaim 65+ GB of runner disk space) ---
+            sudo systemctl stop docker.socket docker.service 2>/dev/null || true
+            sudo rm -rf \
+              /usr/share/dotnet \
+              /usr/local/lib/android \
+              /opt/ghc \
+              /usr/local/.ghcup \
+              /usr/local/share/boost \
+              /usr/share/swift \
+              /opt/hostedtoolcache \
+              /var/lib/docker \
+              /usr/local/share/powershell \
+              /usr/lib/jvm \
+              /usr/local/julia* \
+              /usr/share/ri* &
             CLEANUP_PID=$!
 
             # --- Install system packages (concurrent with cleanup) ---
@@ -56,10 +71,12 @@ jobs:
             APT_PID=$!
 
             # --- Install Python packages (concurrent with apt) ---
-            pip install --quiet --upgrade "huggingface_hub[cli]" hf-xet remotezip requests &
+            python3 -m pip install --quiet --upgrade "huggingface_hub[cli]" hf-xet remotezip requests &
             PIP_PID=$!
 
             wait $CLEANUP_PID $APT_PID $PIP_PID
+            sudo apt-get clean
+            rm -rf ~/.cache/pip ~/.cache/huggingface
           else
             # --- macOS setup ---
             if ! command -v aria2c &>/dev/null; then
