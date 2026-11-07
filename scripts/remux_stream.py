@@ -104,7 +104,7 @@ def main():
     parser.add_argument("--bucket", default=os.getenv("HF_BUCKET"))
     parser.add_argument("--token", default=os.getenv("HF_TOKEN"))
     parser.add_argument("--secret", default=os.getenv("STREAM_SIGNING_SECRET"))
-    parser.add_argument("--worker-url", default=os.getenv("TENBIT_WORKER_URL", "https://tenbit.dpdns.org"))
+    parser.add_argument("--worker-url", default=os.getenv("TENBIT_WORKER_URL", "https://tenbit.thegt.dpdns.org"))
     args = parser.parse_args()
 
     stream = args.stream

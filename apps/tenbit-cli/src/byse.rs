@@ -323,13 +323,20 @@ impl ByseClient {
     pub async fn remote_add(&self, source_url: &str) -> Result<String> {
         let encoded_url = url_encode(source_url);
         let url = format!("{}/remote/add?key={}&url={}", BYSE_API_BASE, self.key, encoded_url);
-        let resp: RawRemoteAddResponse = self.client.get(&url).send().await?.json().await?;
-        if let Some(res) = resp.result {
+        let resp = self.client.get(&url).send().await?;
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        if !status.is_success() {
+            anyhow::bail!("Byse remote/add failed with HTTP {}: {}", status, body);
+        }
+        let parsed: RawRemoteAddResponse = serde_json::from_str(&body)
+            .with_context(|| format!("Failed to parse Byse remote/add response: {}", body))?;
+        if let Some(res) = parsed.result {
             if let Some(code) = res.filecode {
                 return Ok(code);
             }
         }
-        anyhow::bail!("Byse remote/add failed: {:?}", resp.msg)
+        anyhow::bail!("Byse remote/add failed: {:?}", parsed.msg)
     }
 
     pub async fn remote_status(&self, file_code: &str) -> Result<Option<ByseRemoteStatusItem>> {
@@ -582,7 +589,7 @@ pub fn hmac_sha256_hex(secret: &str, msg: &str) -> String {
 
 pub fn upload_source_url_for_stream(stream: &str) -> String {
     let worker = std::env::var("TENBIT_WORKER_URL")
-        .unwrap_or_else(|_| "https://tenbit.dpdns.org".to_string());
+        .unwrap_or_else(|_| "https://tenbit.thegt.dpdns.org".to_string());
     let mut url = format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(stream));
     if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
         if !secret.trim().is_empty() {

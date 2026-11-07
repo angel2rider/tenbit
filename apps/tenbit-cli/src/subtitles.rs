@@ -308,7 +308,9 @@ pub fn build_byse_embed_url(base_embed_url_or_code: &str, tracks: &[SubtitleTrac
                 .strip_prefix("subtitles/")
                 .unwrap_or(&track.hf_path)
                 .trim_start_matches('/');
-            format!("https://tenbit.dpdns.org/api/subtitles/{}", rel_path)
+            let worker = std::env::var("TENBIT_WORKER_URL")
+                .unwrap_or_else(|_| "https://tenbit.thegt.dpdns.org".to_string());
+            format!("{}/api/subtitles/{}", worker.trim_end_matches('/'), rel_path)
         } else {
             continue;
         };

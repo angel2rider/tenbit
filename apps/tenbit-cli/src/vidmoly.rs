@@ -1431,7 +1431,7 @@ pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
 /// instant) before uploading.
 pub fn upload_source_url_for_stream(stream: &str) -> String {
     let worker = std::env::var("TENBIT_WORKER_URL")
-        .unwrap_or_else(|_| "https://tenbit.dpdns.org".to_string());
+        .unwrap_or_else(|_| "https://tenbit.thegt.dpdns.org".to_string());
     let mut url = format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(stream));
     if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
         if !secret.trim().is_empty() {
@@ -2284,7 +2284,7 @@ mod tests {
         std::env::remove_var("TENBIT_WORKER_URL");
         let m_plain = movie("Test", "plain.mkv", "1920x1080");
         let url_plain = upload_source_url(&m_plain, None);
-        assert_eq!(url_plain, "https://tenbit.dpdns.org/api/dl/plain.mkv");
+        assert_eq!(url_plain, "https://tenbit.thegt.dpdns.org/api/dl/plain.mkv");
     }
 
     #[test]

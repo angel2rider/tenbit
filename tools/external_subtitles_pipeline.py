@@ -45,7 +45,7 @@ CF_KV_NAMESPACE_ID = os.environ.get("CF_KV_NAMESPACE_ID")
 
 BYSE_UPLOAD_SUB_URL = "https://api.byse.sx/upload/sub"
 VIDARA_API_BASE = "https://api.vidara.so/v1"
-PROXY_BASE = "https://tenbit.dpdns.org/api/subtitles"
+PROXY_BASE = os.environ.get("TENBIT_WORKER_URL", "https://tenbit.thegt.dpdns.org").rstrip("/") + "/api/subtitles"
 
 print("=" * 60)
 print("  TENBIT EXTERNAL SUBTITLES INGESTION & REDUNDANCY PIPELINE")

@@ -298,13 +298,20 @@ impl VidaraClient {
             self.key,
             url_encode(source_url)
         );
-        let resp: RawUploadUrlResponse = self.client.get(&url).send().await?.json().await?;
-        if let Some(d) = resp.data {
+        let resp = self.client.get(&url).send().await?;
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        if !status.is_success() {
+            anyhow::bail!("Vidara upload/url failed with HTTP {}: {}", status, body);
+        }
+        let parsed: RawUploadUrlResponse = serde_json::from_str(&body)
+            .with_context(|| format!("Failed to parse Vidara upload/url response: {}", body))?;
+        if let Some(d) = parsed.data {
             if let Some(fc) = d.filecode {
                 return Ok(fc);
             }
         }
-        anyhow::bail!("Vidara upload/url failed: {:?}", resp.msg)
+        anyhow::bail!("Vidara upload/url failed: {:?}", parsed.msg)
     }
 
     pub async fn video_info(&self, file_code: &str) -> Result<Option<RawVideoInfoItem>> {
@@ -475,7 +482,7 @@ pub fn file_matches_stream(file_tokens: &[String], movie_title: &str, stream: &s
 
 pub fn upload_source_url_for_stream(stream: &str) -> String {
     let worker = std::env::var("TENBIT_WORKER_URL")
-        .unwrap_or_else(|_| "https://tenbit.dpdns.org".to_string());
+        .unwrap_or_else(|_| "https://tenbit.thegt.dpdns.org".to_string());
     let mut url = format!("{}/api/dl/{}", worker.trim_end_matches('/'), urlencode_path(stream));
     if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
         if !secret.trim().is_empty() {

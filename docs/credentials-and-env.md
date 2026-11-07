@@ -24,7 +24,7 @@ explicitly chose hardcoding over secret management). The VPS `.env` at
 | `VIDMOLY_API_KEY` | `632250er01l5l82q7159z5` | legacy vidmoly key |
 | `BYSE_API_KEY` | `141515fc05k81wtp2xjc2f` | Byse (byse.sx) remote uploads + auto-linking + embeds |
 | `VIDARA_API_KEY` | `a953ba61406bb248da1c2e9e26f65661a14158d53671c4626260bf69cbba76b9` | Vidara (vidara.to) remote uploads + embeds |
-| `TENBIT_WORKER_URL` | `https://tenbit.dpdns.org` | serve (dl links) |
+| `TENBIT_WORKER_URL` | `https://tenbit.thegt.dpdns.org` | serve (dl links) |
 | `GEMINI_API_KEY` | `AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw` | filename analyzer AI pass (optional) |
 | Google OAuth client | `client_secret_563051437889-5qcvn8a4e64i5fh49got6g70iundv0m9.apps.googleusercontent.com.json` (in repo root) | admin panel Google login (public domain only) |
 
