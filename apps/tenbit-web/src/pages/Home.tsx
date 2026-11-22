@@ -1,24 +1,26 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, LayoutGroup } from 'framer-motion';
 import { fetchMovies, fetchShows, getBackdropUrl, getPosterUrl, getTmdbBackdropUrl } from '../lib/api';
-import type { Movie, TvShow } from '../types';
+import type { CompactMovie, CompactShow } from '../types';
 import HeroSection, { type FeaturedItem } from '../components/HeroSection';
 import MovieCard from '../components/MovieCard';
 import ShowCard from '../components/ShowCard';
 import { FeaturedFilmSkeleton, MovieCardSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
-import { pageVariants, CINEMATIC_EASE } from '../lib/motion';
 import { getContinueWatchingList, removeContinueWatching, type ContinueWatchingItem } from '../lib/storage';
 
 export default function Home() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [shows, setShows] = useState<TvShow[]>([]);
+  const [movies, setMovies] = useState<CompactMovie[]>([]);
+  const [shows, setShows] = useState<CompactShow[]>([]);
   const [continueWatching, setContinueWatching] = useState<ContinueWatchingItem[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'shows'>('all');
   const [filterSort, setFilterSort] = useState<'all' | '4k' | 'hdr' | 'rating' | 'az'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Render the grid in chunks: painting all 77 cards at once dominated style
+  // and layout time. More chunks load automatically as the user scrolls.
+  const [visibleCount, setVisibleCount] = useState(24);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   // Directional navigation state: [pageIndex, direction]
   const [[page, direction], setPage] = useState<[number, number]>([0, 0]);
@@ -145,6 +147,30 @@ export default function Home() {
   }, [page, totalFeatured]);
 
   const currentItem = totalFeatured > 0 ? featuredItems[activeIndex] : null;
+
+  const visibleShows = activeTab === 'movies' ? [] : processedShows.slice(0, visibleCount);
+  const visibleMovies = activeTab === 'shows'
+    ? []
+    : processedMovies.slice(0, Math.max(0, visibleCount - visibleShows.length));
+  const remaining = activeTab === 'movies'
+    ? processedMovies.length - visibleMovies.length
+    : activeTab === 'shows'
+    ? processedShows.length - visibleShows.length
+    : processedShows.length + processedMovies.length - visibleShows.length - visibleMovies.length;
+
+  // Automatically append the next chunk when the sentinel nears the viewport.
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || remaining <= 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) setVisibleCount((count) => count + 24);
+      },
+      { rootMargin: '600px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [remaining, activeTab, filterSort]);
 
   const paginate = useCallback(
     (newDirection: number) => {
@@ -292,12 +318,7 @@ export default function Home() {
   }
 
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-    >
+    <div className="page-in">
       {/* Featured Film / Series Hero with instant navigation */}
       {currentItem && (
         <section
@@ -386,12 +407,7 @@ export default function Home() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 pt-6 sm:pt-10">
         {/* Continue Watching Section */}
         {continueWatching.length > 0 && (
-          <motion.section
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: CINEMATIC_EASE }}
-            className="mb-12"
-          >
+          <section className="mb-12">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-2 h-2 rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37] animate-pulse" />
@@ -399,7 +415,7 @@ export default function Home() {
                   Continue Watching
                 </h2>
               </div>
-              <span className="text-xs text-white/40 font-mono">
+              <span className="text-xs text-white/70 font-mono">
                 {continueWatching.length} in progress
               </span>
             </div>
@@ -475,7 +491,7 @@ export default function Home() {
                         >
                           {item.title}
                         </Link>
-                        <div className="flex items-center gap-1.5 text-xs text-white/45 mt-0.5">
+                        <div className="flex items-center gap-1.5 text-xs text-white/70 mt-0.5">
                           {item.seasonNumber && item.episodeNumber ? (
                             <span>
                               S{item.seasonNumber}:E{item.episodeNumber}
@@ -511,20 +527,15 @@ export default function Home() {
                 );
               })}
             </div>
-          </motion.section>
+          </section>
         )}
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.6, ease: CINEMATIC_EASE }}
-        >
+        <div>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
             <div>
               <h2 className="section-title mb-2">Library</h2>
               <div className="section-accent-line" />
-              <p className="text-sm mt-2" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}>
+              <p className="text-sm mt-2" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>
                 {activeTab === 'movies'
                   ? `${processedMovies.length} of ${movies.length} films`
                   : activeTab === 'shows'
@@ -535,7 +546,7 @@ export default function Home() {
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               {/* Category Filter Tabs */}
-              <LayoutGroup id="library-tabs">
+              <>
                 <div className="flex items-center gap-1.5 p-1 rounded-2xl apple-glass relative">
                   {(['all', 'movies', 'shows'] as const).map((tab) => {
                     const isActive = activeTab === tab;
@@ -555,19 +566,14 @@ export default function Home() {
                         }`}
                       >
                         {isActive && (
-                          <motion.div
-                            layoutId="activeFilterPill"
-                            className="absolute inset-0 rounded-xl gold-pill-active"
-                            style={{ zIndex: -1 }}
-                            transition={{ type: 'spring', damping: 26, stiffness: 360 }}
-                          />
+                          <div className="absolute inset-0 rounded-xl gold-pill-active" style={{ zIndex: -1 }} />
                         )}
                         {label}
                       </button>
                     );
                   })}
                 </div>
-              </LayoutGroup>
+              </>
 
               {/* Secondary Filter Chips */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
@@ -630,34 +636,47 @@ export default function Home() {
                       <div className="h-[1px] flex-1 bg-white/10" />
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
-                      {processedShows.map((show, i) => (
+                      {visibleShows.map((show, i) => (
                         <ShowCard key={`show-${show.id}`} show={show} index={i} />
                       ))}
                     </div>
                     <div className="flex items-center gap-2 mt-10 mb-4">
-                      <span className="text-xs font-bold uppercase tracking-widest text-white/40">
+                      <span className="text-xs font-bold uppercase tracking-widest text-white/70">
                         Films & Cinema ({processedMovies.length})
                       </span>
                       <div className="h-[1px] flex-1 bg-white/10" />
                     </div>
                   </div>
                 )}
-                {processedMovies.map((movie, i) => (
+                {visibleMovies.map((movie, i) => (
                   <MovieCard key={`movie-${movie.id}`} movie={movie} index={i} />
                 ))}
               </>
             )}
             {activeTab === 'movies' &&
-              processedMovies.map((movie, i) => (
+              visibleMovies.map((movie, i) => (
                 <MovieCard key={movie.id} movie={movie} index={i} />
               ))}
             {activeTab === 'shows' &&
-              processedShows.map((show, i) => (
+              visibleShows.map((show, i) => (
                 <ShowCard key={show.id} show={show} index={i} />
               ))}
           </div>
-        </motion.div>
+
+          {/* Progressive loading sentinel — keeps the first paint cheap. */}
+          {remaining > 0 && (
+            <div ref={loadMoreRef} className="flex justify-center pt-12">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((count) => count + 24)}
+                className="apple-glass-capsule text-xs font-semibold tracking-wider text-white/80 hover:text-[#d4af37]"
+              >
+                Show more titles ({remaining})
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

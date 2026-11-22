@@ -82,6 +82,7 @@ logs `0 changed, 54 skipped`).
 | Route | Purpose |
 |---|---|
 | `/api/manifest` | raw manifest (D1 → KV → bucket) |
+| `/api/library` | **compact catalog** for the public UI (~45 KB vs ~5 MB full manifest): cards/hero fields only. The Worker also embeds this JSON in the HTML shell (`#__TENBIT_LIBRARY__`) so React's first render needs no API round trip. Detail pages use the full per-title routes. |
 | `/api/movies` | movies list (with versions merged, badges, trailer info) |
 | `/api/movies/:path` | single movie detail |
 | `/api/search?q=` | **FTS5 full-text search** over titles/genres (D1 `movies_fts`), falls back to in-memory filter |
@@ -89,7 +90,7 @@ logs `0 changed, 54 skipped`).
 | `/api/vidmoly` | cached Vidmoly status/embed map for movies |
 | `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Simple single-fetch passthrough (cached CDN URL, 15-min TTL). A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. When `STREAM_SIGNING_SECRET` is set, every request must carry `expires` + `sig` (HMAC-SHA256 over `<path>:<expires>`) — 403 otherwise; per-IP in-memory rate limit (60/min) as a soft second layer. |
 | `/api/stream-url?movie=&version=` | mints a **signed, per-file** `/api/dl` URL (24h expiry) for copy/open/playlist/WebPlayer. Rate-limited (30/min/IP) because it can mint valid URLs. |
-| `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN) |
+| `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN), cached in Cloudflare's edge cache via `caches.default` with long-lived `Cache-Control` |
 
 Everything the browser sees comes from `https://tenbit.dpdns.org`
 — the HF domain is only used server-side inside the worker. The worker route

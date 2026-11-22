@@ -1,164 +1,144 @@
-import type { Movie, TvShow } from '../types';
+import type { Movie, TvShow, CompactMovie, CompactShow } from '../types';
 
 const API_BASE = '/api';
 
-let cachedMovies: Movie[] | null = null;
-let cachedShows: TvShow[] | null = null;
-let moviesPromise: Promise<Movie[]> | null = null;
-let showsPromise: Promise<TvShow[]> | null = null;
-let lastMoviesFetch = 0;
-let lastShowsFetch = 0;
-const CACHE_TTL_MS = 60_000; // 1 minute in-memory cache
-
-export async function fetchMovies(forceRefresh = false): Promise<Movie[]> {
-  if (!forceRefresh && cachedMovies && (Date.now() - lastMoviesFetch < CACHE_TTL_MS)) {
-    return cachedMovies;
-  }
-
-  if (moviesPromise && !forceRefresh) {
-    return moviesPromise;
-  }
-
-  moviesPromise = (async () => {
-    try {
-      const response = await fetch(`${API_BASE}/movies`);
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.data?.movies) {
-          cachedMovies = data.data.movies;
-          lastMoviesFetch = Date.now();
-          return data.data.movies;
-        }
-      }
-    } catch {
-      // API endpoint unavailable, fall through to static manifest fallback
-    }
-
-    try {
-      const manifestRes = await fetch('/manifest.json');
-      if (manifestRes.ok) {
-        const manifest = await manifestRes.json();
-        cachedMovies = manifest.movies || [];
-        lastMoviesFetch = Date.now();
-        return cachedMovies;
-      }
-    } catch {
-      // fall through
-    }
-
-    if (cachedMovies) return cachedMovies;
-    throw new Error('Failed to fetch movies or manifest');
-  })().finally(() => {
-    moviesPromise = null;
-  });
-
-  return moviesPromise;
+interface Library {
+  movies: CompactMovie[];
+  shows: CompactShow[];
 }
 
-export async function fetchShows(forceRefresh = false): Promise<TvShow[]> {
-  if (!forceRefresh && cachedShows && (Date.now() - lastShowsFetch < CACHE_TTL_MS)) {
-    return cachedShows;
-  }
+let cachedMovies: CompactMovie[] | null = null;
+let cachedShows: CompactShow[] | null = null;
+let libraryPromise: Promise<Library> | null = null;
+let lastLibraryFetch = 0;
+const CACHE_TTL_MS = 60_000; // 1 minute in-memory cache
 
-  if (showsPromise && !forceRefresh) {
-    return showsPromise;
+// The Worker embeds the compact catalog in the HTML shell so the very first
+// React render already has data — no /api/library waterfall before LCP.
+try {
+  const bootstrap = document.getElementById('__TENBIT_LIBRARY__')?.textContent;
+  if (bootstrap) {
+    const data = JSON.parse(bootstrap);
+    if (Array.isArray(data.movies) && Array.isArray(data.shows)) {
+      cachedMovies = data.movies;
+      cachedShows = data.shows;
+      lastLibraryFetch = Date.now();
+    }
   }
+} catch {
+  // No bootstrap (e.g. dev server) — fetchLibrary will use the endpoint.
+}
 
-  showsPromise = (async () => {
+/**
+ * One small request for both grids. The old code fetched /api/movies and
+ * /api/shows separately — both deserialised the entire ~5 MB manifest, even
+ * though the grid only needs ~40 KB of card fields.
+ */
+async function fetchLibrary(forceRefresh = false): Promise<Library> {
+  if (!forceRefresh && cachedMovies && cachedShows && Date.now() - lastLibraryFetch < CACHE_TTL_MS) {
+    return { movies: cachedMovies, shows: cachedShows };
+  }
+  if (libraryPromise && !forceRefresh) return libraryPromise;
+
+  const promise = (async (): Promise<Library> => {
     try {
-      const response = await fetch(`${API_BASE}/shows`);
+      const response = await fetch(`${API_BASE}/library`);
       if (response.ok) {
         const data = await response.json();
-        if (data.success && data.data?.shows) {
-          cachedShows = data.data.shows;
-          lastShowsFetch = Date.now();
-          return data.data.shows;
+        if (data.success && data.data) {
+          cachedMovies = data.data.movies || [];
+          cachedShows = data.data.shows || [];
+          lastLibraryFetch = Date.now();
+          return { movies: cachedMovies ?? [], shows: cachedShows ?? [] };
         }
       }
     } catch {
-      // Fallback
+      // Older worker without /api/library — fall through to legacy endpoints.
     }
 
     try {
-      const manifestRes = await fetch('/manifest.json');
-      if (manifestRes.ok) {
-        const manifest = await manifestRes.json();
-        cachedShows = manifest.shows || [];
-        lastShowsFetch = Date.now();
-        return cachedShows;
-      }
+      const [moviesRes, showsRes] = await Promise.all([
+        fetch(`${API_BASE}/movies`),
+        fetch(`${API_BASE}/shows`),
+      ]);
+      const [moviesData, showsData] = await Promise.all([
+        moviesRes.ok ? moviesRes.json() : { data: { movies: [] } },
+        showsRes.ok ? showsRes.json() : { data: { shows: [] } },
+      ]);
+      cachedMovies = moviesData.data?.movies || [];
+      cachedShows = showsData.data?.shows || [];
+      lastLibraryFetch = Date.now();
     } catch {
-      // fall through
+      // Keep the last known data if we have any.
     }
 
-    return cachedShows || [];
-  })().finally(() => {
-    showsPromise = null;
-  });
+    return { movies: cachedMovies || [], shows: cachedShows || [] };
+  })();
 
-  return showsPromise;
+  libraryPromise = promise;
+  const clear = () => {
+    if (libraryPromise === promise) libraryPromise = null;
+  };
+  void promise.then(clear, clear);
+  return promise;
+}
+
+export async function fetchMovies(forceRefresh = false): Promise<CompactMovie[]> {
+  if (forceRefresh) {
+    cachedMovies = null;
+    cachedShows = null;
+    libraryPromise = null;
+  }
+  return (await fetchLibrary(forceRefresh)).movies;
+}
+
+export async function fetchShows(forceRefresh = false): Promise<CompactShow[]> {
+  if (forceRefresh) {
+    cachedMovies = null;
+    cachedShows = null;
+    libraryPromise = null;
+  }
+  return (await fetchLibrary(forceRefresh)).shows;
 }
 
 export async function fetchShow(id: string): Promise<TvShow> {
-  // If we already have shows cached in memory, search immediately
-  if (cachedShows) {
-    const show = cachedShows.find(
-      (s: TvShow) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugifyTitle(s.title) === id
-    );
-    if (show) return show;
-  }
-
+  // Always ask for the full record: the cached list is deliberately compact
+  // (no seasons/episodes) to keep the library request tiny.
   try {
     const response = await fetch(`${API_BASE}/shows/${encodeURIComponent(id)}`);
     if (response.ok) {
       const data = await response.json();
-      if (data.success && data.data?.show) {
-        return data.data.show;
-      }
+      if (data.success && data.data?.show) return data.data.show;
     }
   } catch {
-    // Fallback
+    // Fall back to the cached list below.
   }
 
   const shows = await fetchShows();
   const show = shows.find(
-    (s: TvShow) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugifyTitle(s.title) === id
+    (s) => s.id === id || s.title.toLowerCase() === id.toLowerCase() || slugifyTitle(s.title) === id
   );
-  if (!show) {
-    throw new Error(`TV Show '${id}' not found`);
-  }
-  return show;
+  if (!show) throw new Error(`TV Show '${id}' not found`);
+  return show as unknown as TvShow;
 }
 
 export async function fetchMovie(id: string): Promise<Movie> {
-  // If we already have movies cached in memory, search immediately
-  if (cachedMovies) {
-    const movie = cachedMovies.find(
-      (m: Movie) => m.id === id || m.title.toLowerCase() === id.toLowerCase() || slugifyTitle(m.title) === id
-    );
-    if (movie) return movie;
-  }
-
   try {
     const response = await fetch(`${API_BASE}/movies/${encodeURIComponent(id)}`);
     if (response.ok) {
       const data = await response.json();
-      if (data.success && data.data?.movie) {
-        return data.data.movie;
-      }
+      if (data.success && data.data?.movie) return data.data.movie;
     }
   } catch {
-    // API endpoint unavailable, fall through to static manifest fallback
+    // Fall back to the cached list below.
   }
 
   const movies = await fetchMovies();
   const movie = movies.find(
-    (m: Movie) => m.id === id || m.title.toLowerCase() === id.toLowerCase() || slugifyTitle(m.title) === id
+    (m) => m.id === id || m.title.toLowerCase() === id.toLowerCase() || slugifyTitle(m.title) === id
   );
-  if (!movie) {
-    throw new Error(`Movie '${id}' not found`);
-  }
-  return movie;
+  if (!movie) throw new Error(`Movie '${id}' not found`);
+  return movie as unknown as Movie;
 }
 
 // For desktop players (VLC, IINA, MPV) — movie-ID-based URL. When stream
@@ -308,8 +288,8 @@ export async function resolveTrailerUrl(movie: {
 }
 
 export interface SearchResults {
-  movies: Movie[];
-  shows: TvShow[];
+  movies: CompactMovie[];
+  shows: CompactShow[];
 }
 
 /** Full-text search over the catalog (movies & TV shows). */
@@ -332,7 +312,7 @@ export async function searchCatalog(q: string): Promise<SearchResults> {
 }
 
 /** Full-text search over the movies catalog. */
-export async function searchMovies(q: string): Promise<Movie[]> {
+export async function searchMovies(q: string): Promise<CompactMovie[]> {
   const res = await searchCatalog(q);
   return res.movies;
 }

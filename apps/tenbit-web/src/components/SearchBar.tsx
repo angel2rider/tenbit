@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchMovies, fetchShows, searchCatalog, getPosterUrl, getTmdbPosterUrl } from '../lib/api';
-import type { Movie, TvShow } from '../types';
+import type { CompactMovie, CompactShow } from '../types';
 import RatingBadge from './RatingBadge';
 
 interface SearchBarProps {
@@ -10,8 +10,8 @@ interface SearchBarProps {
 }
 
 type SearchItem =
-  | { type: 'movie'; data: Movie }
-  | { type: 'show'; data: TvShow };
+  | { type: 'movie'; data: CompactMovie }
+  | { type: 'show'; data: CompactShow };
 
 export default function SearchBar({ onClose }: SearchBarProps) {
   const [query, setQuery] = useState('');
@@ -184,7 +184,7 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                 const d = item.data;
                 const poster = getItemPoster(item);
                 const title = d.title;
-                const year = isShow ? (d as TvShow).firstAirYear : (d as Movie).year;
+                const year = isShow ? (d as CompactShow).firstAirYear : (d as CompactMovie).year;
                 const rating = d.rating;
                 const badges = d.badges || [];
 
@@ -267,14 +267,14 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                         {year > 0 && <span>{year} / </span>}
                         {isShow ? (
                           <span>
-                            {(d as TvShow).seasons?.length || 1} Season
-                            {((d as TvShow).seasons?.length || 1) === 1 ? '' : 's'}
+                            {(d as CompactShow).seasonCount || 1} Season
+                            {((d as CompactShow).seasonCount || 1) === 1 ? '' : 's'}
                           </span>
                         ) : (
                           <>
-                            <span>{(d as Movie).resolution}</span>
-                            {(d as Movie).duration > 0 && (
-                              <> / <span>{Math.round((d as Movie).duration / 60)} min</span></>
+                            <span>{(d as CompactMovie).resolution}</span>
+                            {(d as CompactMovie).duration > 0 && (
+                              <> / <span>{Math.round((d as CompactMovie).duration / 60)} min</span></>
                             )}
                           </>
                         )}
@@ -286,10 +286,10 @@ export default function SearchBar({ onClose }: SearchBarProps) {
                       {badges.includes('4K') && (
                         <span className="badge-4k text-[9px] px-1.5 py-0.5">4K</span>
                       )}
-                      {!isShow && (d as Movie).dolbyVision && (
+                      {!isShow && (d as CompactMovie).dolbyVision && (
                         <span className="badge-dv text-[9px] px-1.5 py-0.5">DV</span>
                       )}
-                      {!isShow && (d as Movie).hdr && !(d as Movie).dolbyVision && (
+                      {!isShow && (d as CompactMovie).hdr && !(d as CompactMovie).dolbyVision && (
                         <span className="badge-hdr text-[9px] px-1.5 py-0.5">HDR</span>
                       )}
                       {rating && rating > 0 && (

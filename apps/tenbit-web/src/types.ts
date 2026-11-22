@@ -45,6 +45,27 @@ export interface Movie {
   vidara?: VidaraInfo | null;
 }
 
+/**
+ * Lightweight catalog shapes returned by GET /api/library. The full manifest
+ * (~5 MB of audio/subtitle tracks across versions) is only loaded on detail
+ * pages; cards and the hero need just these fields.
+ */
+export type CompactMovie = Pick<
+  Movie,
+  | 'id' | 'title' | 'year' | 'duration' | 'resolution' | 'codec' | 'container'
+  | 'bitrate' | 'fileSize'
+  | 'hdr' | 'dolbyVision' | 'poster' | 'backdrop' | 'tmdbPosterUrl'
+  | 'tmdbBackdropUrl' | 'overview' | 'genres' | 'rating' | 'contentRating'
+  | 'badges' | 'trailer'
+> & { atmosChannels?: number; versionCount?: number };
+
+export type CompactShow = Pick<
+  TvShow,
+  | 'id' | 'title' | 'firstAirYear' | 'overview' | 'poster' | 'backdrop'
+  | 'tmdbPosterUrl' | 'tmdbBackdropUrl' | 'genres' | 'rating'
+  | 'contentRating' | 'badges' | 'trailer'
+> & { seasonCount: number; episodeCount: number };
+
 export interface MovieVersion {
   id: string;
   label: string;

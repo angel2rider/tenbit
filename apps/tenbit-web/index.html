@@ -4,14 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Tenbit — Your personal cinema archive" />
+    <meta name="description" content="Tenbit is a personal cinema archive — browse films and series with full technical specs and stream them instantly." />
     <meta name="theme-color" content="#0c0a09" />
     <!-- Never send this site's URL to third parties (video hosters, embeds,
          CDNs) — the referrer would reveal the site's origin. -->
     <meta name="referrer" content="no-referrer" />
-    <title>Tenbit</title>
-    <!-- Theme pre-paint init — external file so CSP stays strict (script-src 'self') -->
-    <script src="/theme-init.js"></script>
+    <title>Tenbit — Personal Cinema Archive</title>
+    <!-- Preload the one font file every weight of the UI uses. -->
+    <link rel="preload" href="/fonts/Inter-normal-400.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Pre-paint theme init. Inlined (with a matching CSP hash) so it does not
+         cost a render-blocking round trip; keeps script-src strict. -->
+    <script>try{var m=document.querySelector('meta[name="theme-color"]');if(localStorage.getItem('tenbit_theme')==='light'){document.documentElement.setAttribute('data-theme','light');if(m)m.setAttribute('content','#f3ecd9')}}catch(e){}</script>
   </head>
   <body class="antialiased">
     <div id="root"></div>

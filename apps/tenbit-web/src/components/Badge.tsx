@@ -1,5 +1,3 @@
-import { motion } from 'framer-motion';
-
 interface BadgeProps {
   type: string;
   size?: 'sm' | 'md' | 'lg';
@@ -89,13 +87,8 @@ export default function Badge({ type, size = 'md' }: BadgeProps) {
   const style = getBadgeStyle(type);
 
   return (
-    <motion.span
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.4, ease: [0.165, 0.84, 0.44, 1] }}
-      className={`badge ${sizeClasses[size]} ${style.className}`}
-    >
+    <span className={`badge ${sizeClasses[size]} ${style.className}`}>
       {style.icon}
-    </motion.span>
+    </span>
   );
 }

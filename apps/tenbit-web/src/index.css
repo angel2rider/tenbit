@@ -2,9 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Self-hosted fonts (no Google Fonts request per visitor — keeps the site's
-   URL away from third parties). Inter + Playfair Display are variable fonts,
-   so each weight below points at the same woff2. */
+/* Self-hosted Inter (no Google Fonts request per visitor — keeps the site's
+   URL away from third parties). It's a variable font, so every weight maps to
+   the same preloaded woff2. Unused Playfair faces were removed. */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -33,49 +33,6 @@
   font-display: swap;
   src: url('/fonts/Inter-normal-400.woff2') format('woff2');
 }
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/PlayfairDisplay-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/PlayfairDisplay-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/PlayfairDisplay-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/fonts/PlayfairDisplay-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/PlayfairDisplay-italic-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: italic;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/PlayfairDisplay-italic-400.woff2') format('woff2');
-}
-
 /* === Theme palette — registered as animatable custom properties === */
 @property --theme-bg {
   syntax: '<color>';
@@ -978,6 +935,42 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* === Motion without a JS animation library (LCP text is never hidden) === */
+.scroll-progress {
+  transform: scaleX(0);
+  transition: transform 100ms linear, opacity 300ms ease;
+}
+@keyframes hero-slide-next {
+  from { transform: translateX(24px); }
+  to   { transform: none; }
+}
+@keyframes hero-slide-prev {
+  from { transform: translateX(-24px); }
+  to   { transform: none; }
+}
+.hero-content-next { animation: hero-slide-next 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.hero-content-prev { animation: hero-slide-prev 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes back-to-top-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.9); }
+  to   { opacity: 1; transform: none; }
+}
+.back-to-top { animation: back-to-top-in 250ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* === Cheap card entrance (replaces ~77 framer-motion components) === */
+@keyframes card-reveal {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+.card-reveal {
+  animation: card-reveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Skip layout/paint work for the ~60 cards below the fold. */
+.movie-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
 }
 
 /* ============================================================

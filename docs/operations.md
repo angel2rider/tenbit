@@ -271,8 +271,9 @@ findings + what's done and what remains:
   https://vidmoly.me; connect-src 'self'; object-src 'none'; base-uri 'self';
   form-action 'self'; frame-ancestors 'none'` on all SPA/asset responses. The
   site loads nothing external, so this blocks any third-party request outright.
-  The theme pre-paint script was moved to `public/theme-init.js` (external,
-  same-origin) so `script-src` can stay `'self'`.
+  The theme pre-paint snippet is inlined in `index.html`; its exact SHA-256 is
+  allowlisted in `script-src` (see `public/_headers` and `worker/index.ts`), so
+  the CSP stays strict without a render-blocking extra request.
 - **Signed stream URLs** — when `STREAM_SIGNING_SECRET` is set on the worker,
   every `/api/dl` + `/api/stream` request must carry `expires` + `sig`, where
   `sig = HMAC-SHA256(secret, "<bucket path>:<expires>")`. The frontend mints

@@ -1,12 +1,10 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import type { TvShow } from '../types';
+import type { CompactShow } from '../types';
 import { getPosterUrl, getTmdbPosterUrl } from '../lib/api';
-import { CINEMATIC_EASE } from '../lib/motion';
 import RatingBadge from './RatingBadge';
 
 interface ShowCardProps {
-  show: TvShow;
+  show: CompactShow;
   index?: number;
   variant?: 'default' | 'compact' | 'landscape';
 }
@@ -22,20 +20,11 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
 
   const isLandscape = variant === 'landscape';
 
-  const totalEpisodes = show.seasons?.reduce((acc, s) => acc + (s.episodes?.length || 0), 0) || 0;
-  const seasonCount = show.seasons?.length || 1;
+  const totalEpisodes = show.episodeCount;
+  const seasonCount = show.seasonCount;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        delay: Math.min(index * 0.03, 0.25),
-        duration: 0.5,
-        ease: CINEMATIC_EASE,
-      }}
-      whileTap={{ scale: 0.98 }}
-    >
+    <div className={index < 12 ? 'card-reveal' : ''} style={{ animationDelay: `${Math.min(index * 25, 200)}ms` }}>
       <Link
         to={`/show/${encodeURIComponent(show.id)}`}
         className="movie-card group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060608]"
@@ -82,9 +71,9 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-white/50">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-white/70">
                   <span>{seasonCount} {seasonCount === 1 ? 'Season' : 'Seasons'}</span>
-                  <span className="text-white/20">•</span>
+                  <span className="text-white/50">•</span>
                   <span>{totalEpisodes} {totalEpisodes === 1 ? 'Episode' : 'Episodes'}</span>
                 </div>
                 {/* Rating */}
@@ -136,7 +125,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
             {show.title}
           </h3>
           <div
-            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1 whitespace-nowrap overflow-hidden text-ellipsis text-white/50 transition-colors duration-200"
+            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1 whitespace-nowrap overflow-hidden text-ellipsis text-white/70 transition-colors duration-200"
           >
             <span className="shrink-0">{show.firstAirYear || ''}</span>
             {show.genres && show.genres.length > 0 && (
@@ -150,6 +139,6 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
           </div>
         </div>
       </Link>
-    </motion.div>
+    </div>
   );
 }

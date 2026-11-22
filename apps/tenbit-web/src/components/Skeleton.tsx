@@ -12,7 +12,7 @@ export function MovieCardSkeleton() {
 
 export function FeaturedFilmSkeleton() {
   return (
-    <div className="h-[85vh] sm:h-[90vh] min-h-[600px] relative" style={{ backgroundColor: 'rgba(240, 237, 232, 0.02)' }}>
+    <div className="h-[64vh] sm:h-[70vh] min-h-[500px] max-h-[720px] relative" style={{ backgroundColor: 'rgba(240, 237, 232, 0.02)' }}>
       <div className="skeleton absolute inset-0 rounded-none" style={{ background: 'rgba(240, 237, 232, 0.02)' }} />
       <div className="absolute bottom-0 left-0 right-0 pb-20 sm:pb-28 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="space-y-5 max-w-2xl">

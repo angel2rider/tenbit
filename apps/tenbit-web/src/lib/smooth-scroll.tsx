@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef } from 'react';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -15,43 +15,54 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
-    // Respect prefers-reduced-motion
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      return;
-    }
+    // Respect prefers-reduced-motion, and load Lenis only after first paint —
+    // smooth scrolling is an enhancement, never a first-load dependency.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const lenis = new Lenis({
-      duration: 1.1,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // Apple/Linear exponential deceleration
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-      wheelMultiplier: 0.9,
-      touchMultiplier: 1.5,
-      infinite: false,
-    });
+    let cancelled = false;
+    let lenis: Lenis | null = null;
+    let rafId = 0;
 
-    lenisRef.current = lenis;
-    (window as any).__lenis = lenis;
+    // Native scrolling works immediately; Lenis is a progressive enhancement
+    // fetched after first paint so it never competes with the LCP resources.
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      import('lenis').then(({ default: LenisCtor }) => {
+        if (cancelled) return;
+        lenis = new LenisCtor({
+          duration: 1.1,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          orientation: 'vertical',
+          gestureOrientation: 'vertical',
+          smoothWheel: true,
+          wheelMultiplier: 0.9,
+          touchMultiplier: 1.5,
+          infinite: false,
+        });
+        lenisRef.current = lenis;
+        (window as any).__lenis = lenis;
 
-    let rafId: number;
-    function raf(time: number) {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-    rafId = requestAnimationFrame(raf);
+        function raf(time: number) {
+          lenis!.raf(time);
+          rafId = requestAnimationFrame(raf);
+        }
+        rafId = requestAnimationFrame(raf);
+      }).catch(() => {
+        // Native scrolling remains available if the chunk fails to load.
+      });
+    }, 2500);
 
-    // Optimized scrollend event cleanup (per modern web guidance)
     const onScrollEnd = () => {
-      // Safe point for deferred analytics or layout calculations
+      // Safe point for deferred analytics or layout calculations.
     };
     window.addEventListener('scrollend', onScrollEnd, { passive: true });
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
       window.removeEventListener('scrollend', onScrollEnd);
       cancelAnimationFrame(rafId);
-      lenis.destroy();
+      lenis?.destroy();
       lenisRef.current = null;
       delete (window as any).__lenis;
     };
@@ -64,8 +75,7 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       if (typeof target === 'number') {
         window.scrollTo({ top: target, behavior: 'smooth' });
       } else if (typeof target === 'string') {
-        const el = document.querySelector(target);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' });
       } else if (target instanceof HTMLElement) {
         target.scrollIntoView({ behavior: 'smooth' });
       }

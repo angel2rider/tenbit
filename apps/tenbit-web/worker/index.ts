@@ -62,10 +62,41 @@ let vidmolyCache: { at: number; data: Record<string, VidmolyEntry> } | null = nu
 let vidaraCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
 const ENCODE_CACHE_TTL_MS = 60_000;
 
+// Mirrored in public/_headers (applied to edge-served assets).
+const SECURITY_HEADERS: Record<string, string> = {
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    // Hash of the inline pre-paint theme snippet in index.html (inlined to
+    // avoid a render-blocking request while keeping script-src strict).
+    "script-src 'self' 'sha256-kvRSfuK2re7aQpf1DGtuDbCleWiSdrATMAoyJJ3XqHs='",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "media-src 'self' blob:",
+    "frame-src 'self' https://byse.sx https://*.byse.sx https://bysefujedu.com https://*.bysefujedu.com https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    // HTML shell: inject a preload for the first hero backdrop. Without this
+    // the LCP image is discovered only after React downloads, parses ~40 KB
+    // of catalog JSON and renders — a full extra network waterfall.
+    if (path === "/" || path === "/index.html") {
+      return handleDocument(request, env);
+    }
 
     // Light per-IP throttle on API endpoints (enumeration protection).
     // Stream endpoints are EXCLUDED — they get their own generous limiter
@@ -85,6 +116,15 @@ export default {
     // GET /api/manifest - Return the manifest
     if (path === "/api/manifest") {
       return handleManifest(env);
+    }
+
+    // GET /api/library - Compact catalog for the public UI (cards + hero only).
+    // The full manifest is ~5 MB because every movie carries hundreds of
+    // audio/subtitle track rows across versions. Parsing that on the main
+    // thread dominated LCP/TBT. This endpoint ships only what the grid needs
+    // (~40 KB); detail pages still use the full per-title endpoints.
+    if (path === "/api/library") {
+      return handleLibrary(env);
     }
 
     // GET /api/movies - List all movies
@@ -268,19 +308,19 @@ export default {
     // GET /api/poster/:id - Proxy poster image
     if (path.startsWith("/api/poster/")) {
       const filePath = path.replace("/api/poster/", "");
-      return handleImage(filePath, env);
+      return handleImage(filePath, env, request);
     }
 
     // GET /api/backdrop/:id - Proxy backdrop image
     if (path.startsWith("/api/backdrop/")) {
       const filePath = path.replace("/api/backdrop/", "");
-      return handleImage(filePath, env);
+      return handleImage(filePath, env, request);
     }
 
     // GET /api/tmdb-image/* - Proxy TMDb images
     if (path.startsWith("/api/tmdb-image/")) {
       const imagePath = path.replace("/api/tmdb-image/", "");
-      return handleTmdbImage(imagePath);
+      return handleTmdbImage(imagePath, request);
     }
 
     // OPTIONS /api/subtitles/* - CORS preflight for embed players
@@ -302,33 +342,12 @@ export default {
     }
 
     // --- Fallback: Serve static assets (React SPA) ---
-    // Add privacy/security headers on top of the static asset responses: the
-    // Referer header would otherwise reveal this site's origin to any third
-    // party the page loads (video embeds, etc.).
+    // Only reached for paths with no matching asset (client-side routes).
     const assetResponse = await env.ASSETS.fetch(request);
     const headers = new Headers(assetResponse.headers);
-    headers.set("Referrer-Policy", "no-referrer");
-    headers.set("X-Content-Type-Options", "nosniff");
-    // Strict CSP: the site loads nothing external (fonts are self-hosted), so
-    // lock it down to same-origin + the vidmoly embed player. 'unsafe-inline'
-    // for styles is required by the app's inline style attributes.
-    headers.set(
-      "Content-Security-Policy",
-      [
-        "default-src 'self'",
-        "script-src 'self'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
-        "font-src 'self'",
-        "media-src 'self' blob:",
-        "frame-src 'self' https://byse.sx https://*.byse.sx https://bysefujedu.com https://*.bysefujedu.com https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
-        "connect-src 'self'",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-      ].join("; ")
-    );
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      headers.set(name, value);
+    }
     return new Response(assetResponse.body, {
       status: assetResponse.status,
       statusText: assetResponse.statusText,
@@ -336,6 +355,58 @@ export default {
     });
   },
 };
+
+/// Serve index.html with the first hero image preloaded so its request starts
+/// during HTML parsing instead of after the JS bundle + catalog fetch.
+async function handleDocument(request: Request, env: Env): Promise<Response> {
+  const assetResponse = await env.ASSETS.fetch(request);
+  if (!assetResponse.ok) return assetResponse;
+
+  let preload = "";
+  let bootstrap = "";
+  try {
+    const manifest = (await fetchManifestData(env)) as any;
+    // Home.tsx builds featuredItems as [...shows, ...movies].
+    const featured = manifest.shows?.[0] || manifest.movies?.[0];
+    let src: string | null = null;
+    if (featured?.backdrop) {
+      src = `/api/backdrop/${encodeURI(featured.backdrop)}`;
+    } else if (featured?.tmdbBackdropUrl) {
+      src = `/api/tmdb-image/${featured.tmdbBackdropUrl.replace(/^\//, "")}`;
+    }
+    if (src) {
+      preload = `<link rel="preload" as="image" href="${src}" fetchpriority="high">`;
+    }
+
+    // Ship the compact catalog inside the HTML too. The client uses it for
+    // its first render, removing the /api/library round trip from the LCP
+    // path entirely; later refreshes still call the endpoint.
+    const library = {
+      movies: (manifest.movies || []).map(compactMovie),
+      shows: (manifest.shows || []).map(compactShow),
+    };
+    bootstrap = `<script id="__TENBIT_LIBRARY__" type="application/json">${JSON.stringify(library).replace(/</g, "\\u003c")}</script>`;
+  } catch {
+    // No manifest available — the app still renders its gradient fallback.
+  }
+
+  const headers = new Headers(assetResponse.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  // The injected link depends on live catalog data, so this HTML is not
+  // cacheable at the edge. JS/CSS/fonts remain edge-cached immutable assets.
+  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+
+  if (!preload && !bootstrap) {
+    return new Response(assetResponse.body, { status: assetResponse.status, headers });
+  }
+  const html = await assetResponse.text();
+  return new Response(html.replace("</head>", `${preload}${bootstrap}</head>`), {
+    status: assetResponse.status,
+    headers,
+  });
+}
 
 // ============================================================
 // Stream URL signing + rate limiting
@@ -615,6 +686,78 @@ async function handleManifest(env: Env): Promise<Response> {
   }
 }
 
+/// Minimal card/hero shape. Undefined fields disappear from the JSON payload.
+function compactMovie(m: any): Record<string, unknown> {
+  const atmos = (m.audioTracks || []).find((t: any) =>
+    /eac3|truehd|atmos/i.test(t.codec || "")
+  );
+  return {
+    id: m.id,
+    title: m.title,
+    year: m.year,
+    duration: m.duration,
+    resolution: m.resolution,
+    codec: m.codec,
+    container: m.container,
+    bitrate: m.bitrate,
+    fileSize: m.fileSize,
+    hdr: !!m.hdr,
+    dolbyVision: !!m.dolbyVision,
+    poster: m.poster,
+    backdrop: m.backdrop,
+    tmdbPosterUrl: m.tmdbPosterUrl,
+    tmdbBackdropUrl: m.tmdbBackdropUrl,
+    overview: m.overview,
+    genres: m.genres,
+    rating: m.rating,
+    contentRating: m.contentRating,
+    badges: m.badges || [],
+    trailer: m.trailer,
+    atmosChannels: atmos?.channels,
+    versionCount: m.versions?.length || 1,
+  };
+}
+
+function compactShow(s: any): Record<string, unknown> {
+  const seasons = s.seasons || [];
+  return {
+    id: s.id,
+    title: s.title,
+    firstAirYear: s.firstAirYear,
+    overview: s.overview,
+    poster: s.poster,
+    backdrop: s.backdrop,
+    tmdbPosterUrl: s.tmdbPosterUrl,
+    tmdbBackdropUrl: s.tmdbBackdropUrl,
+    genres: s.genres,
+    rating: s.rating,
+    contentRating: s.contentRating,
+    badges: s.badges || [],
+    trailer: s.trailer,
+    seasonCount: seasons.length,
+    episodeCount: seasons.reduce(
+      (sum: number, season: any) => sum + (season.episodes?.length || 0),
+      0
+    ),
+  };
+}
+
+async function handleLibrary(env: Env): Promise<Response> {
+  try {
+    const manifest = (await fetchManifestData(env)) as any;
+    const data = {
+      movies: (manifest.movies || []).map(compactMovie),
+      shows: (manifest.shows || []).map(compactShow),
+    };
+    return jsonResponse({ success: true, data });
+  } catch (error) {
+    return jsonResponse(
+      { success: false, error: `Failed to fetch library: ${error}` },
+      500
+    );
+  }
+}
+
 async function handleMovies(env: Env): Promise<Response> {
   try {
     const manifest = await fetchManifestData(env) as { movies: any[] };
@@ -767,7 +910,8 @@ async function handleSearch(q: string, env: Env): Promise<Response> {
         String(s.firstAirYear).includes(trimmed) ||
         (s.genres || []).some((g: string) => g.toLowerCase().includes(ql))
     )
-    .slice(0, 10);
+    .slice(0, 10)
+    .map(compactShow);
 
   if (env.DB) {
     try {
@@ -793,7 +937,8 @@ async function handleSearch(q: string, env: Env): Promise<Response> {
           String(m.year).includes(trimmed) ||
           (m.genres || []).some((g: string) => g.toLowerCase().includes(ql))
       )
-      .slice(0, 25);
+      .slice(0, 25)
+      .map(compactMovie);
   }
 
   return jsonResponse({
@@ -986,7 +1131,53 @@ function buildStreamResponse(
   });
 }
 
-async function handleImage(rawPath: string, env: Env): Promise<Response> {
+/**
+ * Serve public images from Cloudflare's edge cache. Without this, every
+ * poster/backdrop costs an HF round-trip through the Worker (the LCP element
+ * is one of these). `caches.default` is shared across isolates and PoPs for
+ * the zone, so the first visitor warms it for everyone after them.
+ */
+async function cachedPublicImage(
+  request: Request | undefined,
+  load: () => Promise<Response>,
+  cacheControl: string
+): Promise<Response> {
+  const cache = request ? (globalThis as any).caches?.default : null;
+
+  if (cache) {
+    try {
+      const hit = await cache.match(request);
+      if (hit && hit.ok) {
+        const headers = new Headers(hit.headers);
+        headers.set("Referrer-Policy", "no-referrer");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(hit.body, { status: hit.status, headers });
+      }
+    } catch {
+      // Cache API unavailable — fall through to origin.
+    }
+  }
+
+  const response = await load();
+  if (!response.ok || response.status === 304) return response;
+
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", cacheControl);
+  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("X-Content-Type-Options", "nosniff");
+  const result = new Response(response.body, {
+    status: response.status,
+    headers,
+  });
+
+  if (cache && result.status === 200) {
+    // Non-blocking: a cache write failure must never delay the image response.
+    cache.put(request, result.clone()).catch(() => {});
+  }
+  return result;
+}
+
+async function handleImage(rawPath: string, env: Env, request?: Request): Promise<Response> {
   try {
     // The URL pathname arrives percent-encoded — decode once to the real
     // filename. `bucketUrl` must NOT decode (see its comment), so the decode
@@ -995,22 +1186,13 @@ async function handleImage(rawPath: string, env: Env): Promise<Response> {
     const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
     const url = bucketUrl(bucket, filePath);
 
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
-    });
-    if (!response.ok) {
-      return new Response(`Image not found: ${response.status}`, {
-        status: response.status,
-      });
-    }
-    const contentType = response.headers.get("Content-Type") || "image/jpeg";
-    return new Response(response.body, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=86400",
-      },
-    });
+    return await cachedPublicImage(
+      request,
+      () => fetch(url, { headers: { Authorization: `Bearer ${env.HF_TOKEN}` } }),
+      // Artwork paths are content-addressed in practice (renames get a new
+      // path, and the admin app cache-busts with the manifest timestamp).
+      "public, max-age=31536000, immutable"
+    );
   } catch (error) {
     return new Response(`Image error: ${error}`, { status: 500 });
   }
@@ -1077,7 +1259,7 @@ async function handleSubtitle(rawPath: string, env: Env, request?: Request): Pro
   }
 }
 
-async function handleTmdbImage(imagePath: string): Promise<Response> {
+async function handleTmdbImage(imagePath: string, request?: Request): Promise<Response> {
   // Accept any of: a full https://image.tmdb.org/... URL, a bare t/p/... path
   // (what the sanitized manifest carries), or a bare filename.
   let tmdbUrl: string;
@@ -1089,23 +1271,13 @@ async function handleTmdbImage(imagePath: string): Promise<Response> {
     tmdbUrl = `https://image.tmdb.org/t/p/original/${imagePath.replace(/^\//, "")}`;
   }
   try {
-    const response = await fetch(tmdbUrl);
-    if (!response.ok) {
-      return new Response(`TMDb image not found: ${response.status}`, {
-        status: response.status,
-      });
-    }
-    const contentType = response.headers.get("Content-Type") || "image/jpeg";
-    return new Response(response.body, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        // Short cache + stale-while-revalidate so a re-matched poster shows
-        // up quickly instead of a week-old image (and the admin/frontend both
-        // cache-bust with the manifest timestamp anyway).
-        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-      },
-    });
+    return await cachedPublicImage(
+      request,
+      () => fetch(tmdbUrl),
+      // Poster rematches are rare; one day at the edge + browser keeps repeat
+      // views instant without serving week-old artwork.
+      "public, max-age=86400, stale-while-revalidate=604800"
+    );
   } catch (error) {
     return new Response(`TMDb image error: ${error}`, { status: 500 });
   }

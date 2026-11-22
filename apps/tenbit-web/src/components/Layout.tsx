@@ -1,8 +1,10 @@
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode, lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
-import SearchBar from './SearchBar';
-import SpeedTestModal from './SpeedTestModal';
+
+// Overlays are only mounted on interaction — defer their code to keep the
+// initial JS bundle focused on the library page.
+const SearchBar = lazy(() => import('./SearchBar'));
+const SpeedTestModal = lazy(() => import('./SpeedTestModal'));
 import { getTheme as getStoredTheme, setTheme as storeTheme } from '../lib/storage';
 import { getStoredSpeedProfile, type SpeedTestResult } from '../lib/speedtest';
 import { useSmoothScroll } from '../lib/smooth-scroll';
@@ -20,12 +22,7 @@ export default function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const { scrollTo } = useSmoothScroll();
 
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 140,
-    damping: 30,
-    restDelta: 0.001,
-  });
+  const progressRef = useRef<HTMLDivElement | null>(null);
   // Sync theme to document attribute + mobile browser chrome color.
   // The crossfade itself is pure CSS: the @property-registered palette
   // variables in index.css transition on <html>, so no class juggling here.
@@ -52,10 +49,22 @@ export default function Layout({ children }: LayoutProps) {
   }, [location]);
 
   useEffect(() => {
+    let ticking = false;
     const handleScroll = () => {
-      setScrolled(window.scrollY > 60);
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        setScrolled(window.scrollY > 60);
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        if (progressRef.current) {
+          progressRef.current.style.transform = `scaleX(${progress})`;
+        }
+        ticking = false;
+      });
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -169,53 +178,48 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
-        {/* Dynamic Scroll Progress Indicator */}
-        <motion.div
-          className="absolute bottom-0 left-0 right-0 h-[2px] origin-left z-50 pointer-events-none"
+        {/* Dynamic Scroll Progress Indicator (CSS transform, no JS animation lib) */}
+        <div
+          ref={progressRef}
+          className="scroll-progress absolute bottom-0 left-0 right-0 h-[2px] origin-left z-50 pointer-events-none"
           style={{
-            scaleX,
             background: 'var(--gold-metallic-gradient, linear-gradient(90deg, #8c6414 0%, #d4af37 40%, #fff3b0 70%, #d4af37 100%))',
             boxShadow: '0 0 10px rgba(212, 175, 55, 0.8), 0 0 20px rgba(212, 175, 55, 0.4)',
             opacity: scrolled ? 1 : 0,
-            transition: 'opacity 0.3s ease',
           }}
         />
       </header>
 
       {/* Search overlay */}
-      <AnimatePresence>
-        {searchOpen && <SearchBar onClose={() => setSearchOpen(false)} />}
-      </AnimatePresence>
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchBar onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Main content */}
       <main className="relative">{children}</main>
 
       {/* Floating Back-To-Top Button */}
-      <AnimatePresence>
-        {scrolled && (
-          <motion.button
-            initial={{ opacity: 0, y: 20, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.8 }}
-            whileHover={{ scale: 1.08, y: -2 }}
-            whileTap={{ scale: 0.94 }}
-            onClick={() => scrollTo(0, { duration: 1.2 })}
-            className="fixed bottom-6 right-6 z-40 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 shadow-2xl group transition-all duration-300"
-            style={{
-              backgroundColor: '#0e0d0a',
-              border: '1px solid rgba(212, 175, 55, 0.3)',
-              boxShadow: '0 10px 30px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255, 243, 176, 0.15), 0 0 15px rgba(212,175,55,0.12)',
-              color: 'var(--theme-accent, #d4af37)',
-            }}
-            aria-label="Scroll to top"
-          >
-            <svg className="w-4 h-4 transition-transform duration-300 group-hover:-translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 10l7-7m0 0l7 7m-7-7v18" />
-            </svg>
-            <span className="text-xs font-bold tracking-wider hidden sm:inline">Top</span>
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {scrolled && (
+        <button
+          type="button"
+          onClick={() => scrollTo(0, { duration: 1.2 })}
+          className="back-to-top fixed bottom-6 right-6 z-40 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 shadow-2xl group transition-all duration-300"
+          style={{
+            backgroundColor: '#0e0d0a',
+            border: '1px solid rgba(212, 175, 55, 0.3)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255, 243, 176, 0.15), 0 0 15px rgba(212,175,55,0.12)',
+            color: 'var(--theme-accent, #d4af37)',
+          }}
+          aria-label="Scroll to top"
+        >
+          <svg className="w-4 h-4 transition-transform duration-300 group-hover:-translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+          </svg>
+          <span className="text-xs font-bold tracking-wider hidden sm:inline">Top</span>
+        </button>
+      )}
 
       {/* Footer — minimal, elegant */}
       <footer className="relative z-10 mt-40">
@@ -227,17 +231,17 @@ export default function Layout({ children }: LayoutProps) {
                 Tenbit
               </span>
               <span className="w-1 h-1 rounded-full bg-[#d4af37]/40" />
-              <span className="text-[10px] tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 12%, transparent)' }}>
+              <span className="text-[10px] tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>
                 Personal cinema archive
               </span>
             </div>
             <div className="flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)' }}>
-              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(212, 175, 55, 0.25)' }}>Curated with care</span>
+              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(212, 175, 55, 0.8)' }}>Curated with care</span>
               <span className="w-px h-3" style={{ background: 'rgba(212, 175, 55, 0.1)' }} />
               <Link
                 to="/speedtest"
                 className="text-[10px] uppercase font-mono tracking-wider transition-colors hover:text-[#d4af37] inline-flex items-center gap-1.5"
-                style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 35%, transparent)' }}
+                style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}
               >
                 <svg className="w-3 h-3 text-[#d4af37]/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -245,17 +249,21 @@ export default function Layout({ children }: LayoutProps) {
                 <span>Speed Test</span>
               </Link>
               <span className="w-px h-3" style={{ background: 'rgba(212, 175, 55, 0.1)' }} />
-              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 4%, transparent)' }}>v1.0</span>
+              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>v1.0</span>
             </div>
           </div>
         </div>
       </footer>
 
-      <SpeedTestModal
-        isOpen={speedModalOpen}
-        onClose={() => setSpeedModalOpen(false)}
-        onCompleted={(res) => setSpeedProfile(res)}
-      />
+      {speedModalOpen && (
+        <Suspense fallback={null}>
+          <SpeedTestModal
+            isOpen={speedModalOpen}
+            onClose={() => setSpeedModalOpen(false)}
+            onCompleted={(res) => setSpeedProfile(res)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
