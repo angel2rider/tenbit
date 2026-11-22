@@ -175,6 +175,7 @@ struct RawFileListResult {
 struct RawFileListResponse {
     status: Option<serde_json::Value>,
     result: Option<RawFileListResult>,
+    msg: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -298,6 +299,23 @@ impl ByseClient {
         loop {
             let url = format!("{}/file/list?key={}&page={}&per_page=100", BYSE_API_BASE, self.key, page);
             let resp: RawFileListResponse = self.client.get(&url).send().await?.json().await?;
+
+            // Byse returns API errors with HTTP 200 (e.g. a disabled account
+            // responds {"status":403,"msg":"Your account was disabled..."}).
+            // Treating that as an empty file list makes sync() prune every
+            // tracked link — always surface it as an error instead.
+            let api_status = match &resp.status {
+                Some(serde_json::Value::Number(n)) => n.as_i64().unwrap_or(200),
+                Some(serde_json::Value::String(s)) => s.parse::<i64>().unwrap_or(200),
+                _ => 200,
+            };
+            if (400..600).contains(&api_status) {
+                anyhow::bail!(
+                    "Byse file list error ({api_status}): {}",
+                    resp.msg.as_deref().unwrap_or("no message")
+                );
+            }
+
             if let Some(res) = resp.result {
                 if let Some(files) = res.files {
                     if files.is_empty() {
@@ -949,6 +967,19 @@ pub fn heal_duplicate_links(
     healed
 }
 
+/// An empty remote list alongside tracked links means the provider/auth is
+/// broken — never treat it as "all files were deleted".
+fn ensure_remote_list_usable(remote_count: usize, tracked_count: usize) -> Result<()> {
+    if remote_count == 0 && tracked_count > 0 {
+        anyhow::bail!(
+            "Byse returned an empty file list while {} entries are tracked; \
+             refusing to prune local Byse state",
+            tracked_count
+        );
+    }
+    Ok(())
+}
+
 pub async fn sync(force: bool) -> Result<String> {
     let client = ByseClient::new()?;
     let mut state = ByseState::load().unwrap_or_default();
@@ -971,8 +1002,13 @@ pub async fn sync(force: bool) -> Result<String> {
         state.embed_domain = Some(domain);
     }
 
-    let files = files_res.unwrap_or_default();
+    let files = files_res.context("Failed to fetch Byse file list")?;
     println!("Found {} files on Byse.", files.len());
+
+    // Safety net: an empty remote list while links are tracked is almost
+    // always a provider/auth problem, not a mass deletion. Never let it prune
+    // the entire local state (and republish that empty state to KV).
+    ensure_remote_list_usable(files.len(), state.entries.len())?;
 
     // Heal links left behind by the old matcher (a 1080p encode sitting on a
     // 4K slot) before re-matching.
@@ -1616,6 +1652,13 @@ pub async fn run_queue(movies: Vec<String>, limit: usize, max_size: f64) -> Resu
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn refuses_to_prune_on_empty_remote_list() {
+        assert!(super::ensure_remote_list_usable(0, 747).is_err());
+        assert!(super::ensure_remote_list_usable(0, 0).is_ok());
+        assert!(super::ensure_remote_list_usable(5, 747).is_ok());
+    }
+
     use super::*;
 
     fn tokens(s: &str) -> Vec<String> {
