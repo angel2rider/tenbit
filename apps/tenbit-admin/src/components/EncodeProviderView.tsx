@@ -483,9 +483,13 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
           />
           <button
             className="btn-primary !bg-accent hover:!bg-accent-light text-black font-semibold flex items-center gap-1.5"
-            disabled={busy || refreshing || (!!overview?.quota?.exhausted && !overview.quota.stale)}
+            disabled={busy || refreshing || overview?.configured === false || (!!overview?.quota?.exhausted && !overview.quota.stale)}
             onClick={handleUploadDailyBatch}
-            title={`Queue next batch of uploads <= 15 GB to ${config.name}`}
+            title={
+              overview?.configured === false
+                ? `${config.envKeyName} is not set on the server`
+                : `Queue next batch of uploads <= 15 GB to ${config.name}`
+            }
           >
             <BoltIcon className="h-4 w-4" />
             <span>Upload Next Batch</span>
@@ -599,7 +603,9 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
       {error && <p className="mb-4 rounded-2xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
       {overview?.configured === false && !error && (
         <p className="mb-4 rounded-2xl border border-yellow-400/20 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-200">
-          ⚠ {config.envKeyName} is not set on the server.
+          ⚠ {config.envKeyName} is not set on the server, so uploads cannot be queued.
+          Add it to the server's environment (e.g. <code className="font-mono">/opt/tenbit/.env</code>)
+          and restart the service.
         </p>
       )}
 
@@ -875,10 +881,12 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
 
                     <button
                       className="btn-primary !px-3 !py-1.5 !text-xs disabled:opacity-40"
-                      disabled={busy || !hasEligibleVersion}
+                      disabled={busy || !hasEligibleVersion || overview?.configured === false}
                       onClick={() => handleUpload(m.id, primaryVersion?.stream)}
                       title={
-                        !hasEligibleVersion
+                        overview?.configured === false
+                          ? `${config.envKeyName} is not set on the server`
+                          : !hasEligibleVersion
                           ? 'All versions exceed 15 GB limit'
                           : `Upload ${primaryVersion?.label || 'primary version'} to ${config.name}`
                       }
@@ -966,9 +974,15 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
                                 </span>
                                 <button
                                   className="btn-primary !px-2.5 !py-1 !text-xs disabled:opacity-40"
-                                  disabled={busy || isOverLimit}
+                                  disabled={busy || isOverLimit || overview?.configured === false}
                                   onClick={() => handleUpload(m.id, v.stream)}
-                                  title={isOverLimit ? 'File exceeds 15 GB limit' : `Upload ${v.label} to ${config.name}`}
+                                  title={
+                                    overview?.configured === false
+                                      ? `${config.envKeyName} is not set on the server`
+                                      : isOverLimit
+                                      ? 'File exceeds 15 GB limit'
+                                      : `Upload ${v.label} to ${config.name}`
+                                  }
                                 >
                                   ↑ Upload
                                 </button>

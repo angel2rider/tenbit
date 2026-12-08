@@ -170,6 +170,11 @@ stop_all() {
 
 start_all() {
   build_cli
+  # Refuse to fight another app for the port — it would start, fail to bind,
+  # and launchd would restart it in a loop while the other app kept serving.
+  if ! is_tenbit_serving && owner="$(port_owner)" && [ -n "$owner" ]; then
+    fail "port $SERVE_PORT is already in use by $owner — stop it, or change SERVE_PORT in this script"
+  fi
   install_agent
   echo
   say "🎬 Tenbit is live — open http://127.0.0.1:$SERVE_PORT"
@@ -177,10 +182,23 @@ start_all() {
   echo "   Logs: $LOG_DIR/serve.log   |   Stop: ./run-mac.sh stop"
 }
 
+# True only when the thing answering on the port is really `tenbit serve` —
+# any other app can hold 8788, and a bare "it answers" check would call that
+# a healthy panel (the "upload button does nothing" trap).
+is_tenbit_serving() {
+  curl -s "http://127.0.0.1:$SERVE_PORT/api/status" --max-time 2 2>/dev/null | grep -q '"hf_bucket"'
+}
+
+port_owner() {
+  lsof -nP -iTCP:"$SERVE_PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1" (pid "$2")"}'
+}
+
 status() {
   echo "── tenbit on macOS (launchd) ──────────────────────"
-  if curl -s "http://127.0.0.1:$SERVE_PORT/api/status" --max-time 2 > /dev/null; then
+  if is_tenbit_serving; then
     ok "tenbit panel :$SERVE_PORT  →  http://127.0.0.1:$SERVE_PORT"
+  elif owner="$(port_owner)" && [ -n "$owner" ]; then
+    fail "port $SERVE_PORT is held by another app: $owner — that is not the tenbit panel"
   elif launchctl list 2>/dev/null | grep -q "com.tenbit.serve"; then
     say "tenbit panel registered, starting… (check again in a few seconds)"
   else
