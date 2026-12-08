@@ -22,6 +22,10 @@ export interface EncodeProviderConfig {
   description: string;
   envKeyName: string;
   accentBadgeColor: string;
+  /// Upper bound for one "Upload Next Batch" click. Providers with a daily API
+  /// quota derive it from the quota; a provider without one (content.st) still
+  /// needs a cap — a single click queued 50 imports and swamped its fetcher.
+  maxBatch?: number;
   api: {
     overview: () => Promise<VidmolyOverview>;
     upload: (movieId: string, versionStream?: string) => Promise<VidmolyActionResponse>;
@@ -263,7 +267,8 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
       return;
     }
 
-    const batchLimit = remaining > 2 ? remaining - 2 : 50;
+    const quotaLimit = remaining > 2 ? remaining - 2 : 50;
+    const batchLimit = Math.min(quotaLimit, config.maxBatch ?? quotaLimit);
     const batchSize = Math.min(candidates.length, Math.max(1, batchLimit));
     const toUpload = candidates.slice(0, batchSize);
 
