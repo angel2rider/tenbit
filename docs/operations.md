@@ -391,9 +391,9 @@ GET-only:
 - content.st titles every import itself (`Import from <host>` or a hash of the
   source URL), so the filename on the host is not the release name — the stream
   path in `contentst.json` is what ties an encode to a movie.
-- An import that moves **0 bytes for 30 minutes** is stalled (content.st accepts
+- An import that moves **0 bytes for 3 hours** is stalled (content.st accepts
   the link, then its fetcher does nothing — it can wedge for every link, even a
-  public one). `tenbit contentst sync` marks those `failed`; clear them with
+  public one; a healthy batch can also sit at 0 bytes for ~25 min while queued). `tenbit contentst sync` marks those `failed`; clear them with
   `tenbit contentst remove-failed` and queue again once imports work.
 - The embed's play button opens a pop-under ad (like Vidara's), so the player
   offers it as a second server, never as the only one.

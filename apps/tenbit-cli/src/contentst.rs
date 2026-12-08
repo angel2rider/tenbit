@@ -28,7 +28,7 @@ pub const CONTENTST_MAX_FILE_BYTES: u64 = 15 * 1024 * 1024 * 1024; // 15 GB per 
 /// An import that has moved 0 bytes this long after it was queued is stalled —
 /// content.st accepts the link, creates the entry, and (when its importer is
 /// backed up or wedged) never downloads it. Those entries are marked `failed`
-pub const CONTENTST_STALL_MINUTES: i64 = 30;
+pub const CONTENTST_STALL_MINUTES: i64 = 180;
 
 pub mod status {
     pub const UPLOADING: &str = "uploading";
