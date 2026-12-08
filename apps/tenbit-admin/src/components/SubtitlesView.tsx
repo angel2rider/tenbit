@@ -6,7 +6,6 @@ import { formatBytes, timeAgo } from '../lib/format';
 import {
   ArrowPathIcon,
   CloudDownloadIcon,
-  LinkIcon,
   BoltIcon,
   XMarkIcon,
   CheckIcon,
@@ -22,7 +21,7 @@ export default function SubtitlesView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'with-subs' | 'missing' | 'byse-synced'>('all');
+  const [filter, setFilter] = useState<'all' | 'with-subs' | 'missing'>('all');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'movie' | 'show'>('all');
   const [expandedStream, setExpandedStream] = useState<string | null>(null);
 
@@ -32,7 +31,6 @@ export default function SubtitlesView() {
   const [syncLimit, setSyncLimit] = useState<number | 'all'>(20);
   const [syncFilter, setSyncFilter] = useState('');
   const [syncForce, setSyncForce] = useState(false);
-  const [isEnrichOnly, setIsEnrichOnly] = useState(false);
   const [isSubmittingSync, setIsSubmittingSync] = useState(false);
 
   // Cloud workflow runs state
@@ -130,7 +128,6 @@ export default function SubtitlesView() {
     limit?: number;
     stream?: string;
     force?: boolean;
-    enrich_only?: boolean;
   }) => {
     setIsSubmittingSync(true);
     try {
@@ -139,14 +136,9 @@ export default function SubtitlesView() {
           limit: opts.limit,
           stream: opts.stream,
           force: opts.force,
-          enrich_only: opts.enrich_only ?? isEnrichOnly,
         });
         if (res.ok) {
-          setDispatchSuccessMsg(
-            opts.enrich_only || isEnrichOnly
-              ? 'Byse embed URL enrichment dispatched to GitHub Actions!'
-              : 'Subtitle sync workflow dispatched to GitHub Actions cloud runner!'
-          );
+          setDispatchSuccessMsg('Subtitle sync workflow dispatched to GitHub Actions cloud runner!');
           setShowBulkModal(false);
           fetchCloudRuns();
           setTimeout(() => setDispatchSuccessMsg(null), 8000);
@@ -217,8 +209,6 @@ export default function SubtitlesView() {
       list = list.filter((s) => s.tracks_count > 0);
     } else if (filter === 'missing') {
       list = list.filter((s) => s.tracks_count === 0 && s.vidara_file_code && s.vidara_ready !== false);
-    } else if (filter === 'byse-synced') {
-      list = list.filter((s) => s.byse_tracks_count > 0);
     }
 
     return list;
@@ -250,11 +240,11 @@ export default function SubtitlesView() {
               Subtitles & Redundancy
             </h1>
             <span className="rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent-light">
-              HF Bucket + Byse
+              Hugging Face Bucket
             </span>
           </div>
           <p className="mt-1 text-xs text-warm-subtle">
-            Extract multi-language WebVTT tracks from Vidara, store redundantly in Hugging Face bucket, and sync directly into Byse.
+            Extract multi-language WebVTT tracks from Vidara and store them redundantly in the Hugging Face bucket.
           </p>
         </div>
 
@@ -282,37 +272,6 @@ export default function SubtitlesView() {
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
               </span>
             )}
-          </button>
-
-          <button
-            onClick={async () => {
-              if (
-                window.confirm(
-                  'Enrich all Byse video embed URLs with subtitle query parameters (?c1_file=...)? This updates Cloudflare KV & D1 immediately.'
-                )
-              ) {
-                try {
-                  setIsSubmittingSync(true);
-                  const res = await api.dispatchSubtitles({ enrich_only: true });
-                  if (res.ok) {
-                    setDispatchSuccessMsg('Byse URL enrichment workflow dispatched on GitHub Actions!');
-                    fetchCloudRuns();
-                    setTimeout(() => setDispatchSuccessMsg(null), 8000);
-                  } else {
-                    setError(res.message || 'Failed to dispatch URL enrichment');
-                  }
-                } catch (e: any) {
-                  setError(e.message || String(e));
-                } finally {
-                  setIsSubmittingSync(false);
-                }
-              }
-            }}
-            disabled={isSubmittingSync}
-            className="flex items-center gap-1.5 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-1.5 text-xs font-semibold text-yellow-300 hover:bg-yellow-500/20 transition-all disabled:opacity-50"
-            title="Update all Byse embed URLs with subtitles parameters in Cloudflare KV & D1"
-          >
-            <LinkIcon className="h-3.5 w-3.5" /> Enrich Byse URLs
           </button>
 
           <button
@@ -428,8 +387,6 @@ export default function SubtitlesView() {
               streams
               <span className="mx-2 text-warm-faint">|</span>
               <span className="text-emerald-400 font-semibold">{progress.synced_tracks} HF tracks</span>
-              <span className="mx-1 text-warm-faint">·</span>
-              <span className="text-yellow-400 font-semibold">{progress.byse_tracks} Byse tracks</span>
             </div>
           </div>
 
@@ -479,21 +436,6 @@ export default function SubtitlesView() {
             </div>
             <p className="mt-1 text-[11px] text-warm-subtle">
               {formatBytes(stats.total_bytes)} storage in bucket
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-warm-faint bg-surface-500/40 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-warm-subtle">
-              Byse Native Subtitles
-            </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-yellow-400">
-                {stats.total_byse_tracks}
-              </span>
-              <span className="text-xs text-warm-subtle">tracks</span>
-            </div>
-            <p className="mt-1 text-[11px] text-warm-subtle">
-              Directly linked to Byse player
             </p>
           </div>
 
@@ -549,7 +491,6 @@ export default function SubtitlesView() {
               ['all', 'All Status'],
               ['with-subs', 'With Subtitles'],
               ['missing', 'Missing Subtitles'],
-              ['byse-synced', 'Synced to Byse'],
             ] as const).map(([k, label]) => (
               <button
                 key={k}
@@ -642,16 +583,6 @@ export default function SubtitlesView() {
                             <span className="text-[10px] text-warm-subtle/50">not uploaded</span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-warm-subtle">Byse:</span>
-                          {item.byse_file_code ? (
-                            <span className="font-mono text-[10px] text-yellow-400">
-                              {item.byse_file_code} {item.byse_ready ? '(ready)' : '(enc)'}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-warm-subtle/50">not uploaded</span>
-                          )}
-                        </div>
                       </div>
                     </td>
 
@@ -679,7 +610,7 @@ export default function SubtitlesView() {
                           </span>
                         )}
                         <p className="mt-0.5 text-[10px] text-warm-subtle">
-                          {item.tracks_count} track(s) · {item.byse_tracks_count} in Byse
+                          {item.tracks_count} track(s) in the HF bucket
                         </p>
                       </div>
                     </td>
@@ -701,20 +632,6 @@ export default function SubtitlesView() {
                           <span>HF Bucket</span>
                         </span>
 
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium border ${
-                            item.byse_tracks_count > 0
-                              ? 'border-yellow-500/30 bg-yellow-500/10 text-yellow-300'
-                              : 'border-warm-faint bg-white/[0.02] text-warm-subtle/50'
-                          }`}
-                        >
-                          {item.byse_tracks_count > 0 ? (
-                            <CheckIcon className="h-3 w-3 text-yellow-400" />
-                          ) : (
-                            <span className="h-1.5 w-1.5 rounded-full bg-warm-subtle/40" />
-                          )}
-                          <span>Byse Player</span>
-                        </span>
                       </div>
                     </td>
 
@@ -814,14 +731,8 @@ export default function SubtitlesView() {
                       </div>
 
                       <div className="text-right">
-                        <span
-                          className={`inline-block rounded px-2 py-0.5 text-[10px] font-semibold ${
-                            track.byse_uploaded
-                              ? 'bg-yellow-500/15 text-yellow-300 border border-yellow-500/30'
-                              : 'bg-white/[0.03] text-warm-subtle border border-warm-faint'
-                          }`}
-                        >
-                          {track.byse_uploaded ? 'Synced to Byse' : 'HF Bucket Only'}
+                        <span className="inline-block rounded px-2 py-0.5 text-[10px] font-semibold bg-white/[0.03] text-warm-subtle border border-warm-faint">
+                          HF Bucket
                         </span>
                         <p className="mt-1 text-[10px] text-warm-subtle">
                           {timeAgo(track.synced_at)}
@@ -878,7 +789,7 @@ export default function SubtitlesView() {
 
               <div className="mt-4 space-y-4 text-xs text-warm">
                 <p className="text-warm-subtle text-[11px]">
-                  Extract WebVTT multi-language subtitles from Vidara videos, store them in the Hugging Face bucket, and upload to Byse so players display multi-language subtitles with zero manual work.
+                  Extract WebVTT multi-language subtitles from Vidara videos and store them in the Hugging Face bucket, so every stream keeps a readable backup.
                 </p>
 
                 {/* Execution Engine Selector */}
@@ -925,41 +836,8 @@ export default function SubtitlesView() {
                   </div>
                 </div>
 
-                {/* Sync Mode Toggle (when Cloud is chosen) */}
-                {executorMode === 'cloud' && (
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
-                      Sync Mode
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setIsEnrichOnly(false)}
-                        className={`rounded-xl py-2 px-3 text-center text-xs font-semibold transition-all border ${
-                          !isEnrichOnly
-                            ? 'border-accent/40 bg-accent/20 text-accent-light'
-                            : 'border-warm-faint bg-white/[0.03] text-warm-subtle hover:bg-white/[0.06] hover:text-warm'
-                        }`}
-                      >
-                        Extract & Sync All
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsEnrichOnly(true)}
-                        className={`rounded-xl py-2 px-3 text-center text-xs font-semibold transition-all border ${
-                          isEnrichOnly
-                            ? 'border-yellow-500/40 bg-yellow-500/20 text-yellow-300'
-                            : 'border-warm-faint bg-white/[0.03] text-warm-subtle hover:bg-white/[0.06] hover:text-warm'
-                        }`}
-                      >
-                        Enrich Embed URLs Only
-                      </button>
-                    </div>
-                  </div>
-                )}
-
                 {/* Batch Size Selection */}
-                {!isEnrichOnly && (
+                {(
                   <div>
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
                       Batch Size
@@ -984,7 +862,7 @@ export default function SubtitlesView() {
                 )}
 
                 {/* Filter Input */}
-                {!isEnrichOnly && (
+                {(
                   <div>
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-warm-subtle mb-1.5">
                       Filter Title or Stream (Optional)
@@ -1000,7 +878,7 @@ export default function SubtitlesView() {
                 )}
 
                 {/* Force Re-sync */}
-                {!isEnrichOnly && (
+                {(
                   <div className="flex items-center gap-2 pt-1">
                     <input
                       type="checkbox"
@@ -1032,7 +910,6 @@ export default function SubtitlesView() {
                       limit: syncLimit === 'all' ? undefined : syncLimit,
                       stream: syncFilter.trim() || undefined,
                       force: syncForce,
-                      enrich_only: isEnrichOnly,
                     })
                   }
                   className="rounded-xl border border-accent/40 bg-accent/20 px-5 py-2 text-xs font-bold text-accent-light hover:bg-accent/30 disabled:opacity-50"
@@ -1040,9 +917,7 @@ export default function SubtitlesView() {
                   {isSubmittingSync
                     ? 'Launching…'
                     : executorMode === 'cloud'
-                    ? isEnrichOnly
-                      ? 'Enrich URLs (Cloud)'
-                      : 'Launch Cloud Runner'
+                    ? 'Launch Sync (Cloud)'
                     : 'Start Local Sync'}
                 </button>
               </div>

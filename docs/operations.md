@@ -155,15 +155,6 @@ stale un-merged duplicates.
 - The admin Vidmoly **stats counter counts FILES (version slots)**, not movies
   — a movie with a ready 4K encode AND an uploading 1080p encode shows both.
 
-### When a provider disables the account
-
-Byse can answer every API call with `403 {"msg":"Your account was disabled by
-administrator"}`. `tenbit byse sync` then **keeps every file code** but marks
-each entry `status: "disabled"`, `canplay: false`, and publishes — the site
-stops offering a server that opens a 404 player, and a re-enabled account
-restores the links on the next sync. The site also only attaches entries whose
-`canplay` is true, so a stale "ready" flag can never surface as a play button.
-
 Example analyze runs:
 
 ```bash
@@ -336,7 +327,7 @@ npm run deploy       # vite build && wrangler deploy  (updates the worker)
 binding. Deploying is safe/idempotent; KV updates come from `sync.sh`.
 
 The **live site is the Node server on the VPS**, not the Worker: `server.js`
-serves the built SPA and the same API from the six state files in `/opt/tenbit`,
+serves the built SPA and the same API from the five state files in `/opt/tenbit`,
 and the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
 A sync or an admin publish shows up there after its 30 s catalog reload.
 

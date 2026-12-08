@@ -14,15 +14,10 @@ on:
         default: '-map 0:v:0 -map 0:1 -map 0:3 -map 0:4 -map 0:6 -map 0:7 -map 0:s?'
         type: string
       movie_title:
-        description: 'Movie title for VPS catalog and Byse queue'
+        description: 'Movie title for the VPS catalog'
         required: false
         default: 'Sarvam Maya'
         type: string
-      queue_byse:
-        description: 'Queue remote upload on Byse after remux'
-        required: false
-        default: true
-        type: boolean
       resync_vps:
         description: 'Trigger tenbit sync on the VPS after upload'
         required: false
@@ -85,13 +80,12 @@ jobs:
         run: |
           python3 scripts/remux_stream.py
 
-      - name: Resync VPS Catalog & Queue Byse Upload
-        if: ${{ inputs.resync_vps || inputs.queue_byse }}
+      - name: Resync VPS Catalog
+        if: ${{ inputs.resync_vps }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           MOVIE_TITLE: ${{ inputs.movie_title }}
-          QUEUE_BYSE: ${{ inputs.queue_byse }}
         run: |
           if [ -f ~/.ssh/id_rsa ] && [ -n "$VPS_HOST" ]; then
             # Sync updated subtitles.json if created
@@ -102,10 +96,4 @@ jobs:
             # Resync VPS catalog (async to not block runner)
             echo "Dispatching tenbit sync on VPS..."
             ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit sync </dev/null > /tmp/tenbit-sync.log 2>&1 &" || true
-
-            # Queue remote upload on Byse if requested (also async)
-            if [ "$QUEUE_BYSE" = "true" ] && [ -n "$MOVIE_TITLE" ]; then
-              echo "Queueing Byse remote upload for: $MOVIE_TITLE"
-              ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "cd /opt/tenbit && nohup /opt/tenbit/tenbit byse upload \"$MOVIE_TITLE\" </dev/null > /tmp/tenbit-byse.log 2>&1 &" || true
-            fi
           fi

@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Movie, MovieVersion, EpisodeVersion } from '../types';
-import ServerChoiceModal from './ServerChoiceModal';
 import { savePlaybackProgress, getPlaybackProgress, formatDuration } from '../lib/storage';
 
 export interface TvShowPlayerContext {
@@ -26,20 +25,18 @@ interface WebPlayerProps {
   movie?: Movie;
   version?: MovieVersion | EpisodeVersion | null;
   onClose: () => void;
-  byseEmbedUrl?: string | null;
   vidaraEmbedUrl?: string | null;
   vidmolyEmbedUrl?: string | null;
   streamUrl?: string | null;
   posterUrl?: string | null;
   tvShow?: TvShowPlayerContext | null;
-  initialSource?: 'vidara' | 'byse' | null;
+  initialSource?: 'vidara' | 'vidmoly' | null;
 }
 
 export default function WebPlayer({
   movie,
   version,
   onClose,
-  byseEmbedUrl,
   vidaraEmbedUrl,
   vidmolyEmbedUrl,
   streamUrl,
@@ -49,8 +46,7 @@ export default function WebPlayer({
 }: WebPlayerProps) {
   const [showEpisodeDrawer, setShowEpisodeDrawer] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [selectedSource, setSelectedSource] = useState<'vidara' | 'byse' | null>(initialSource ?? null);
-  const [showServerModal, setShowServerModal] = useState(false);
+  const [selectedSource, setSelectedSource] = useState<'vidara' | 'vidmoly' | null>(initialSource ?? null);
   const [resumeToast, setResumeToast] = useState<string | null>(null);
   const [hasRestoredProgress, setHasRestoredProgress] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -60,16 +56,11 @@ export default function WebPlayer({
     ? `${tvShow.showTitle} - S${String(tvShow.seasonNumber).padStart(2, '0')}E${String(tvShow.episodeNumber).padStart(2, '0')} - ${tvShow.episodeTitle}`
     : movie?.title || 'TenBit Player';
 
-  const rawByseUrl =
-    byseEmbedUrl ??
+  const vidmolyUrl =
     vidmolyEmbedUrl ??
-    (version as any)?.byse?.embed_url ??
     (version as any)?.vidmoly?.embed_url ??
-    movie?.byse?.embed_url ??
     movie?.vidmoly?.embed_url ??
     null;
-
-  const byseUrl = rawByseUrl?.replace(/^https?:\/\/byse\.sx\/e\//i, 'https://bysefujedu.com/e/') || null;
 
   const vidaraUrl =
     vidaraEmbedUrl ??
@@ -77,12 +68,12 @@ export default function WebPlayer({
     movie?.vidara?.embed_url ??
     null;
 
-  const sources: Array<{ id: 'vidara' | 'byse'; label: string; url: string }> = [];
+  const sources: Array<{ id: 'vidara' | 'vidmoly'; label: string; url: string }> = [];
   if (vidaraUrl) {
     sources.push({ id: 'vidara', label: 'Server 1 (Vidara)', url: vidaraUrl });
   }
-  if (byseUrl) {
-    sources.push({ id: 'byse', label: sources.length === 0 ? 'Server 1 (Byse)' : 'Server 2 (Byse)', url: byseUrl });
+  if (vidmolyUrl) {
+    sources.push({ id: 'vidmoly', label: sources.length === 0 ? 'Server 1 (Vidmoly)' : 'Server 2 (Vidmoly)', url: vidmolyUrl });
   }
 
   // If initialSource updates from props, sync state
@@ -103,20 +94,6 @@ export default function WebPlayer({
   const activeEmbedUrl = sources.find((s) => s.id === activeSource)?.url ?? null;
 
   const currentStreamUrl = streamUrl || (version ? `/api/dl/${encodeURIComponent(version.stream)}` : null);
-
-  const isModalOpen = showServerModal || (sources.length > 1 && !activeSource);
-
-  const handleModalClose = () => {
-    setShowServerModal(false);
-    if (!activeSource && sources.length > 1) {
-      onClose();
-    }
-  };
-
-  const handleModalSelect = (source: 'vidara' | 'byse') => {
-    setSelectedSource(source);
-    setShowServerModal(false);
-  };
 
   const saveProgress = useCallback((currentTime: number, duration: number) => {
     if (currentTime < 5 || duration <= 0) return;
@@ -153,7 +130,6 @@ export default function WebPlayer({
     const handleMessage = (event: MessageEvent) => {
       if (!event.data) return;
       if (
-        event.data.type === 'byse-progress' ||
         event.data.event === 'timeupdate' ||
         event.data.type === 'progress'
       ) {
@@ -201,9 +177,7 @@ export default function WebPlayer({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isModalOpen) {
-          handleModalClose();
-        } else if (showEpisodeDrawer) {
+        if (showEpisodeDrawer) {
           setShowEpisodeDrawer(false);
         } else {
           onClose();
@@ -255,7 +229,7 @@ export default function WebPlayer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, showEpisodeDrawer, tvShow, isPlaying, isModalOpen, activeSource, sources.length]);
+  }, [onClose, showEpisodeDrawer, tvShow, isPlaying, activeSource, sources.length]);
 
   return createPortal(
     <motion.div
@@ -315,20 +289,10 @@ export default function WebPlayer({
                     }`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${activeSource === s.id ? 'bg-black' : (s.id === 'vidara' ? 'bg-amber-400' : 'bg-cyan-400')}`} />
-                    <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : 'Server 2 (Byse)'}</span>
+                    <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : 'Server 2 (Vidmoly)'}</span>
                   </button>
                 ))}
-                <button
-                  onClick={() => setShowServerModal(true)}
-                  title="Compare Servers"
-                  className="px-2 py-1.5 rounded-lg text-xs text-white/50 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span className="hidden md:inline">Compare</span>
-                </button>
-              </div>
+                </div>
             )}
           </div>
 
@@ -425,29 +389,10 @@ export default function WebPlayer({
             </div>
             <h3 className="text-xl font-bold text-[#f0ede8] mb-2">Select Streaming Server</h3>
             <p className="text-sm text-gray-400 max-w-md mx-auto leading-relaxed mb-6">
-              Choose Server 1 (Vidara) or Server 2 (Byse) to begin playback.
+              Choose Server 1 (Vidara) or Server 2 (Vidmoly) in the top bar to begin playback.
             </p>
-            {sources.length > 1 && (
-              <button
-                onClick={() => setShowServerModal(true)}
-                className="px-6 py-3 rounded-2xl bg-[#d4af37] text-black font-bold text-sm hover:scale-105 transition-all shadow-[0_4px_16px_rgba(212,175,55,0.4)]"
-              >
-                Choose Server
-              </button>
-            )}
           </div>
         )}
-
-        {/* Server Choice Modal */}
-        <ServerChoiceModal
-          isOpen={isModalOpen}
-          onClose={handleModalClose}
-          onSelect={handleModalSelect}
-          title={title}
-          hasVidara={Boolean(vidaraUrl)}
-          hasByse={Boolean(byseUrl)}
-          activeSource={activeSource}
-        />
 
         {/* Episode Sidebar Drawer */}
         <AnimatePresence>

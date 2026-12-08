@@ -33,7 +33,6 @@ use crate::manifest::{self, Manifest, Movie};
 use crate::overrides::{self, Overrides};
 use crate::tmdb::TmdbClient;
 use crate::vidmoly;
-use crate::byse;
 use crate::vidara;
 
 pub const MAX_ENCODE_FILE_SIZE_BYTES: u64 = 15 * 1024 * 1024 * 1024; // 15 GB
@@ -403,136 +402,12 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             args: vec![],
         },
         CommandSpec {
-            id: "byse status",
-            label: "Byse status",
-            description: "Show account info + per-movie Byse encode status.",
-            group: "Byse",
-            why: "You want to see which movies have Byse in-browser encodes and what state they're in.",
-            effects: "Shows Byse account usage plus the encode status of every movie (from cached local state).",
-            cost: "Free — served from local state, no API calls.",
-            force: false,
-            confirm: false,
-            args: vec![],
-        },
-        CommandSpec {
-            id: "byse sync",
-            label: "Byse sync",
-            description: "Fetch file list, auto-link movies, refresh statuses, push to KV.",
-            group: "Byse",
-            why: "You want to check all Byse encodes for updates, auto-link new files to movies, and refresh statuses.",
-            effects: "Fetches the file list (cached), auto-links movies to matching encodes, refreshes stale statuses, and publishes to KV.",
-            cost: "~1–3 Byse API requests when caches are stale, 0 when fresh. Force bypasses cooldowns (50/day limit).",
-            force: true,
-            confirm: false,
-            args: vec![],
-        },
-        CommandSpec {
-            id: "byse upload",
-            label: "Byse upload",
-            description: "Queue a remote upload to Byse (spends 1 API request). Multi-version movies use the smallest file <= 15 GB.",
-            group: "Byse",
-            why: "You want a movie to be watchable in the browser on Byse — Byse downloads it from your worker and encodes it.",
-            effects: "Queues a remote upload. Byse fetches the movie from your worker and encodes it. Capped at 15 GB file size.",
-            cost: "Spends 1 API request (50/day).",
-            force: false,
-            confirm: false,
-            args: vec![CommandArgSpec {
-                key: "target",
-                label: "Movie",
-                placeholder: "Movie ID or title",
-                required: true,
-            }],
-        },
-        CommandSpec {
-            id: "byse link",
-            label: "Byse link",
-            description: "Link a movie to an existing Byse file code.",
-            group: "Byse",
-            why: "You have a file code from the Byse dashboard and want to attach it to a movie manually.",
-            effects: "Links the movie to the given file code so the site can play it via Byse. Status is refreshed on the next sync.",
-            cost: "Free to set — no API call.",
-            force: false,
-            confirm: false,
-            args: vec![
-                CommandArgSpec {
-                    key: "target",
-                    label: "Movie",
-                    placeholder: "Movie ID or title",
-                    required: true,
-                },
-                CommandArgSpec {
-                    key: "file_code",
-                    label: "File code",
-                    placeholder: "e.g. fxor14dxow1s",
-                    required: true,
-                },
-            ],
-        },
-        CommandSpec {
-            id: "byse unlink",
-            label: "Byse unlink",
-            description: "Remove the Byse link for a movie.",
-            group: "Byse",
-            why: "A movie is linked to the wrong Byse encode, or you want to remove its Byse player button.",
-            effects: "Removes the Byse entry for the movie and publishes the change to the live site.",
-            cost: "Free.",
-            force: false,
-            confirm: false,
-            args: vec![CommandArgSpec {
-                key: "target",
-                label: "Movie",
-                placeholder: "Movie ID or title",
-                required: true,
-            }],
-        },
-        CommandSpec {
-            id: "byse publish",
-            label: "Byse republish",
-            description: "Re-push the cached Byse status to the live site (no API calls).",
-            group: "Byse",
-            why: "You deployed a new binary or the live site shows a stale Byse status.",
-            effects: "Loads the persisted byse.json state and publishes it to Cloudflare KV.",
-            cost: "Free — zero API calls.",
-            force: false,
-            confirm: false,
-            args: vec![],
-        },
-        CommandSpec {
-            id: "byse mark-ready",
-            label: "Byse mark ready",
-            description: "Force-mark Byse entries as ready (no API calls). Leave Movie empty to mark ALL entries.",
-            group: "Byse",
-            why: "You verified an encode works on the Byse dashboard but the site still shows it as encoding.",
-            effects: "Force-marks the movie's entries as ready so the Byse button appears. With no movie, marks EVERY entry ready and publishes to KV.",
-            cost: "Free — no API calls.",
-            force: false,
-            confirm: true,
-            args: vec![CommandArgSpec {
-                key: "target",
-                label: "Movie (optional)",
-                placeholder: "Movie ID or title — empty = all",
-                required: false,
-            }],
-        },
-        CommandSpec {
-            id: "byse remove-failed",
-            label: "Byse remove failed",
-            description: "Prune failed Byse entries so they can be re-queued.",
-            group: "Byse",
-            why: "Clear phantom uploads that never materialized on Byse.",
-            effects: "Removes all entries with 'failed' status and republishes to KV.",
-            cost: "Free — no API calls.",
-            force: false,
-            confirm: true,
-            args: vec![],
-        },
-        CommandSpec {
             id: "subtitles status",
             label: "Subtitle redundancy status",
-            description: "Show coverage stats for subtitles across Hugging Face bucket & Byse.",
+            description: "Show coverage stats for subtitles across the Hugging Face bucket.",
             group: "Subtitles",
             why: "Check which streams have multi-language subtitles backed up.",
-            effects: "Summarizes subtitle counts, storage bytes in HF, and Byse native tracks.",
+            effects: "Summarizes subtitle counts and storage bytes in HF.",
             cost: "Free — served from local state, no API calls.",
             force: false,
             confirm: false,
@@ -541,11 +416,11 @@ pub fn command_catalog() -> Vec<CommandSpec> {
         CommandSpec {
             id: "subtitles sync",
             label: "Subtitle sync",
-            description: "Extract WebVTT tracks from Vidara, backup to HF bucket, and upload to Byse.",
+            description: "Extract WebVTT tracks from Vidara and back them up to the HF bucket.",
             group: "Subtitles",
-            why: "Ensure all streams have subtitles backed up and available on Byse.",
-            effects: "Queries Vidara stream API, stores VTT files into Hugging Face bucket, and uploads to Byse.",
-            cost: "Spends Byse and Vidara API calls.",
+            why: "Ensure all streams have their subtitles backed up.",
+            effects: "Queries the Vidara stream API and stores VTT files in the Hugging Face bucket.",
+            cost: "Spends Vidara API calls.",
             force: false,
             confirm: false,
             args: vec![
@@ -1000,11 +875,6 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
     tokio::spawn(async {
         tokio::time::sleep(tokio::time::Duration::from_secs(15)).await;
         loop {
-            if std::env::var("BYSE_API_KEY").is_ok() {
-                if let Err(e) = crate::byse::sync(false).await {
-                    log::emit_line(format!("~ Periodic Byse sync skipped/failed: {}", e));
-                }
-            }
             if std::env::var("VIDARA_API_KEY").is_ok() {
                 if let Err(e) = crate::vidara::sync(false).await {
                     log::emit_line(format!("~ Periodic Vidara sync skipped/failed: {}", e));
@@ -1051,15 +921,6 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/vidmoly/link", post(vidmoly_link_handler))
         .route("/vidmoly/unlink", post(vidmoly_unlink_handler))
         .route("/vidmoly/remove-failed", post(vidmoly_remove_failed_handler))
-        .route("/byse", get(vidmoly_overview_handler))
-        .route("/byse/summary", get(vidmoly_summary_handler))
-        .route("/byse/upload", post(vidmoly_upload_handler))
-        .route("/byse/bulk-upload", post(vidmoly_bulk_upload_handler))
-        .route("/byse/refresh", post(vidmoly_refresh_handler))
-        .route("/byse/mark-ready", post(vidmoly_mark_ready_handler))
-        .route("/byse/link", post(vidmoly_link_handler))
-        .route("/byse/unlink", post(vidmoly_unlink_handler))
-        .route("/byse/remove-failed", post(vidmoly_remove_failed_handler))
         .route("/vidara", get(vidara_overview_handler))
         .route("/vidara/summary", get(vidara_summary_handler))
         .route("/vidara/upload", post(vidara_upload_handler))
@@ -2803,162 +2664,6 @@ fn build_vidmoly_overview(state: &vidmoly::VidmolyState) -> Result<VidmolyOvervi
     })
 }
 
-fn build_byse_overview(state: &byse::ByseState) -> Result<VidmolyOverview> {
-    let manifest = load_manifest()?;
-
-    // Invariant check: ensure no file_code is assigned to multiple streams in the overview.
-    // If state contains duplicate links, we only present each file_code on its single best matching stream.
-    let mut code_to_streams: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
-    for (stream, entry) in &state.entries {
-        code_to_streams
-            .entry(entry.file_code.as_str())
-            .or_default()
-            .push(stream.as_str());
-    }
-    let mut best_stream_for_code: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
-    let slot_tiers = byse::catalog_slot_tiers(&manifest);
-    for (code, streams) in code_to_streams {
-        if streams.len() == 1 {
-            best_stream_for_code.insert(code, streams[0]);
-        } else {
-            let mut ranked: Vec<&str> = streams.clone();
-            ranked.sort_by_key(|s| {
-                let s_tier = slot_tiers.get(*s).copied().unwrap_or(0);
-                let entry = state.entries.get(*s);
-                let has_iso = entry
-                    .and_then(|e| e.requested_at.as_ref())
-                    .map(|r| r.contains('T'))
-                    .unwrap_or(false);
-                (-(s_tier as i32), if has_iso { 0 } else { 1 })
-            });
-            best_stream_for_code.insert(code, ranked[0]);
-        }
-    }
-
-    let movies = manifest
-        .movies
-        .iter()
-        .map(|m| {
-            let versions = m
-                .versions
-                .iter()
-                .map(|v| {
-                    let vidmoly = state
-                        .entry_for(&v.stream)
-                        .filter(|e| best_stream_for_code.get(e.file_code.as_str()) == Some(&v.stream.as_str()))
-                        .cloned()
-                        .map(Into::into);
-                    VidmolyVersionView {
-                        id: v.id.clone(),
-                        label: v.label.clone(),
-                        resolution: v.resolution.clone(),
-                        stream: v.stream.clone(),
-                        fileSize: v.fileSize,
-                        vidmoly,
-                    }
-                })
-                .collect();
-            VidmolyMovieView {
-                id: m.id.clone(),
-                title: m.title.clone(),
-                year: m.year,
-                poster: m.poster.clone(),
-                backdrop: m.backdrop.clone(),
-                tmdbPosterUrl: m.tmdbPosterUrl.clone(),
-                tmdbBackdropUrl: m.tmdbBackdropUrl.clone(),
-                fileSize: m.fileSize,
-                versions,
-            }
-        })
-        .collect();
-
-    let shows = manifest
-        .shows
-        .iter()
-        .map(|s| {
-            let seasons = s
-                .seasons
-                .iter()
-                .map(|sn| {
-                    let episodes = sn
-                        .episodes
-                        .iter()
-                        .map(|ep| {
-                            let versions = ep
-                                .versions
-                                .iter()
-                                .map(|v| {
-                                    let vidmoly = state
-                                        .entry_for(&v.stream)
-                                        .filter(|e| best_stream_for_code.get(e.file_code.as_str()) == Some(&v.stream.as_str()))
-                                        .cloned()
-                                        .map(Into::into);
-                                    VidmolyVersionView {
-                                        id: v.id.clone(),
-                                        label: v.label.clone(),
-                                        resolution: v.resolution.clone(),
-                                        stream: v.stream.clone(),
-                                        fileSize: v.fileSize,
-                                        vidmoly,
-                                    }
-                                })
-                                .collect();
-                            let ep_vidmoly = state
-                                .entry_for(&ep.stream)
-                                .filter(|e| best_stream_for_code.get(e.file_code.as_str()) == Some(&ep.stream.as_str()))
-                                .cloned()
-                                .map(Into::into);
-                            VidmolyEpisodeView {
-                                id: ep.id.clone(),
-                                episodeNumber: ep.episodeNumber,
-                                seasonNumber: ep.seasonNumber,
-                                title: ep.title.clone(),
-                                stream: ep.stream.clone(),
-                                resolution: ep.resolution.clone(),
-                                fileSize: ep.fileSize,
-                                vidmoly: ep_vidmoly,
-                                versions,
-                            }
-                        })
-                        .collect();
-                    VidmolySeasonView {
-                        seasonNumber: sn.seasonNumber,
-                        episodes,
-                    }
-                })
-                .collect();
-            VidmolyShowView {
-                id: s.id.clone(),
-                title: s.title.clone(),
-                firstAirYear: s.firstAirYear,
-                poster: s.poster.clone(),
-                backdrop: s.backdrop.clone(),
-                tmdbPosterUrl: s.tmdbPosterUrl.clone(),
-                tmdbBackdropUrl: s.tmdbBackdropUrl.clone(),
-                seasons,
-            }
-        })
-        .collect();
-
-    let account = state.account.as_ref().map(|a| VidmolyAccountView {
-        login: a.login.clone(),
-        email: a.email.clone(),
-        storage_used: a.storage_used,
-        storage_left: 0,
-        files: a.files_total,
-        storage_estimated: false,
-    });
-
-    Ok(VidmolyOverview {
-        account,
-        movies,
-        shows,
-        updated_at: state.updated_at.clone(),
-        quota: None,
-        configured: std::env::var("BYSE_API_KEY").is_ok() || std::env::var("VIDMOLY_API_KEY").is_ok(),
-    })
-}
-
 fn build_vidara_overview(state: &vidara::VidaraState) -> Result<VidmolyOverview> {
     let manifest = load_manifest()?;
     let movies = manifest
@@ -3093,32 +2798,6 @@ fn spawn_vidmoly_publish() {
 /// NEVER calls the vidmoly API — everything is from the persisted state +
 /// cached account/quota, so the Dashboard can poll this freely.
 async fn vidmoly_summary_handler() -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        let state = byse::ByseState::load().unwrap_or_default();
-        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
-        let mut total = 0usize;
-        for e in state.entries.values() {
-            total += 1;
-            let key = if e.status.is_empty() { "processing" } else { e.status.as_str() };
-            *counts.entry(key).or_insert(0) += 1;
-        }
-        let storage_used = state.account.as_ref().map(|a| a.storage_used).unwrap_or(0);
-        return Json(serde_json::json!({
-            "configured": true,
-            "total": total,
-            "ready": counts.get("ready").copied().unwrap_or(0),
-            "uploading": counts.get("uploading").copied().unwrap_or(0),
-            "processing": counts.get("processing").copied().unwrap_or(0),
-            "failed": counts.get("failed").copied().unwrap_or(0),
-            "storage_used": storage_used,
-            "storage_left": 0,
-            "quota_remaining": 9999,
-            "quota_date": "",
-            "quota_exhausted": false,
-            "updated_at": state.updated_at.clone(),
-        }))
-        .into_response();
-    }
 
     let state = vidmoly::VidmolyState::load().unwrap_or_default();
     let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
@@ -3162,20 +2841,6 @@ async fn vidmoly_summary_handler() -> Response {
 /// limit and even rejected calls count against it. Everything is served from
 /// the persisted state + caches written by `vidmoly sync`/`refresh`.
 async fn vidmoly_overview_handler() -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        let state = byse::ByseState::load().unwrap_or_default();
-        let overview = match build_byse_overview(&state) {
-            Ok(o) => o,
-            Err(_) => {
-                return (
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
-                )
-                    .into_response()
-            }
-        };
-        return Json(overview).into_response();
-    }
 
     let state = vidmoly::VidmolyState::load().unwrap_or_default();
     let overview = match build_vidmoly_overview(&state) {
@@ -3194,82 +2859,6 @@ async fn vidmoly_overview_handler() -> Response {
 
 /// POST /api/vidmoly/upload — queue a remote upload for a movie version.
 async fn vidmoly_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        let manifest = match load_manifest() {
-            Ok(m) => m,
-            Err(_) => {
-                return (
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
-                )
-                    .into_response()
-            }
-        };
-
-        let (stream, file_size) = if let Some(movie) = manifest.movies.iter().find(|m| m.id == req.movie_id) {
-            match &req.version_stream {
-                Some(ws) if !ws.is_empty() => {
-                    let sz = movie.versions.iter().find(|v| &v.stream == ws).map(|v| v.fileSize).unwrap_or(movie.fileSize);
-                    (ws.clone(), sz)
-                }
-                _ => {
-                    let (st, sz, _) = byse::pick_upload_stream(movie);
-                    (st, sz)
-                }
-            }
-        } else {
-            let mut ep_stream = None;
-            let mut ep_size = 0;
-            for s in &manifest.shows {
-                for sn in &s.seasons {
-                    for ep in &sn.episodes {
-                        if ep.id == req.movie_id || ep.stream == req.movie_id {
-                            ep_stream = Some(ep.stream.clone());
-                            ep_size = ep.fileSize;
-                            break;
-                        }
-                    }
-                }
-            }
-            let stream = match ep_stream {
-                Some(es) => req.version_stream.clone().unwrap_or(es),
-                None => req.version_stream.clone().unwrap_or_else(|| req.movie_id.clone()),
-            };
-            (stream, ep_size)
-        };
-
-        if file_size > MAX_ENCODE_FILE_SIZE_BYTES {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({
-                    "error": format!(
-                        "File size ({:.2} GB) exceeds 15 GB limit for Byse upload",
-                        file_size as f64 / (1024.0 * 1024.0 * 1024.0)
-                    )
-                })),
-            )
-                .into_response();
-        }
-
-        match byse::upload_stream(&stream).await {
-            Ok(code) => {
-                return Json(serde_json::json!({
-                    "ok": true,
-                    "movieId": req.movie_id,
-                    "stream": stream,
-                    "file_code": code,
-                }))
-                .into_response();
-            }
-            Err(e) => {
-                return (
-                    StatusCode::BAD_GATEWAY,
-                    Json(serde_json::json!({ "error": format!("Byse upload failed: {}", e) })),
-                )
-                    .into_response();
-            }
-        }
-    }
 
     let client = match vidmoly::VidmolyClient::new() {
         Ok(c) => c,
@@ -3413,125 +3002,6 @@ fn is_vidmoly_uploaded(entry: Option<&vidmoly::VidmolyEntry>) -> bool {
 /// POST /api/vidmoly/bulk-upload — queue remote uploads in bulk for entire shows, seasons, or lists.
 /// Strictly filters to items that have NOT been uploaded yet (skips ready, processing, and uploading items).
 async fn vidmoly_bulk_upload_handler(Json(req): Json<VidmolyBulkUploadRequest>) -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        let manifest = match load_manifest() {
-            Ok(m) => m,
-            Err(_) => {
-                return (
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
-                )
-                    .into_response()
-            }
-        };
-
-        let byse_state = byse::ByseState::load().unwrap_or_default();
-        let mut targets: Vec<(String, String, u64)> = Vec::new();
-
-        if let Some(show_id) = &req.show_id {
-            if let Some(show) = manifest.shows.iter().find(|s| &s.id == show_id) {
-                for sn in &show.seasons {
-                    if let Some(req_sn) = req.season_number {
-                        if sn.seasonNumber != req_sn {
-                            continue;
-                        }
-                    }
-                    for ep in &sn.episodes {
-                        targets.push((
-                            format!("{} S{:02}E{:02}", show.title, sn.seasonNumber, ep.episodeNumber),
-                            ep.stream.clone(),
-                            ep.fileSize,
-                        ));
-                    }
-                }
-            }
-        } else if let Some(items) = &req.items {
-            for it in items {
-                if let Some(m) = manifest.movies.iter().find(|m| m.id == it.movie_id) {
-                    let (stream, size) = match &it.version_stream {
-                        Some(ws) if !ws.is_empty() => {
-                            let sz = m.versions.iter().find(|v| &v.stream == ws).map(|v| v.fileSize).unwrap_or(m.fileSize);
-                            (ws.clone(), sz)
-                        }
-                        _ => {
-                            let (st, sz, _) = byse::pick_upload_stream(m);
-                            (st, sz)
-                        }
-                    };
-                    targets.push((m.title.clone(), stream, size));
-                } else {
-                    for s in &manifest.shows {
-                        for sn in &s.seasons {
-                            for ep in &sn.episodes {
-                                if ep.id == it.movie_id || ep.stream == it.movie_id || it.version_stream.as_deref() == Some(&ep.stream) {
-                                    let stream = it.version_stream.clone().unwrap_or_else(|| ep.stream.clone());
-                                    let sz = if stream == ep.stream {
-                                        ep.fileSize
-                                    } else {
-                                        ep.versions.iter().find(|v| v.stream == stream).map(|v| v.fileSize).unwrap_or(ep.fileSize)
-                                    };
-                                    let title = format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber);
-                                    targets.push((title, stream, sz));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let mut queued_count = 0;
-        let mut failed_count = 0;
-        let total = targets.len();
-        let mut results = Vec::new();
-
-        let mut valid_targets: Vec<(String, String)> = Vec::new();
-        for (title, stream, size) in targets {
-            if size > MAX_ENCODE_FILE_SIZE_BYTES {
-                log::emit_line(format!("Skipping '{}' ({:.2} GB): exceeds 15 GB limit", title, size as f64 / (1024.0 * 1024.0 * 1024.0)));
-                results.push(serde_json::json!({
-                    "title": title,
-                    "stream": stream,
-                    "error": format!("File size ({:.2} GB) exceeds 15 GB limit", size as f64 / (1024.0 * 1024.0 * 1024.0)),
-                    "ok": false,
-                }));
-                continue;
-            }
-            if let Some(e) = byse_state.entry_for(&stream) {
-                if e.status != byse::status::FAILED && !e.file_code.is_empty() {
-                    continue;
-                }
-            }
-            valid_targets.push((title, stream));
-        }
-
-        if !valid_targets.is_empty() {
-            log::emit_line(format!("Batch queueing {} upload(s) to Byse…", valid_targets.len()));
-            let batch_results = byse::upload_streams_batch(&valid_targets).await;
-            for (title, stream, res) in batch_results {
-                match res {
-                    Ok(fc) => {
-                        queued_count += 1;
-                        results.push(serde_json::json!({ "title": title, "stream": stream, "file_code": fc, "ok": true }));
-                    }
-                    Err(e) => {
-                        failed_count += 1;
-                        log::emit_line(format!("Failed to upload '{}' to Byse: {}", title, e));
-                        results.push(serde_json::json!({ "title": title, "stream": stream, "error": e.to_string(), "ok": false }));
-                    }
-                }
-            }
-        }
-
-        return Json(serde_json::json!({
-            "ok": true,
-            "queued": queued_count,
-            "failed": failed_count,
-            "total": total,
-            "results": results,
-        }))
-        .into_response();
-    }
 
     let client = match vidmoly::VidmolyClient::new() {
         Ok(c) => c,
@@ -3716,22 +3186,6 @@ pub struct VidmolyMarkReadyRequest {
 /// With no movie_id, every entry is marked ready; with a movie_id, only that
 /// movie's versions. Mirrors `tenbit vidmoly mark-ready`.
 async fn vidmoly_mark_ready_handler(Json(req): Json<VidmolyMarkReadyRequest>) -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        let q = req.movie_id.as_deref();
-        match byse::mark_ready(q).await {
-            Ok(count) => {
-                log::emit_line(format!("✓ Marked {} Byse entr(ies) as READY", count));
-                return Json(serde_json::json!({ "ok": true, "marked": count })).into_response();
-            }
-            Err(e) => {
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "error": e.to_string() })),
-                )
-                    .into_response();
-            }
-        }
-    }
 
     let manifest = match load_manifest() {
         Ok(m) => m,
@@ -3826,21 +3280,6 @@ async fn vidmoly_refresh_handler(
     Query(q): Query<std::collections::HashMap<String, String>>,
 ) -> Response {
     let force = q.get("force").map(|v| v == "1").unwrap_or(false);
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        match byse::sync(force).await {
-            Ok(msg) => {
-                log::emit_line(format!("✓ {}", msg));
-                return Json(serde_json::json!({ "ok": true, "message": msg })).into_response();
-            }
-            Err(e) => {
-                return (
-                    StatusCode::BAD_GATEWAY,
-                    Json(serde_json::json!({ "error": format!("Byse sync failed: {}", e) })),
-                )
-                    .into_response();
-            }
-        }
-    }
 
     let client = match vidmoly::VidmolyClient::new() {
         Ok(c) => c,
@@ -3997,12 +3436,6 @@ async fn vidmoly_refresh_handler(
 
 /// POST /api/vidmoly/link — manually link a movie or episode to an existing file code.
 async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        match byse::link_movie(&req.movie_id, &req.file_code, req.version_stream.as_deref()).await {
-            Ok(()) => return Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "file_code": req.file_code })).into_response(),
-            Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
-        }
-    }
 
     let client = match vidmoly::VidmolyClient::new() {
         Ok(c) => c,
@@ -4088,12 +3521,6 @@ async fn vidmoly_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
 
 /// POST /api/vidmoly/unlink — remove the vidmoly link for a movie version.
 async fn vidmoly_unlink_handler(Json(req): Json<VidmolyUnlinkRequest>) -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        match byse::unlink_movie(&req.movie_id, req.version_stream.as_deref()).await {
-            Ok(()) => return Json(serde_json::json!({ "ok": true, "removed": true })).into_response(),
-            Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
-        }
-    }
 
     let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
     let removed = match &req.version_stream {
@@ -4115,22 +3542,6 @@ async fn vidmoly_unlink_handler(Json(req): Json<VidmolyUnlinkRequest>) -> Respon
 /// vidmoly state (phantom uploads that never materialized). No API calls made;
 /// the cleaned state is published to KV so the live site reflects it.
 async fn vidmoly_remove_failed_handler() -> Response {
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        let mut state = byse::ByseState::load().unwrap_or_default();
-        let mut removed = 0;
-        state.entries.retain(|_, e| {
-            if e.status == byse::status::FAILED {
-                removed += 1;
-                false
-            } else {
-                true
-            }
-        });
-        let _ = state.save();
-        let _ = byse::publish_state(&state).await;
-        log::emit_line(format!("✗ Removed {} failed Byse entries", removed));
-        return Json(serde_json::json!({ "ok": true, "removed": removed })).into_response();
-    }
 
     let mut state = vidmoly::VidmolyState::load().unwrap_or_default();
     let removed = state.prune_failed();
@@ -4225,7 +3636,7 @@ async fn vidara_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Respons
                 (ws.clone(), sz)
             }
             _ => {
-                let (st, sz, _) = crate::byse::pick_upload_stream(movie);
+                let (st, sz, _) = crate::vidara::pick_upload_stream(movie);
                 (st, sz)
             }
         }
@@ -4320,7 +3731,7 @@ async fn vidara_bulk_upload_handler(Json(req): Json<VidmolyBulkUploadRequest>) -
                         (ws.clone(), sz)
                     }
                     _ => {
-                        let (st, sz, _) = crate::byse::pick_upload_stream(m);
+                        let (st, sz, _) = crate::vidara::pick_upload_stream(m);
                         (st, sz)
                     }
                 };
@@ -4563,7 +3974,6 @@ struct DispatchSubtitlesRequest {
     stream: Option<String>,
     limit: Option<usize>,
     force: Option<bool>,
-    enrich_only: Option<bool>,
 }
 
 #[derive(serde::Deserialize)]
@@ -5013,7 +4423,6 @@ async fn actions_dispatch_subtitles_handler(
         "stream": req.stream.as_deref().unwrap_or("").trim(),
         "limit": req.limit.map(|l| l.to_string()).unwrap_or_else(|| "50".to_string()),
         "force": req.force.unwrap_or(false),
-        "enrich_only": req.enrich_only.unwrap_or(false),
     });
 
     let payload = serde_json::json!({

@@ -153,15 +153,15 @@ export function toggleFavorite(id: string): boolean {
 // Preferred Streaming Server
 // ============================================================
 
-export function getPreferredServer(): 'vidara' | 'byse' | null {
+export function getPreferredServer(): 'vidara' | 'vidmoly' | null {
   try {
-    return (localStorage.getItem(KEYS.PREFERRED_SERVER) as 'vidara' | 'byse') || null;
+    return (localStorage.getItem(KEYS.PREFERRED_SERVER) as 'vidara' | 'vidmoly') || null;
   } catch {
     return null;
   }
 }
 
-export function setPreferredServer(server: 'vidara' | 'byse'): void {
+export function setPreferredServer(server: 'vidara' | 'vidmoly'): void {
   try {
     localStorage.setItem(KEYS.PREFERRED_SERVER, server);
   } catch {}

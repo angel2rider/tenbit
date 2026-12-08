@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'movies' | 'vidara' | 'byse' | 'vidmoly' | 'analyze' | 'subtitles' | 'editor' | 'show-editor';
+export type View = 'dashboard' | 'movies' | 'vidara' | 'vidmoly' | 'analyze' | 'subtitles' | 'editor' | 'show-editor';
 
 export interface RouteInfo {
   view: View;
@@ -11,8 +11,6 @@ const STORAGE_KEY = 'tenbit_admin_last_route';
 /**
  * Parse the current window.location.hash or a provided hash string into RouteInfo.
  * Supports hashes like:
- * - `#/byse` or `#byse`
- * - `#/byse?filter=shows`
  * - `#/vidara?filter=movies`
  * - `#/movies?tab=shows`
  * - `#/dashboard?mode=all`
@@ -44,8 +42,8 @@ export function parseHash(hashStr?: string): RouteInfo {
   } else if (rawView === 'show-editor' || rawView === 'show') {
     view = 'show-editor';
     id = segments[1] ? decodeURIComponent(segments[1]) : (params.id || null);
-  } else if (['dashboard', 'movies', 'vidara', 'byse', 'vidmoly', 'analyze', 'subtitles'].includes(rawView)) {
-    view = (rawView === 'vidmoly' ? 'byse' : rawView) as View;
+  } else if (['dashboard', 'movies', 'vidara', 'vidmoly', 'analyze', 'subtitles'].includes(rawView)) {
+    view = rawView as View;
   }
 
   return { view, id, params };

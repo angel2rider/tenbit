@@ -19,7 +19,6 @@ import { FeaturedFilmSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
 import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../lib/motion';
 import WebPlayer from '../components/WebPlayer';
-import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 import RatingBadge from '../components/RatingBadge';
 import GoldButton from '../components/GoldButton';
@@ -33,8 +32,7 @@ export default function ShowDetail() {
   const [activeEpisode, setActiveEpisode] = useState<TvEpisode | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'byse' | null>(null);
-  const [showServerChoiceModal, setShowServerChoiceModal] = useState(false);
+  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'vidmoly' | null>(null);
   const [signedStreamUrl, setSignedStreamUrl] = useState<string | null>(null);
   const [copiedEpId, setCopiedEpId] = useState<string | null>(null);
 
@@ -239,24 +237,13 @@ export default function ShowDetail() {
   const handlePlayEpisode = (ep: TvEpisode, verId?: string) => {
     const targetVerId = verId || (ep.versions?.[0]?.id ?? null);
     const ver = targetVerId ? ep.versions?.find((v) => v.id === targetVerId) : ep.versions?.[0];
-    const byseEmbed = ver?.byse?.embed_url ?? ver?.vidmoly?.embed_url ?? ep.byse?.embed_url ?? ep.vidmoly?.embed_url ?? null;
+    const vidmolyEmbed = ver?.vidmoly?.embed_url ?? ep.vidmoly?.embed_url ?? null;
     const vidaraEmbed = ver?.vidara?.embed_url ?? ep.vidara?.embed_url ?? null;
 
     setActiveEpisode(ep);
     setSelectedVersionId(targetVerId);
-
-    if (byseEmbed && vidaraEmbed) {
-      setShowServerChoiceModal(true);
-    } else if (vidaraEmbed) {
-      setWebPlayerSource('vidara');
-      setShowWebPlayer(true);
-    } else if (byseEmbed) {
-      setWebPlayerSource('byse');
-      setShowWebPlayer(true);
-    } else {
-      setWebPlayerSource(null);
-      setShowWebPlayer(true);
-    }
+    setWebPlayerSource(vidaraEmbed ? 'vidara' : vidmolyEmbed ? 'vidmoly' : null);
+    setShowWebPlayer(true);
   };
 
   const handleNextEpisode = () => {
@@ -759,7 +746,7 @@ export default function ShowDetail() {
                       <svg className="w-3.5 h-3.5 relative z-10 text-[#dea42b]" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z" />
                       </svg>
-                      <span className="relative z-10 text-xs font-bold text-[#f7f5f0]">{ep.vidmoly?.canplay || ep.byse?.canplay || ep.vidara?.canplay ? 'Watch Preview' : 'Watch'}</span>
+                      <span className="relative z-10 text-xs font-bold text-[#f7f5f0]">{ep.vidmoly?.canplay || ep.vidara?.canplay ? 'Watch Preview' : 'Watch'}</span>
                     </GoldButton>
 
                     <div className="flex items-center gap-1.5">
@@ -815,12 +802,10 @@ export default function ShowDetail() {
       {showWebPlayer && activeEpisode && (
         <WebPlayer
           streamUrl={signedStreamUrl}
-          byseEmbedUrl={
+          vidmolyEmbedUrl={
             (selectedVersionId
-              ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.byse?.embed_url ??
-                activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidmoly?.embed_url
+              ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidmoly?.embed_url
               : null) ??
-            activeEpisode.byse?.embed_url ??
             activeEpisode.vidmoly?.embed_url ??
             null
           }
@@ -847,7 +832,6 @@ export default function ShowDetail() {
             subtitleTracks: activeEpisode.subtitleTracks,
             badges: activeEpisode.badges,
             vidmoly: activeEpisode.vidmoly,
-            byse: activeEpisode.byse,
             vidara: activeEpisode.vidara,
           }}
           posterUrl={backdropUrl || undefined}
@@ -881,27 +865,6 @@ export default function ShowDetail() {
         />
       )}
 
-      {showServerChoiceModal && activeEpisode && show && (
-        <ServerChoiceModal
-          isOpen={showServerChoiceModal}
-          onClose={() => setShowServerChoiceModal(false)}
-          onSelect={(source) => {
-            setShowServerChoiceModal(false);
-            setWebPlayerSource(source);
-            setShowWebPlayer(true);
-          }}
-          title={`${show.title} - S${activeEpisode.seasonNumber}E${activeEpisode.episodeNumber}: ${activeEpisode.title}`}
-          hasVidara={Boolean(
-            (selectedVersionId ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidara?.embed_url : null) ??
-            activeEpisode.vidara?.embed_url
-          )}
-          hasByse={Boolean(
-            (selectedVersionId ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.byse?.embed_url ?? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidmoly?.embed_url : null) ??
-            activeEpisode.byse?.embed_url ?? activeEpisode.vidmoly?.embed_url
-          )}
-          activeSource={webPlayerSource}
-        />
-      )}
     </motion.div>
   );
 }

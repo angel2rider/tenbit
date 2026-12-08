@@ -15,7 +15,7 @@ import { BoltIcon, ArrowPathIcon, ShieldCheckIcon, FilmIcon, TvIcon } from './Ic
 export const MAX_ENCODE_SIZE_BYTES = 15 * 1024 * 1024 * 1024; // 15 GB
 
 export interface EncodeProviderConfig {
-  id: 'byse' | 'vidara';
+  id: 'vidmoly' | 'vidara';
   name: string;
   host: string;
   tagline: string;
@@ -1001,24 +1001,24 @@ export function EncodeProviderView({ config }: { config: EncodeProviderConfig })
   );
 }
 
-export function ByseView() {
+export function VidmolyView() {
   const config: EncodeProviderConfig = {
-    id: 'byse',
-    name: 'Byse',
-    host: 'bysefujedu.com',
-    tagline: 'High Performance CDN Streaming',
-    description: 'In-browser encodes — Byse fetches videos from your worker, encodes them, and the site plays them in a fast CDN player.',
-    envKeyName: 'BYSE_API_KEY',
-    accentBadgeColor: 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300',
+    id: 'vidmoly',
+    name: 'Vidmoly',
+    host: 'vidmoly.me',
+    tagline: 'Legacy in-browser encodes',
+    description: 'The older provider — in-browser encodes fetched from your worker, kept for links that already exist. New encodes go to Vidara.',
+    envKeyName: 'VIDMOLY_API_KEY',
+    accentBadgeColor: 'bg-amber-500/20 border border-amber-500/40 text-amber-300',
     api: {
-      overview: api.byse,
-      upload: api.byseUpload,
-      bulkUpload: api.byseBulkUpload,
-      refresh: api.byseRefresh,
-      markReady: api.byseMarkReady,
-      link: api.byseLink,
-      unlink: api.byseUnlink,
-      removeFailed: api.byseRemoveFailed,
+      overview: api.vidmoly,
+      upload: api.vidmolyUpload,
+      bulkUpload: api.vidmolyBulkUpload,
+      refresh: api.vidmolyRefresh,
+      markReady: api.vidmolyMarkReady,
+      link: api.vidmolyLink,
+      unlink: api.vidmolyUnlink,
+      removeFailed: api.vidmolyRemoveFailed,
     },
   };
 
@@ -1049,4 +1049,4 @@ export function VidaraView() {
   return <EncodeProviderView config={config} />;
 }
 
-export default ByseView;
+export default VidaraView;

@@ -14,7 +14,6 @@ import {
   BoltIcon,
   ArrowPathIcon,
   SignalIcon,
-  PlayIcon,
   ChatBubbleBottomCenterTextIcon,
   CheckCircleIcon,
   XCircleIcon,
@@ -95,25 +94,11 @@ const SCENARIOS: Scenario[] = [
     command: 'vidara status',
   },
   {
-    id: 'byse-status',
-    icon: FilmIcon,
-    title: 'Byse encodes',
-    sub: 'Fast CDN in-browser encodes on Byse (bysefujedu.com)',
-    command: 'byse status',
-  },
-  {
     id: 'vidara-sync',
     icon: ArrowPathIcon,
     title: 'Sync Vidara',
     sub: 'Auto-link & refresh encode statuses on Vidara',
     command: 'vidara sync',
-  },
-  {
-    id: 'byse-sync',
-    icon: ArrowPathIcon,
-    title: 'Sync Byse',
-    sub: 'Auto-link & refresh encode statuses on Byse',
-    command: 'byse sync',
   },
   {
     id: 'vidara-publish',
@@ -123,29 +108,22 @@ const SCENARIOS: Scenario[] = [
     command: 'vidara publish',
   },
   {
-    id: 'byse-publish',
-    icon: PlayIcon,
-    title: 'Publish Byse',
-    sub: 'Push cached Byse status to live site — zero API calls',
-    command: 'byse publish',
-  },
-  {
     id: 'subtitles-status',
     icon: ChatBubbleBottomCenterTextIcon,
     title: 'Subtitle Coverage',
-    sub: 'Check multi-language subtitle tracks backed up to HF & Byse',
+    sub: 'Check multi-language subtitle tracks backed up to the HF bucket',
     command: 'subtitles status',
   },
   {
     id: 'subtitles-sync',
     icon: BoltIcon,
     title: 'Sync Subtitles',
-    sub: 'Extract from Vidara, backup to HF bucket, and upload to Byse',
+    sub: 'Extract from Vidara and back them up to the HF bucket',
     command: 'subtitles sync',
   },
 ];
 
-const GROUP_ORDER = ['Library', 'Vidara', 'Byse', 'Subtitles', 'Diagnostics', 'Trailers', 'Vidmoly'];
+const GROUP_ORDER = ['Library', 'Vidara', 'Vidmoly', 'Subtitles', 'Diagnostics', 'Trailers'];
 
 export default function Dashboard({
   status,
@@ -185,7 +163,6 @@ export default function Dashboard({
   );
   const armedTimer = useRef<number | null>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
-  const [byse, setByse] = useState<VidmolySummary | null>(null);
   const [vidara, setVidara] = useState<VidmolySummary | null>(null);
 
   // Load the command catalog (every CLI command exposed by the server)
@@ -193,12 +170,11 @@ export default function Dashboard({
     api.commands().then(setCommands).catch(() => setCommands([]));
   }, []);
 
-  // Vidara & Byse status strips — free to poll (served from local cache)
+  // Vidara status strip — free to poll (served from local cache)
   useEffect(() => {
     let cancelled = false;
     const load = () => {
       api.vidaraSummary().then((s) => { if (!cancelled) setVidara(s); }).catch(() => {});
-      api.byseSummary().then((s) => { if (!cancelled) setByse(s); }).catch(() => {});
     };
     load();
     const t = window.setInterval(load, 30_000);
@@ -489,63 +465,6 @@ export default function Dashboard({
               >
                 <SignalIcon className="h-3.5 w-3.5" />
                 <span>Republish Vidara</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ---------- Byse status strip ---------- */}
-        {byse && (
-          <div className="border-b border-warm-faint bg-emerald-950/10 px-5 py-3">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                <FilmIcon className="h-3.5 w-3.5" />
-                <span>Byse (bysefujedu.com)</span>
-              </span>
-              <span className="text-xs text-warm">
-                <b className="text-emerald-300">{byse.ready}</b>
-                <span className="text-warm-subtle"> ready</span>
-              </span>
-              {byse.uploading > 0 && (
-                <span className="text-xs text-warm">
-                  <b className="text-cyan-300/90">{byse.uploading}</b>
-                  <span className="text-warm-subtle"> uploading</span>
-                </span>
-              )}
-              {byse.processing > 0 && (
-                <span className="text-xs text-warm">
-                  <b className="text-yellow-300/90">{byse.processing}</b>
-                  <span className="text-warm-subtle"> processing</span>
-                </span>
-              )}
-              {byse.failed > 0 && (
-                <span className="text-xs text-warm">
-                  <b className="text-red-400/90">{byse.failed}</b>
-                  <span className="text-warm-subtle"> failed</span>
-                </span>
-              )}
-              <span className="text-xs text-warm-subtle">
-                {byse.total} slots · {formatBytes(byse.storage_used || 0)} used · max 15 GB
-              </span>
-              {byse.quota_remaining !== undefined && byse.quota_remaining !== null && (
-                <span className="text-xs text-warm-subtle">
-                  API left today:{' '}
-                  <b className={byse.quota_exhausted ? 'text-red-400' : 'text-emerald-300'}>
-                    {byse.quota_remaining}
-                  </b>
-                  {byse.quota_date ? ` (${byse.quota_date})` : ''}
-                </span>
-              )}
-              <button
-                onClick={() => {
-                  pickCommand('byse publish', 'byse-publish');
-                  runCommand('byse publish');
-                }}
-                className="ml-auto flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
-                title="Re-push cached Byse status to live site — zero API calls"
-              >
-                <PlayIcon className="h-3.5 w-3.5" />
-                <span>Republish Byse</span>
               </button>
             </div>
           </div>

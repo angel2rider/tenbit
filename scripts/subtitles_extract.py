@@ -3,7 +3,7 @@
 Subtitles extraction and Hugging Face upload helper for Tenbit media ingest.
 Extracts embedded subtitle tracks from video files using ffprobe/ffmpeg,
 converts to standard WebVTT, uploads to Hugging Face bucket, and
-registers tracks in subtitles.json for deferred linking to Vidara and Byse.
+registers tracks in subtitles.json for deferred linking to Vidara.
 """
 
 import os
@@ -407,7 +407,6 @@ def extract_and_upload_subtitles(
                     "language_clean": item["clean_lang"],
                     "hf_path": item["hf_dest"],
                     "vidara_url": "",
-                    "byse_uploaded": False,
                     "file_size": item["file_size"],
                     "is_forced": item["is_forced"],
                     "is_sdh": item["is_sdh"],
@@ -444,7 +443,6 @@ def extract_and_upload_subtitles(
             state["streams"][stream_key] = {
                 "stream": stream_key,
                 "vidara_file_code": None,
-                "byse_file_code": None,
                 "tracks": extracted_tracks,
                 "updated_at": datetime.now(timezone.utc).isoformat()
             }

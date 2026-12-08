@@ -20,7 +20,6 @@ import { FeaturedFilmSkeleton } from '../components/Skeleton';
 import { resetTheme } from '../lib/theme-colors';
 import { fadePageVariants, fadeUp, staggerContainer, CINEMATIC_EASE } from '../lib/motion';
 import WebPlayer from '../components/WebPlayer';
-import ServerChoiceModal from '../components/ServerChoiceModal';
 import PlaybackSuitabilityCard from '../components/PlaybackSuitabilityCard';
 import RatingBadge from '../components/RatingBadge';
 import GoldButton from '../components/GoldButton';
@@ -105,8 +104,7 @@ export default function MovieDetail() {
   const [trailerNonce, setTrailerNonce] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'byse' | null>(null);
-  const [showServerChoiceModal, setShowServerChoiceModal] = useState(false);
+  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'vidmoly' | null>(null);
   // Signed /api/dl URLs keyed by version ID (copy/open/playlist).
   const [signedStreamUrls, setSignedStreamUrls] = useState<Record<string, string>>({});
   const trailerRef = useRef<HTMLVideoElement>(null);
@@ -845,35 +843,19 @@ export default function MovieDetail() {
                 </GoldButton>
               </div>
 
-              {/* Watch in Browser */}
+              {/* Watch in Browser — the Vidara encode */}
               {(() => {
                 const currentVer = selectedVersion || (movie.versions && movie.versions[0]) || null;
-                const byseEmbed = currentVer?.byse?.embed_url ?? currentVer?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url ?? null;
                 const vidaraEmbed = currentVer?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null;
-                const hasByse = Boolean(byseEmbed);
-                const hasVidara = Boolean(vidaraEmbed);
-
-                if (!hasVidara && !hasByse) return null;
-
-                const handleWatchClick = () => {
-                  if (hasVidara && hasByse) {
-                    setShowServerChoiceModal(true);
-                  } else if (hasVidara) {
-                    setWebPlayerSource('vidara');
-                    setShowWebPlayer(true);
-                  } else if (hasByse) {
-                    setWebPlayerSource('byse');
-                    setShowWebPlayer(true);
-                  } else {
-                    setWebPlayerSource(null);
-                    setShowWebPlayer(true);
-                  }
-                };
+                if (!vidaraEmbed) return null;
 
                 return (
                   <div className="flex flex-wrap items-center gap-3">
                     <button
-                      onClick={handleWatchClick}
+                      onClick={() => {
+                        setWebPlayerSource('vidara');
+                        setShowWebPlayer(true);
+                      }}
                       className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
                     >
                       <svg className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -883,27 +865,10 @@ export default function MovieDetail() {
                       <span className="flex flex-col items-start">
                         <span className="font-bold tracking-tight text-white">Watch in Browser</span>
                         <span className="text-[10px] font-medium uppercase tracking-widest text-white/50">
-                          {hasVidara && hasByse
-                            ? 'Vidara & Byse Available'
-                            : (hasVidara || hasByse)
-                            ? 'Encoded Preview'
-                            : 'Preview'}
+                          Vidara Preview
                         </span>
                       </span>
                     </button>
-                    {hasVidara && hasByse && (
-                      <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-[#f0ede8]/70 font-mono">
-                        <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                          Vidara
-                        </span>
-                        <span className="text-white/30">•</span>
-                        <span className="inline-flex items-center gap-1.5 text-cyan-300 font-semibold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                          Byse
-                        </span>
-                      </div>
-                    )}
                   </div>
                 );
               })()}
@@ -1220,7 +1185,7 @@ export default function MovieDetail() {
         <WebPlayer
           movie={movie}
           version={movie.versions.find(v => v.id === selectedVersionId) || movie.versions.find(v => v.id === movie.defaultVersionId) || null}
-          byseEmbedUrl={selectedVersion?.byse?.embed_url ?? selectedVersion?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url ?? null}
+          vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
           vidaraEmbedUrl={selectedVersion?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null}
           streamUrl={currentSignedUrl}
           posterUrl={backdropUrl || undefined}
@@ -1232,21 +1197,6 @@ export default function MovieDetail() {
         />
       )}
 
-      {movie && (
-        <ServerChoiceModal
-          isOpen={showServerChoiceModal}
-          onClose={() => setShowServerChoiceModal(false)}
-          onSelect={(source) => {
-            setShowServerChoiceModal(false);
-            setWebPlayerSource(source);
-            setShowWebPlayer(true);
-          }}
-          title={`${movie.title} (${(selectedVersion || movie.versions?.[0])?.resolution || movie.resolution})`}
-          hasVidara={Boolean(selectedVersion?.vidara?.embed_url ?? movie.vidara?.embed_url)}
-          hasByse={Boolean(selectedVersion?.byse?.embed_url ?? selectedVersion?.vidmoly?.embed_url ?? movie.byse?.embed_url ?? movie.vidmoly?.embed_url)}
-          activeSource={webPlayerSource}
-        />
-      )}
     </motion.div>
   );
 }

@@ -56,7 +56,7 @@ const TRAILER_EXT_RE = /\.(mp4|mkv|mov|webm|m4v)$/i;
 let manifestCache: { at: number; data: unknown } | null = null;
 const MANIFEST_CACHE_TTL_MS = 60_000;
 
-// In-memory cache for provider encode maps (Byse/Vidmoly and Vidara), so polling
+// In-memory cache for provider encode maps (Vidmoly and Vidara), so polling
 // and parallel requests don't hit KV or D1 repeatedly.
 let vidmolyCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
 let vidaraCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
@@ -77,7 +77,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "media-src 'self' blob:",
-    "frame-src 'self' https://byse.sx https://*.byse.sx https://bysefujedu.com https://*.bysefujedu.com https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
+    "frame-src 'self' https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -171,8 +171,8 @@ export default {
       return handleTrailerResolve(slug, env);
     }
 
-    // GET /api/vidmoly or /api/byse or /api/vidara - Return the encode map
-    if (path === "/api/vidmoly" || path === "/api/byse") {
+    // GET /api/vidmoly or /api/vidara - Return the encode map
+    if (path === "/api/vidmoly") {
       return handleVidmoly(env);
     }
     if (path === "/api/vidara") {
@@ -1304,11 +1304,6 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function normalizeEmbedUrl(url: string | undefined): string {
-  if (!url) return "";
-  return url.replace(/^https?:\/\/byse\.sx\/e\//i, "https://bysefujedu.com/e/");
-}
-
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
   let timer: any;
   const timeoutPromise = new Promise<T>((resolve) => {
@@ -1337,30 +1332,17 @@ function getEncodeEntry(map: Record<string, VidmolyEntry> | undefined, streamPat
   return undefined;
 }
 
-/** Fetch the vidmoly/byse encode map. KV first (zero D1 row reads), then in-memory cache, then D1 fallback. */
+/** Fetch the legacy vidmoly encode map. KV first (zero D1 row reads), then the in-memory cache. */
 async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>> {
-  // 0. In-memory cache
   if (vidmolyCache && Date.now() - vidmolyCache.at < ENCODE_CACHE_TTL_MS) {
     return vidmolyCache.data;
   }
 
-  // 1. KV first (key 'byse_v2', 'byse', or 'vidmoly' — single edge key read, 0 D1 rows)
   try {
-    let kvData = await withTimeout(env.MANIFEST.get("byse_v2"), 2500, null);
-    if (!kvData) {
-      kvData = await withTimeout(env.MANIFEST.get("byse"), 2500, null);
-    }
-    if (!kvData) {
-      kvData = await withTimeout(env.MANIFEST.get("vidmoly"), 2500, null);
-    }
+    const kvData = await withTimeout(env.MANIFEST.get("vidmoly"), 2500, null);
     if (kvData) {
       const parsed = JSON.parse(kvData) as VidmolyState;
       const raw = parsed.entries || {};
-      for (const k of Object.keys(raw)) {
-        if (raw[k]?.embed_url) {
-          raw[k].embed_url = normalizeEmbedUrl(raw[k].embed_url);
-        }
-      }
       vidmolyCache = { at: Date.now(), data: raw };
       return raw;
     }
@@ -1373,74 +1355,36 @@ async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>>
   return {};
 }
 
-/** Attach `vidmoly` and `byse` info to every movie (movie-level = best ready entry or any uploaded version)
- *  and to each version (entry keyed by that version's stream path). */
-function mergeVidmoly(movies: any[], vidmoly: Record<string, VidmolyEntry>): void {
-  for (const movie of movies) {
-    const versions = movie.versions || [];
-    let bestReady: VidmolyEntry | null = null;
-    let anyVersionEntry: VidmolyEntry | null = null;
+/**
+ * Attach a provider's PLAYABLE encodings to a movie (movie-level = best ready
+ * entry, or a ready version) and to each version.
+ *
+ * Only entries whose `canplay` is true are attached — an encode that is still
+ * processing would open an empty player.
+ */
+function mergeProvider(item: any, map: Record<string, VidmolyEntry>, key: 'vidmoly' | 'vidara'): void {
+  let bestReady: VidmolyEntry | null = null;
 
-    for (const version of versions) {
-      const entry = getEncodeEntry(vidmoly, version?.stream);
-      if (entry) {
-        version.vidmoly = entry;
-        version.byse = entry;
-        if (!anyVersionEntry) anyVersionEntry = entry;
-      }
-      if (entry && entry.canplay && !bestReady) bestReady = entry;
-    }
-
-    const primary = getEncodeEntry(vidmoly, movie.stream);
-    let finalEntry: VidmolyEntry | null = null;
-    if (primary && primary.canplay) {
-      finalEntry = primary;
-    } else if (bestReady) {
-      finalEntry = bestReady;
-    } else if (primary) {
-      finalEntry = primary;
-    } else if (anyVersionEntry) {
-      finalEntry = anyVersionEntry;
-    }
-
-    movie.vidmoly = finalEntry;
-    movie.byse = finalEntry;
+  for (const version of item.versions || []) {
+    const entry = getEncodeEntry(map, version?.stream);
+    if (!entry?.canplay) continue;
+    version[key] = entry;
+    if (!bestReady) bestReady = entry;
   }
+
+  const primary = getEncodeEntry(map, item.stream);
+  item[key] = primary?.canplay ? primary : bestReady;
 }
 
-/** Attach `vidmoly` and `byse` info to every show, season, and episode. */
+/** Attach the legacy vidmoly encodes to every movie, version and episode. */
+function mergeVidmoly(movies: any[], vidmoly: Record<string, VidmolyEntry>): void {
+  for (const movie of movies) mergeProvider(movie, vidmoly, 'vidmoly');
+}
+
 function mergeVidmolyShows(shows: any[], vidmoly: Record<string, VidmolyEntry>): void {
   for (const show of shows) {
     for (const season of show.seasons || []) {
-      for (const ep of season.episodes || []) {
-        let bestReady: VidmolyEntry | null = null;
-        let anyVersionEntry: VidmolyEntry | null = null;
-
-        for (const version of ep.versions || []) {
-          const entry = getEncodeEntry(vidmoly, version?.stream);
-          if (entry) {
-            version.vidmoly = entry;
-            version.byse = entry;
-            if (!anyVersionEntry) anyVersionEntry = entry;
-          }
-          if (entry && entry.canplay && !bestReady) bestReady = entry;
-        }
-
-        const primary = getEncodeEntry(vidmoly, ep.stream);
-        let finalEntry: VidmolyEntry | null = null;
-        if (primary && primary.canplay) {
-          finalEntry = primary;
-        } else if (bestReady) {
-          finalEntry = bestReady;
-        } else if (primary) {
-          finalEntry = primary;
-        } else if (anyVersionEntry) {
-          finalEntry = anyVersionEntry;
-        }
-
-        ep.vidmoly = finalEntry;
-        ep.byse = finalEntry;
-      }
+      for (const ep of season.episodes || []) mergeProvider(ep, vidmoly, 'vidmoly');
     }
   }
 }

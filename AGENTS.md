@@ -18,10 +18,9 @@
   ```
 
 ## 3. Video Upload Limits & Providers
-- **File Size Limit**: Files queued for Byse or Vidara encodes must not exceed **15 GB**.
+- **File Size Limit**: Files queued for Vidara encodes must not exceed **15 GB**.
 - **Providers**:
   - **Vidara** (`vidara.to`): Supports multi-audio tracks and subtitles.
-  - **Byse** (`byse.sx`): Clean playback, faster, no native subtitles/multi-audio tracks.
 
 ## 4. Automated Media Ingest (aria2c + Stream-Unzip)
 - Use `.github/workflows/remote-ingest.yml` (`workflow_dispatch`) to download direct links via `aria2c` and upload to Hugging Face bucket.
@@ -30,8 +29,8 @@
 - **Disk Preservation**: Cleans up extracted files and temporary directories after each season, keeping peak disk usage under ~5 GB even across multi-season runs.
 - Automatically triggers `tenbit sync` on the VPS once after all seasons finish uploading so new titles appear in the library immediately.
 
-## 5. Distributed Subtitle Sync (Vidara to Byse)
+## 5. Distributed Subtitle Sync (Vidara to Hugging Face)
 - Use `.github/workflows/subtitles-sync.yml` (`workflow_dispatch` or recurring cron every 6 hours) to offload subtitle extraction from the Oracle VPS to GitHub runners.
-- Queries Vidara for WebVTT tracks, stores them in Hugging Face bucket, uploads to Byse, and enriches embed URLs directly in Cloudflare KV & D1.
-- Updated `subtitles.json` and `byse.json` are automatically synced back to `/opt/tenbit/` on the VPS and backed up to the `state-backups` branch.
+- Queries Vidara for WebVTT tracks and stores them in the Hugging Face bucket.
+- The updated `subtitles.json` is automatically synced back to `/opt/tenbit/` on the VPS and backed up to the `state-backups` branch.
 

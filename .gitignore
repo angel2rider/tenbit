@@ -51,7 +51,6 @@ state/*.json
 apps/tenbit-cli/overrides.json
 apps/tenbit-cli/vidmoly.json
 apps/tenbit-cli/vidara.json
-apps/tenbit-cli/byse.json
 apps/tenbit-cli/sessions.json
 apps/tenbit-cli/*.old.json
 

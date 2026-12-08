@@ -487,7 +487,7 @@ pub fn upload_source_url_for_stream(stream: &str) -> String {
     if let Ok(secret) = std::env::var("STREAM_SIGNING_SECRET") {
         if !secret.trim().is_empty() {
             let expires = Utc::now().timestamp() + 3 * 24 * 3600; // 3 days
-            let sig = crate::byse::hmac_sha256_hex(secret.trim(), &format!("{}:{}", stream, expires));
+            let sig = crate::matcher::hmac_sha256_hex(secret.trim(), &format!("{}:{}", stream, expires));
             url = format!("{}?expires={}&sig={}", url, expires, sig);
         }
     }
@@ -495,7 +495,7 @@ pub fn upload_source_url_for_stream(stream: &str) -> String {
 }
 
 pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
-    crate::byse::pick_upload_stream(movie)
+    pick_upload_stream(movie)
 }
 
 // ---------------------------------------------------------------------------
@@ -567,7 +567,7 @@ pub fn heal_duplicate_links(state: &mut VidaraState, manifest: &Manifest) -> usi
 pub async fn sync(force: bool) -> Result<String> {
     let client = VidaraClient::new()?;
     let mut state = VidaraState::load().unwrap_or_default();
-    let manifest = crate::byse::load_manifest()?;
+    let manifest = crate::matcher::load_manifest()?;
 
     // Heal any duplicate links
     let healed = heal_duplicate_links(&mut state, &manifest);
@@ -660,7 +660,7 @@ pub async fn sync(force: bool) -> Result<String> {
                 if !file_matches_stream(&file_tokens, &m.title, &s) {
                     continue;
                 }
-                if !crate::byse::tier_allows_link(file_tier, slot_tier) {
+                if !crate::matcher::tier_allows_link(file_tier, slot_tier) {
                     continue;
                 }
                 println!(
@@ -719,10 +719,10 @@ pub async fn sync(force: bool) -> Result<String> {
                                     continue;
                                 }
                             }
-                            if !crate::byse::file_matches_show(&file_tokens, &show.title, sn.seasonNumber, ep.episodeNumber, &s) {
+                            if !crate::matcher::file_matches_show(&file_tokens, &show.title, sn.seasonNumber, ep.episodeNumber, &s) {
                                 continue;
                             }
-                            if !crate::byse::tier_allows_link(file_tier, slot_tier) {
+                            if !crate::matcher::tier_allows_link(file_tier, slot_tier) {
                                 continue;
                             }
                             println!(
@@ -869,7 +869,7 @@ pub async fn sync(force: bool) -> Result<String> {
 
 pub async fn upload_stream(stream: &str) -> Result<String> {
     // Enforce 15 GB file size limit
-    if let Ok(manifest) = crate::byse::load_manifest() {
+    if let Ok(manifest) = crate::matcher::load_manifest() {
         let max_bytes: u64 = 15 * 1024 * 1024 * 1024;
         for m in &manifest.movies {
             if !m.versions.is_empty() {
@@ -1012,7 +1012,7 @@ pub async fn upload_streams_batch(
 }
 
 pub async fn upload_movie(query: &str) -> Result<String> {
-    let manifest = crate::byse::load_manifest()?;
+    let manifest = crate::matcher::load_manifest()?;
     let q = query.trim().to_lowercase();
     let movie = manifest
         .movies
@@ -1031,7 +1031,7 @@ pub async fn link_movie(query: &str, file_code: &str, version_stream: Option<&st
     let stream = match version_stream {
         Some(s) if !s.is_empty() => s.to_string(),
         _ => {
-            let manifest = crate::byse::load_manifest()?;
+            let manifest = crate::matcher::load_manifest()?;
             let q = query.trim().to_lowercase();
             let movie = manifest
                 .movies
@@ -1080,7 +1080,7 @@ pub async fn unlink_movie(query: &str, version_stream: Option<&str>) -> Result<(
     let stream = match version_stream {
         Some(s) if !s.is_empty() => s.to_string(),
         _ => {
-            let manifest = crate::byse::load_manifest()?;
+            let manifest = crate::matcher::load_manifest()?;
             let q = query.trim().to_lowercase();
             let movie = manifest
                 .movies
@@ -1102,7 +1102,7 @@ pub async fn mark_ready(query: Option<&str>) -> Result<usize> {
     let mut count = 0;
     if let Some(q) = query {
         let q = q.trim().to_lowercase();
-        let manifest = crate::byse::load_manifest()?;
+        let manifest = crate::matcher::load_manifest()?;
         if let Some(m) = manifest.movies.iter().find(|m| m.id.to_lowercase() == q || m.title.to_lowercase() == q) {
             let streams = std::iter::once(&m.stream).chain(m.versions.iter().map(|v| &v.stream));
             for s in streams {
@@ -1144,7 +1144,7 @@ pub async fn queue_batch(
     limit: usize,
     max_size_gb: f64,
 ) -> Result<Vec<(String, Result<String>)>> {
-    let manifest = crate::byse::load_manifest()?;
+    let manifest = crate::matcher::load_manifest()?;
     let state = VidaraState::load().unwrap_or_default();
     let max_bytes = (max_size_gb * 1024.0 * 1024.0 * 1024.0) as u64;
 
@@ -1232,7 +1232,7 @@ pub async fn run_status() -> Result<()> {
         println!("  {} Account: not fetched yet (run `tenbit vidara sync`)", "~".bright_yellow());
     }
 
-    let manifest = match crate::byse::load_manifest() {
+    let manifest = match crate::matcher::load_manifest() {
         Ok(m) => m,
         Err(_) => {
             println!("  {} manifest.json not found", "✗".bright_red());

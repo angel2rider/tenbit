@@ -113,10 +113,6 @@ function sanitizeManifest(manifest) {
   return sanitizeValue(manifest);
 }
 
-function normalizeEmbedUrl(url) {
-  if (!url) return '';
-  return url.replace(/^https?:\/\/byse\.sx\/e\//i, 'https://bysefujedu.com/e/');
-}
 
 function getEncodeEntry(map, streamPath) {
   if (!streamPath || !map) return undefined;
@@ -133,14 +129,11 @@ function getEncodeEntry(map, streamPath) {
 /**
  * Attach a provider's PLAYABLE encodings to a movie (or an episode).
  *
- * Only entries whose `canplay` is true are attached. An encode that is still
- * processing, or a provider whose account was disabled (Byse answered 403 while
- * the state still carried `canplay: true` from the last good sync), opens a 404
- * player — so the site must never offer it. The full provider map stays at
- * /api/byse and /api/vidara for the admin panel.
+ * Only entries whose `canplay` is true are attached — an encode that is still
+ * processing would open an empty player. The full provider map stays at
+ * /api/vidmoly and /api/vidara for the admin panel.
  *
- * `key` is the field the frontend reads ('byse' or 'vidara'); 'vidmoly' is set
- * alongside 'byse' for the older player code paths.
+ * `key` is the field the frontend reads: 'vidmoly' (legacy) or 'vidara'.
  */
 function mergeProvider(item, map, key) {
   let bestReady = null;
@@ -149,29 +142,25 @@ function mergeProvider(item, map, key) {
     const entry = getEncodeEntry(map, version?.stream);
     if (!entry?.canplay) continue;
     version[key] = entry;
-    if (key === 'byse') version.vidmoly = entry;
     if (!bestReady) bestReady = entry;
   }
 
   const primary = getEncodeEntry(map, item.stream);
-  const finalEntry = primary?.canplay ? primary : bestReady;
-  item[key] = finalEntry;
-  if (key === 'byse') item.vidmoly = finalEntry;
-  return finalEntry;
+  item[key] = primary?.canplay ? primary : bestReady;
 }
 
-function mergeVidmoly(movies, byse) {
-  for (const movie of movies) mergeProvider(movie, byse, 'byse');
+function mergeVidmoly(movies, vidmoly) {
+  for (const movie of movies) mergeProvider(movie, vidmoly, 'vidmoly');
 }
 
 function mergeVidara(movies, vidara) {
   for (const movie of movies) mergeProvider(movie, vidara, 'vidara');
 }
 
-function mergeVidmolyShows(shows, byse) {
+function mergeVidmolyShows(shows, vidmoly) {
   for (const show of shows) {
     for (const season of show.seasons || []) {
-      for (const ep of season.episodes || []) mergeProvider(ep, byse, 'byse');
+      for (const ep of season.episodes || []) mergeProvider(ep, vidmoly, 'vidmoly');
     }
   }
 }
@@ -199,30 +188,24 @@ function loadCatalog(force = false) {
 
   try {
     const manifestPath = path.join(DATA_DIR, 'manifest.json');
-    const bysePath = path.join(DATA_DIR, 'byse.json');
+    const vidmolyPath = path.join(DATA_DIR, 'vidmoly.json');
     const vidaraPath = path.join(DATA_DIR, 'vidara.json');
 
     if (!fs.existsSync(manifestPath)) {
       console.warn(`[WARN] manifest.json not found at ${manifestPath}`);
-      return catalogCache || { manifest: { movies: [], shows: [] }, byse: {}, vidara: {}, movies: [], shows: [] };
+      return catalogCache || { manifest: { movies: [], shows: [] }, vidmoly: {}, vidara: {}, movies: [], shows: [] };
     }
 
     const rawManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     const sanitizedManifest = sanitizeManifest(rawManifest);
 
-    let byseEntries = {};
-    if (fs.existsSync(bysePath)) {
+    let vidmolyEntries = {};
+    if (fs.existsSync(vidmolyPath)) {
       try {
-        const b = JSON.parse(fs.readFileSync(bysePath, 'utf8'));
-        const raw = b.entries || b;
-        for (const k of Object.keys(raw)) {
-          if (raw[k]?.embed_url) {
-            raw[k].embed_url = normalizeEmbedUrl(raw[k].embed_url);
-          }
-        }
-        byseEntries = raw;
+        const m = JSON.parse(fs.readFileSync(vidmolyPath, 'utf8'));
+        vidmolyEntries = m.entries || m;
       } catch (e) {
-        console.warn(`[WARN] Failed to load byse.json:`, e.message);
+        console.warn(`[WARN] Failed to load vidmoly.json:`, e.message);
       }
     }
 
@@ -240,25 +223,25 @@ function loadCatalog(force = false) {
     const mergedMovies = JSON.parse(JSON.stringify(sanitizedManifest.movies || []));
     const mergedShows = JSON.parse(JSON.stringify(sanitizedManifest.shows || []));
 
-    mergeVidmoly(mergedMovies, byseEntries);
+    mergeVidmoly(mergedMovies, vidmolyEntries);
     mergeVidara(mergedMovies, vidaraEntries);
 
-    mergeVidmolyShows(mergedShows, byseEntries);
+    mergeVidmolyShows(mergedShows, vidmolyEntries);
     mergeVidaraShows(mergedShows, vidaraEntries);
 
     catalogCache = {
       manifest: sanitizedManifest,
-      byse: byseEntries,
+      vidmoly: vidmolyEntries,
       vidara: vidaraEntries,
       movies: mergedMovies,
       shows: mergedShows,
     };
     lastCatalogLoad = now;
-    console.log(`[CATALOG] Loaded ${mergedMovies.length} movies, ${mergedShows.length} shows, ${Object.keys(byseEntries).length} Byse entries, ${Object.keys(vidaraEntries).length} Vidara entries`);
+    console.log(`[CATALOG] Loaded ${mergedMovies.length} movies, ${mergedShows.length} shows, ${Object.keys(vidmolyEntries).length} Vidmoly entries, ${Object.keys(vidaraEntries).length} Vidara entries`);
     return catalogCache;
   } catch (err) {
     console.error(`[ERROR] Failed to load catalog:`, err);
-    return catalogCache || { manifest: { movies: [], shows: [] }, byse: {}, vidara: {}, movies: [], shows: [] };
+    return catalogCache || { manifest: { movies: [], shows: [] }, vidmoly: {}, vidara: {}, movies: [], shows: [] };
   }
 }
 
@@ -396,7 +379,7 @@ const SECURITY_HEADERS = {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://byse.sx https://*.byse.sx https://bysefujedu.com https://*.bysefujedu.com https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
+    "frame-src 'self' https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
     "connect-src 'self' https:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -646,9 +629,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // GET /api/byse or /api/vidmoly
-    if (pathname === '/api/byse' || pathname === '/api/vidmoly') {
-      sendJson(res, { success: true, data: catalog.byse });
+    // GET /api/vidmoly — the legacy provider map
+    if (pathname === '/api/vidmoly') {
+      sendJson(res, { success: true, data: catalog.vidmoly });
       return;
     }
 

@@ -7,7 +7,7 @@ import Dashboard from './components/Dashboard';
 import Movies from './components/Movies';
 import MovieEditor from './components/MovieEditor';
 import ShowEditor from './components/ShowEditor';
-import { ByseView, VidaraView } from './components/EncodeProviderView';
+import { VidaraView, VidmolyView } from './components/EncodeProviderView';
 import Analyze from './components/Analyze';
 import SubtitlesView from './components/SubtitlesView';
 import RemoteIngestModal from './components/RemoteIngestModal';
@@ -198,7 +198,6 @@ export default function App() {
               ['dashboard', 'Dashboard'],
               ['movies', 'Library'],
               ['vidara', 'Vidara'],
-              ['byse', 'Byse'],
               ['subtitles', 'Subtitles'],
               ['analyze', 'Analyze'],
             ] as const).map(([v, label]) => (
@@ -273,7 +272,7 @@ export default function App() {
             )}
             {view === 'movies' && <Movies onOpen={openMovie} onOpenShow={openShow} />}
             {view === 'vidara' && <VidaraView />}
-            {(view === 'byse' || view === 'vidmoly') && <ByseView />}
+            {view === 'vidmoly' && <VidmolyView />}
             {view === 'subtitles' && <SubtitlesView />}
             {view === 'analyze' && <Analyze />}
             {view === 'editor' && selectedMovieId && (

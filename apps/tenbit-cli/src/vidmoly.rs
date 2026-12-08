@@ -1378,7 +1378,7 @@ pub async fn publish_state(state: &VidmolyState) -> Result<(), anyhow::Error> {
     push_to_kv(state).await?;
     // NOTE: D1 vidmoly_links writes removed — they caused excessive row writes,
     // contributing to exceeding Cloudflare's free-plan 100K daily write limit.
-    // The worker reads Vidmoly/Byse data from KV first, so D1 vidmoly_links is redundant.
+    // The worker reads the Vidmoly map from KV first, so D1 vidmoly_links is redundant.
     Ok(())
 }
 

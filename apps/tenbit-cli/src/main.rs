@@ -10,7 +10,7 @@ mod overrides;
 mod log;
 mod server;
 mod vidmoly;
-mod byse;
+mod matcher;
 mod vidara;
 mod analyze;
 mod trailer;
@@ -101,11 +101,6 @@ enum Commands {
         #[arg(long)]
         ui_dir: Option<String>,
     },
-    /// Manage Byse (byse.sx) in-browser encodes (status / sync / upload / link / unlink / publish)
-    Byse {
-        #[command(subcommand)]
-        command: ByseCommand,
-    },
     /// Manage Vidara (vidara.to) in-browser encodes (status / sync / upload / queue / link / unlink / publish)
     Vidara {
         #[command(subcommand)]
@@ -116,7 +111,7 @@ enum Commands {
         #[command(subcommand)]
         command: VidmolyCommand,
     },
-    /// Manage subtitles (extract from Vidara, backup to Hugging Face bucket, link to Byse)
+    /// Manage subtitles (extract from Vidara, backup to the Hugging Face bucket)
     Subtitles {
         #[command(subcommand)]
         command: SubtitlesCommand,
@@ -125,7 +120,7 @@ enum Commands {
 
 #[derive(Subcommand)]
 enum SubtitlesCommand {
-    /// Sync subtitles from Vidara -> Hugging Face bucket -> Byse
+    /// Sync subtitles from Vidara -> Hugging Face bucket
     Sync {
         /// Optional stream path or movie title filter
         #[arg(short, long)]
@@ -142,88 +137,6 @@ enum SubtitlesCommand {
     },
     /// Show subtitle redundancy coverage & status across catalog
     Status,
-    /// Enrich Byse embed URLs with subtitle query parameters from subtitles.json and push to KV & D1
-    EnrichByse {
-        /// Dry run: show changes without saving or publishing
-        #[arg(long)]
-        dry_run: bool,
-    },
-    /// Ingest external subtitles for items with missing or bitmap subtitles (fallback pipeline)
-    Fallback {
-        /// Optional stream path or title filter (omit for all missing items)
-        #[arg(short, long)]
-        stream: Option<String>,
-        /// Force re-ingestion even if subtitles already exist
-        #[arg(short, long)]
-        force: bool,
-    },
-}
-
-#[derive(Subcommand)]
-enum ByseCommand {
-    /// Show account info + per-movie Byse status
-    Status,
-    /// Fetch the Byse file list, auto-link movies, refresh statuses, push to KV + D1
-    Sync {
-        /// Bypass caches and force a full refresh
-        #[arg(short, long)]
-        force: bool,
-    },
-    /// Queue a remote upload of a movie's stream to Byse
-    Upload {
-        /// Movie ID or title
-        movie: String,
-    },
-    /// Manually link a movie to an existing Byse file code
-    Link {
-        /// Movie ID or title
-        movie: String,
-        /// Byse file code (e.g. fxor14dxow1s)
-        file_code: String,
-    },
-    /// Remove the Byse link for a movie
-    Unlink {
-        /// Movie ID or title
-        movie: String,
-    },
-    /// Republish the persisted state to KV + D1
-    Publish,
-    /// Force-mark entries as ready
-    MarkReady {
-        /// Optional movie ID or title — when omitted, marks ALL entries ready
-        movie: Option<String>,
-    },
-    /// Queue multiple movies for remote upload to Byse
-    Queue {
-        /// Specific movie titles or IDs (if empty, queues unuploaded movies)
-        #[arg(value_name = "MOVIES")]
-        movies: Vec<String>,
-
-        /// Maximum number of movies to queue (default: 10)
-        #[arg(short, long, default_value = "10")]
-        limit: usize,
-
-        /// Maximum file size in GB to consider (default: 15.0)
-        #[arg(long, default_value = "15.0")]
-        max_size: f64,
-    },
-    /// Remove failed Byse entries so they can be re-queued
-    RemoveFailed,
-    /// Sync subtitles from Vidara into Hugging Face bucket and Byse
-    SyncSubs {
-        /// Optional stream path or movie title filter
-        #[arg(short, long)]
-        stream: Option<String>,
-        /// Max number of streams to process
-        #[arg(short, long)]
-        limit: Option<usize>,
-        /// Dry run: simulate without uploading
-        #[arg(long)]
-        dry_run: bool,
-        /// Force re-sync even if already synced
-        #[arg(short, long)]
-        force: bool,
-    },
 }
 
 #[derive(Subcommand)]
@@ -398,22 +311,6 @@ async fn main() -> Result<()> {
         Commands::Serve { host, port, ui_dir } => {
             server::run(&host, port, ui_dir).await?;
         }
-        Commands::Byse { command } => match command {
-            ByseCommand::Status => byse::run_status().await?,
-            ByseCommand::Sync { force } => byse::run_sync(force).await?,
-            ByseCommand::Upload { movie } => byse::run_upload(&movie).await?,
-            ByseCommand::Link { movie, file_code } => byse::run_link(&movie, &file_code).await?,
-            ByseCommand::Unlink { movie } => byse::run_unlink(&movie).await?,
-            ByseCommand::Publish => byse::run_publish().await?,
-            ByseCommand::MarkReady { movie } => byse::run_mark_ready(movie.as_deref()).await?,
-            ByseCommand::Queue { movies, limit, max_size } => {
-                byse::run_queue(movies, limit, max_size).await?;
-            }
-            ByseCommand::RemoveFailed => byse::run_remove_failed().await?,
-            ByseCommand::SyncSubs { stream, limit, dry_run, force } => {
-                subtitles::run_subtitles_sync(stream.as_deref(), limit, dry_run, force).await?;
-            }
-        },
         Commands::Vidara { command } => match command {
             VidaraCommand::Status => vidara::run_status().await?,
             VidaraCommand::Sync { force } => vidara::run_sync(force).await?,
@@ -447,12 +344,6 @@ async fn main() -> Result<()> {
             }
             SubtitlesCommand::Status => {
                 subtitles::run_subtitles_status()?;
-            }
-            SubtitlesCommand::EnrichByse { dry_run } => {
-                subtitles::run_enrich_byse_subtitles(dry_run).await?;
-            }
-            SubtitlesCommand::Fallback { stream, force } => {
-                subtitles::run_external_fallback(stream.as_deref(), force).await?;
             }
         },
     }

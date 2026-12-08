@@ -1,4 +1,4 @@
-name: Subtitle Sync (Vidara to Byse)
+name: Subtitle Sync (Vidara to Hugging Face)
 
 on:
   workflow_dispatch:
@@ -14,11 +14,6 @@ on:
         type: string
       force:
         description: 'Force re-sync even if already synced'
-        required: false
-        default: false
-        type: boolean
-      enrich_only:
-        description: 'Only enrich Byse embed URLs with subtitles without extracting new ones'
         required: false
         default: false
         type: boolean
@@ -67,30 +62,24 @@ jobs:
       - name: Execute Subtitle Sync on Runner
         env:
           VIDARA_API_KEY: ${{ secrets.VIDARA_API_KEY }}
-          BYSE_API_KEY: ${{ secrets.BYSE_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_BUCKET: ${{ secrets.HF_BUCKET }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
         run: |
-          if [ "${{ inputs.enrich_only }}" = "true" ]; then
-            echo "🔗 Enriching Byse embed URLs with subtitles..."
-            ./tenbit subtitles enrich-byse
-          else
-            CMD="./tenbit subtitles sync"
-            if [ -n "${{ inputs.stream }}" ]; then
-              CMD="$CMD --stream '${{ inputs.stream }}'"
-            fi
-            if [ -n "${{ inputs.limit }}" ] && [ "${{ inputs.limit }}" != "0" ]; then
-              CMD="$CMD --limit ${{ inputs.limit }}"
-            fi
-            if [ "${{ inputs.force }}" = "true" ]; then
-              CMD="$CMD --force"
-            fi
-            echo "🚀 Executing: $CMD"
-            eval $CMD
+          CMD="./tenbit subtitles sync"
+          if [ -n "${{ inputs.stream }}" ]; then
+            CMD="$CMD --stream '${{ inputs.stream }}'"
           fi
+          if [ -n "${{ inputs.limit }}" ] && [ "${{ inputs.limit }}" != "0" ]; then
+            CMD="$CMD --limit ${{ inputs.limit }}"
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            CMD="$CMD --force"
+          fi
+          echo "🚀 Executing: $CMD"
+          eval $CMD
 
       - name: Sync Updated State to VPS
         env:
@@ -102,16 +91,12 @@ jobs:
           if [ -f "subtitles.json" ]; then
             scp -i ~/.ssh/id_rsa subtitles.json "$VPS_USER@$VPS_HOST:/opt/tenbit/subtitles.json"
           fi
-          if [ -f "byse.json" ]; then
-            scp -i ~/.ssh/id_rsa byse.json "$VPS_USER@$VPS_HOST:/opt/tenbit/byse.json"
-          fi
           echo "✅ VPS state files updated."
 
       - name: Backup State to Git
         run: |
           mkdir -p state
           [ -f subtitles.json ] && cp subtitles.json state/
-          [ -f byse.json ] && cp byse.json state/
           git config user.name "tenbit-subtitle-bot"
           git config user.email "bot@tenbit.local"
           git add -f state/*.json

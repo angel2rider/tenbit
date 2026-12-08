@@ -65,7 +65,7 @@ tenbit/
 
 The live site is `server.js` on the VPS (port 8787, behind the cloudflared
 tunnel at `tenbit.thegt.dpdns.org`): the same built SPA and API, served from
-the six state files in `/opt/tenbit`. It is published a second time through
+the five state files in `/opt/tenbit`. It is published a second time through
 FreeMilk as a server app (root `Dockerfile` + `scripts/serve-web.mjs`). The
 Cloudflare Worker (`worker/index.ts`) carries the same API as the older edge
 deployment; **media no longer flows through it** (see the stream row below).

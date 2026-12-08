@@ -487,7 +487,6 @@ export interface SubtitleTrackDetail {
   language_clean: string;
   hf_path: string;
   vidara_url: string;
-  byse_uploaded: boolean;
   file_size: number;
   synced_at: string;
 }
@@ -501,7 +500,6 @@ export interface SubtitleStats {
   total_streams_probed: number;
   streams_with_subtitles: number;
   total_hf_tracks: number;
-  total_byse_tracks: number;
   total_bytes: number;
   last_updated?: string;
   top_languages: SubtitleLanguageStat[];
@@ -515,10 +513,7 @@ export interface SubtitleStreamItem {
   file_size: number;
   vidara_file_code?: string;
   vidara_ready?: boolean;
-  byse_file_code?: string;
-  byse_ready: boolean;
   tracks_count: number;
-  byse_tracks_count: number;
   languages: string[];
   tracks: SubtitleTrackDetail[];
   updated_at?: string;
@@ -534,7 +529,6 @@ export interface SubtitleSyncProgress {
   started_at?: string;
   finished_at?: string;
   synced_tracks: number;
-  byse_tracks: number;
 }
 
 export interface SubtitlesOverview {
@@ -587,7 +581,6 @@ export interface SubtitleDispatchPayload {
   stream?: string;
   limit?: number;
   force?: boolean;
-  enrich_only?: boolean;
 }
 
 export interface CookiesStatusResponse {

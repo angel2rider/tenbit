@@ -903,14 +903,6 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         );
     }
 
-    // Step 7: Auto-sync provider encodes (Byse & Vidara) if configured
-    if std::env::var("BYSE_API_KEY").is_ok() {
-        println!("  {}", "6/4 Auto-syncing Byse encodes...".bright_white());
-        match crate::byse::sync(false).await {
-            Ok(msg) => println!("    {} {}", "✓".bright_green(), msg),
-            Err(e) => println!("    {} Byse sync skipped: {}", "~".bright_yellow(), e),
-        }
-    }
     if std::env::var("VIDARA_API_KEY").is_ok() {
         println!("  {}", "6/4 Auto-syncing Vidara encodes...".bright_white());
         match crate::vidara::sync(false).await {

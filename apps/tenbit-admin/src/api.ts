@@ -321,16 +321,16 @@ export const api = {
   assignShowTrailer: (showId: string, trailer: string) =>
     api.patchShow(showId, { trailer }),
 
-  // Vidmoly (legacy alias for Byse)
-  vidmoly: () => request<VidmolyOverview>('/api/byse'),
-  vidmolySummary: () => request<VidmolySummary>('/api/byse/summary'),
+  // Vidmoly (legacy provider)
+  vidmoly: () => request<VidmolyOverview>('/api/vidmoly'),
+  vidmolySummary: () => request<VidmolySummary>('/api/vidmoly/summary'),
   vidmolyUpload: (movieId: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/byse/upload', {
+    request<VidmolyActionResponse>('/api/vidmoly/upload', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
     }),
   vidmolyBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
-    request<VidmolyBulkUploadResponse>('/api/byse/bulk-upload', {
+    request<VidmolyBulkUploadResponse>('/api/vidmoly/bulk-upload', {
       method: 'POST',
       body: JSON.stringify({
         show_id: body.showId,
@@ -340,69 +340,26 @@ export const api = {
     }),
   vidmolyRefresh: (force = false) =>
     request<VidmolyActionResponse>(
-      `/api/byse/refresh${force ? '?force=1' : ''}`,
+      `/api/vidmoly/refresh${force ? '?force=1' : ''}`,
       { method: 'POST' }
     ),
   vidmolyMarkReady: (movieId?: string) =>
-    request<VidmolyActionResponse>('/api/byse/mark-ready', {
+    request<VidmolyActionResponse>('/api/vidmoly/mark-ready', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId ?? '' }),
     }),
   vidmolyLink: (movieId: string, fileCode: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/byse/link', {
+    request<VidmolyActionResponse>('/api/vidmoly/link', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
     }),
   vidmolyUnlink: (movieId: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/byse/unlink', {
+    request<VidmolyActionResponse>('/api/vidmoly/unlink', {
       method: 'POST',
       body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
     }),
   vidmolyRemoveFailed: () =>
-    request<VidmolyActionResponse>('/api/byse/remove-failed', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    }),
-
-  // Byse (byse.sx / bysefujedu.com)
-  byse: () => request<VidmolyOverview>('/api/byse'),
-  byseSummary: () => request<VidmolySummary>('/api/byse/summary'),
-  byseUpload: (movieId: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/byse/upload', {
-      method: 'POST',
-      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
-    }),
-  byseBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
-    request<VidmolyBulkUploadResponse>('/api/byse/bulk-upload', {
-      method: 'POST',
-      body: JSON.stringify({
-        show_id: body.showId,
-        season_number: body.seasonNumber,
-        items: body.items,
-      }),
-    }),
-  byseRefresh: (force = false) =>
-    request<VidmolyActionResponse>(
-      `/api/byse/refresh${force ? '?force=1' : ''}`,
-      { method: 'POST' }
-    ),
-  byseMarkReady: (movieId?: string) =>
-    request<VidmolyActionResponse>('/api/byse/mark-ready', {
-      method: 'POST',
-      body: JSON.stringify({ movie_id: movieId ?? '' }),
-    }),
-  byseLink: (movieId: string, fileCode: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/byse/link', {
-      method: 'POST',
-      body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
-    }),
-  byseUnlink: (movieId: string, versionStream?: string) =>
-    request<VidmolyActionResponse>('/api/byse/unlink', {
-      method: 'POST',
-      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
-    }),
-  byseRemoveFailed: () =>
-    request<VidmolyActionResponse>('/api/byse/remove-failed', {
+    request<VidmolyActionResponse>('/api/vidmoly/remove-failed', {
       method: 'POST',
       body: JSON.stringify({}),
     }),

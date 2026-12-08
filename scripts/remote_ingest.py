@@ -294,7 +294,7 @@ def upload_file_to_hf(local_path: str, remote_path: str, bucket: str, token: str
 def extract_subs_from_video(local_path: str, dest_remote_path: str, target_folder: str, bucket: str, token: str):
     """
     Extract embedded subtitle tracks from a local video file, convert to WebVTT,
-    upload to HF bucket, and register in subtitles.json for deferred Vidara/Byse linking.
+    upload to HF bucket, and register in subtitles.json for deferred Vidara linking.
     Called automatically during ingest before the local video file is deleted.
     """
     if not SUBTITLES_AVAILABLE:

@@ -74,11 +74,11 @@ commands, and hard-won gotchas:
   abuse flag); works in VLC / IINA via copied URLs.
 - **Admin panel** — everything the CLI can do from a browser: sync, metadata
   corrections (`overrides.json` always wins), TMDb re-match, trailer assignment,
-  version management, Byse / Vidara uploads.
+  version management, Vidara uploads.
 - **Filename analyzer** — paste any release filename (+ optional size/duration) and
   get a quality guess: resolution, codec, HDR, audio, source, estimated bitrate and
   a quality grade. Rule-based, optionally refined by Gemini AI (`GEMINI_API_KEY`).
-- **Watch in the browser** — optional Byse / Vidara encodes per version, plus
+- **Watch in the browser** — optional Vidara encodes per version, plus
   subtitle enrichment (WebVTT tracks extracted from Vidara).
 
 ## License
