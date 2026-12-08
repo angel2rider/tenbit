@@ -144,6 +144,28 @@ pub fn tier_allows_link(file_tier: u32, slot_tier: u32) -> bool {
     file_tier == 0 || slot_tier == 0 || file_tier >= slot_tier
 }
 
+/// The stream to upload for a movie: the SMALLEST version (a host re-encodes
+/// everything anyway, so pushing a 4K remux is wasted bandwidth), with its size
+/// and version id.
+pub fn pick_upload_stream(movie: &crate::manifest::Movie) -> (String, u64, Option<String>) {
+    if movie.versions.is_empty() {
+        return (movie.stream.clone(), movie.fileSize, None);
+    }
+    let mut best_stream = movie.stream.clone();
+    let mut best_size = movie.fileSize;
+    let mut best_id: Option<String> = None;
+
+    for v in &movie.versions {
+        let sz = if v.fileSize > 0 { v.fileSize } else { movie.fileSize };
+        if best_size == 0 || (sz > 0 && sz < best_size) {
+            best_size = sz;
+            best_stream = v.stream.clone();
+            best_id = Some(v.id.clone());
+        }
+    }
+    (best_stream, best_size, best_id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,6 +175,77 @@ mod tests {
         assert_eq!(extract_season_episode(&normalize_tokens("Friends.S05E01.1080p")), Some((5, 1)));
         assert_eq!(extract_season_episode(&normalize_tokens("Friends S05 E01 1080p")), Some((5, 1)));
         assert_eq!(extract_season_episode(&normalize_tokens("Dune 2021 2160p")), None);
+    }
+
+    #[test]
+    fn pick_upload_stream_returns_the_smallest_version() {
+        let mut movie = crate::manifest::Movie {
+            id: "big.mkv".to_string(),
+            title: "Big".to_string(),
+            year: 2024,
+            duration: 1,
+            resolution: "3840x2160".to_string(),
+            codec: "hevc".to_string(),
+            bitrate: 1,
+            fps: 24.0,
+            hdr: false,
+            dolbyVision: false,
+            container: "mkv".to_string(),
+            fileSize: 40_000_000_000,
+            audioTracks: vec![],
+            subtitleTracks: vec![],
+            stream: "big.mkv".to_string(),
+            trailer: None,
+            poster: None,
+            backdrop: None,
+            tmdbId: None,
+            overview: None,
+            genres: None,
+            rating: None,
+            tmdbPosterUrl: None,
+            tmdbBackdropUrl: None,
+            contentRating: None,
+            badges: vec![],
+            versions: vec![],
+        };
+        movie.versions = vec![
+            crate::manifest::MovieVersion {
+                id: "2160p".to_string(),
+                label: "4K SDR".to_string(),
+                stream: "big-4k.mkv".to_string(),
+                resolution: "3840x2160".to_string(),
+                codec: "hevc".to_string(),
+                bitrate: 1,
+                fps: 24.0,
+                hdr: false,
+                dolbyVision: false,
+                container: "mkv".to_string(),
+                fileSize: 40_000_000_000,
+                audioTracks: vec![],
+                subtitleTracks: vec![],
+                badges: vec![],
+            },
+            crate::manifest::MovieVersion {
+                id: "1080p".to_string(),
+                label: "1080p SDR".to_string(),
+                stream: "big-1080.mkv".to_string(),
+                resolution: "1920x1080".to_string(),
+                codec: "hevc".to_string(),
+                bitrate: 1,
+                fps: 24.0,
+                hdr: false,
+                dolbyVision: false,
+                container: "mkv".to_string(),
+                fileSize: 4_000_000_000,
+                audioTracks: vec![],
+                subtitleTracks: vec![],
+                badges: vec![],
+            },
+        ];
+        let (stream, size, id) = pick_upload_stream(&movie);
+        assert_eq!(stream, "big-1080.mkv");
+        assert_eq!(size, 4_000_000_000);
+        assert_eq!(id.as_deref(), Some("1080p"));
     }
 
     #[test]

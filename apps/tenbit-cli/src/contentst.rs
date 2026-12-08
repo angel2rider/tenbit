@@ -25,6 +25,11 @@ pub const CONTENTST_API_BASE: &str = "https://content.st/api";
 pub const CONTENTST_EMBED_BASE: &str = "https://content.st/e";
 pub const CONTENTST_MAX_FILE_BYTES: u64 = 15 * 1024 * 1024 * 1024; // 15 GB per file
 
+/// An import that has moved 0 bytes this long after it was queued is stalled —
+/// content.st accepts the link, creates the entry, and (when its importer is
+/// backed up or wedged) never downloads it. Those entries are marked `failed`
+pub const CONTENTST_STALL_MINUTES: i64 = 30;
+
 pub mod status {
     pub const UPLOADING: &str = "uploading";
     pub const PROCESSING: &str = "processing";
@@ -437,6 +442,42 @@ pub async fn sync(force: bool) -> Result<String> {
         println!("  refreshed {} content.st status(es)", refreshed);
     }
 
+    // Stall detection: a queued import still at 0 bytes after CONTENTST_STALL_MINUTES
+    // never downloaded (content.st accepts the link, then its importer does nothing).
+    let mut stalled = 0usize;
+    let now = Utc::now();
+    for entry in state.entries.values_mut() {
+        if entry.canplay || entry.status == status::FAILED {
+            continue;
+        }
+        let Some(file) = files_by_code.get(entry.file_code.as_str()) else { continue };
+        if as_u64(&file.size) > 0 {
+            continue;
+        }
+        let age_min = entry
+            .requested_at
+            .as_deref()
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+            .map(|t| (now - t.with_timezone(&Utc)).num_minutes())
+            .unwrap_or(0);
+        if age_min >= CONTENTST_STALL_MINUTES {
+            println!(
+                "  stalled import {} (0 bytes after {} min) — marking failed",
+                entry.file_code, age_min
+            );
+            entry.status = status::FAILED.to_string();
+            entry.canplay = false;
+            entry.checked_at = Some(Utc::now().to_rfc3339());
+            stalled += 1;
+        }
+    }
+    if stalled > 0 {
+        println!(
+            "  {} stalled content.st import(s) marked failed — `tenbit contentst remove-failed` clears them",
+            stalled
+        );
+    }
+
     let mut auto_linked = 0;
     let mut claimed_codes: HashSet<String> = state
         .entries
@@ -555,10 +596,11 @@ pub async fn sync(force: bool) -> Result<String> {
 
     let _ = force;
     Ok(format!(
-        "content.st sync: {} files, {} tracked, {} auto-linked",
+        "content.st sync: {} files, {} tracked, {} auto-linked, {} stalled",
         files.len(),
         state.entries.len(),
-        auto_linked
+        auto_linked,
+        stalled
     ))
 }
 

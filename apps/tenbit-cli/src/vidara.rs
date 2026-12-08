@@ -494,8 +494,10 @@ pub fn upload_source_url_for_stream(stream: &str) -> String {
     url
 }
 
+/// Delegates to the shared picker — a bare `pick_upload_stream(movie)` here
+/// would call this function forever (stack overflow / a spinning worker).
 pub fn pick_upload_stream(movie: &Movie) -> (String, u64, Option<String>) {
-    pick_upload_stream(movie)
+    crate::matcher::pick_upload_stream(movie)
 }
 
 // ---------------------------------------------------------------------------

@@ -388,6 +388,13 @@ GET-only:
 - Files queued through the API are titled with a hash of their source URL, so
   auto-linking only matches files you renamed/uploaded in the dashboard; the
   CLI's own uploads are tracked by stream path and need no match.
+- content.st titles every import itself (`Import from <host>` or a hash of the
+  source URL), so the filename on the host is not the release name — the stream
+  path in `contentst.json` is what ties an encode to a movie.
+- An import that moves **0 bytes for 30 minutes** is stalled (content.st accepts
+  the link, then its fetcher does nothing — it can wedge for every link, even a
+  public one). `tenbit contentst sync` marks those `failed`; clear them with
+  `tenbit contentst remove-failed` and queue again once imports work.
 - The embed's play button opens a pop-under ad (like Vidara's), so the player
   offers it as a second server, never as the only one.
 
