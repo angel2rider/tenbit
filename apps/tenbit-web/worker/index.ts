@@ -60,6 +60,7 @@ const MANIFEST_CACHE_TTL_MS = 60_000;
 // and parallel requests don't hit KV or D1 repeatedly.
 let vidmolyCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
 let vidaraCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
+let contentstCache: { at: number; data: Record<string, VidmolyEntry> } | null = null;
 const ENCODE_CACHE_TTL_MS = 60_000;
 
 // Mirrored in public/_headers (applied to edge-served assets).
@@ -77,7 +78,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "media-src 'self' blob:",
-    "frame-src 'self' https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
+    "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me blob:",
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -177,6 +178,9 @@ export default {
     }
     if (path === "/api/vidara") {
       return handleVidara(env);
+    }
+    if (path === "/api/contentst") {
+      return handleContentst(env);
     }
 
     // GET /api/speedtest - Stream generated payload for speed measurement and latency check
@@ -761,12 +765,14 @@ async function handleLibrary(env: Env): Promise<Response> {
 async function handleMovies(env: Env): Promise<Response> {
   try {
     const manifest = await fetchManifestData(env) as { movies: any[] };
-    const [vidmoly, vidara] = await Promise.all([
+    const [vidmoly, vidara, contentst] = await Promise.all([
       fetchVidmolyData(env).catch(() => ({})),
       fetchVidaraData(env).catch(() => ({})),
+      fetchContentstData(env).catch(() => ({})),
     ]);
     mergeVidmoly(manifest.movies, vidmoly);
     mergeVidara(manifest.movies, vidara);
+    mergeContentst(manifest.movies, contentst);
     return jsonResponse({
       success: true,
       data: { movies: manifest.movies, total: manifest.movies.length },
@@ -788,12 +794,14 @@ async function handleMovieDetail(id: string, env: Env): Promise<Response> {
     if (!movie) {
       return jsonResponse({ success: false, error: `Movie '${id}' not found` }, 404);
     }
-    const [vidmoly, vidara] = await Promise.all([
+    const [vidmoly, vidara, contentst] = await Promise.all([
       fetchVidmolyData(env).catch(() => ({})),
       fetchVidaraData(env).catch(() => ({})),
+      fetchContentstData(env).catch(() => ({})),
     ]);
     mergeVidmoly([movie], vidmoly);
     mergeVidara([movie], vidara);
+    mergeContentst([movie], contentst);
     return jsonResponse({ success: true, data: { movie } });
   } catch (error) {
     return jsonResponse(
@@ -807,12 +815,14 @@ async function handleShows(env: Env): Promise<Response> {
   try {
     const manifest = (await fetchManifestData(env)) as { shows?: any[] };
     const shows = manifest.shows || [];
-    const [vidmoly, vidara] = await Promise.all([
+    const [vidmoly, vidara, contentst] = await Promise.all([
       fetchVidmolyData(env).catch(() => ({})),
       fetchVidaraData(env).catch(() => ({})),
+      fetchContentstData(env).catch(() => ({})),
     ]);
     mergeVidmolyShows(shows, vidmoly);
     mergeVidaraShows(shows, vidara);
+    mergeContentstShows(shows, contentst);
     return jsonResponse({
       success: true,
       data: { shows, total: shows.length },
@@ -834,12 +844,14 @@ async function handleShowDetail(id: string, env: Env): Promise<Response> {
     if (!show) {
       return jsonResponse({ success: false, error: `TV Show '${id}' not found` }, 404);
     }
-    const [vidmoly, vidara] = await Promise.all([
+    const [vidmoly, vidara, contentst] = await Promise.all([
       fetchVidmolyData(env).catch(() => ({})),
       fetchVidaraData(env).catch(() => ({})),
+      fetchContentstData(env).catch(() => ({})),
     ]);
     mergeVidmolyShows([show], vidmoly);
     mergeVidaraShows([show], vidara);
+    mergeContentstShows([show], contentst);
     return jsonResponse({ success: true, data: { show } });
   } catch (error) {
     return jsonResponse(
@@ -858,12 +870,14 @@ async function handleSeasonDetail(showId: string, seasonNum: number, env: Env): 
     if (!show) {
       return jsonResponse({ success: false, error: `TV Show '${showId}' not found` }, 404);
     }
-    const [vidmoly, vidara] = await Promise.all([
+    const [vidmoly, vidara, contentst] = await Promise.all([
       fetchVidmolyData(env).catch(() => ({})),
       fetchVidaraData(env).catch(() => ({})),
+      fetchContentstData(env).catch(() => ({})),
     ]);
     mergeVidmolyShows([show], vidmoly);
     mergeVidaraShows([show], vidara);
+    mergeContentstShows([show], contentst);
     const season = (show.seasons || []).find((s: any) => s.seasonNumber === seasonNum);
     if (!season) {
       return jsonResponse({ success: false, error: `Season ${seasonNum} not found` }, 404);
@@ -1362,7 +1376,7 @@ async function fetchVidmolyData(env: Env): Promise<Record<string, VidmolyEntry>>
  * Only entries whose `canplay` is true are attached — an encode that is still
  * processing would open an empty player.
  */
-function mergeProvider(item: any, map: Record<string, VidmolyEntry>, key: 'vidmoly' | 'vidara'): void {
+function mergeProvider(item: any, map: Record<string, VidmolyEntry>, key: 'vidmoly' | 'vidara' | 'contentst'): void {
   let bestReady: VidmolyEntry | null = null;
 
   for (const version of item.versions || []) {
@@ -1424,6 +1438,30 @@ async function fetchVidaraData(env: Env): Promise<Record<string, VidmolyEntry>> 
   return {};
 }
 
+async function fetchContentstData(env: Env): Promise<Record<string, VidmolyEntry>> {
+  // 0. In-memory cache
+  if (contentstCache && Date.now() - contentstCache.at < ENCODE_CACHE_TTL_MS) {
+    return contentstCache.data;
+  }
+
+  // 1. KV first (key 'contentst' — single edge key read, 0 D1 rows)
+  try {
+    const kvData = await withTimeout(env.MANIFEST.get("contentst"), 2500, null);
+    if (kvData) {
+      const parsed = JSON.parse(kvData);
+      const raw = parsed.entries || {};
+      contentstCache = { at: Date.now(), data: raw };
+      return raw;
+    }
+  } catch (e) {
+    // KV failed
+  }
+
+  // D1 contentst_links is no longer maintained (writes removed to stay under
+  // the free-plan 100K daily row-write limit). Return empty if KV is down.
+  return {};
+}
+
 /** Attach `vidara` info to every movie (movie-level = best ready entry)
  *  and to each version (entry keyed by that version's stream path). */
 function mergeVidara(movies: any[], vidara: Record<string, VidmolyEntry>): void {
@@ -1454,6 +1492,37 @@ function mergeVidara(movies: any[], vidara: Record<string, VidmolyEntry>): void 
     }
 
     movie.vidara = finalEntry;
+  }
+}
+
+function mergeContentst(movies: any[], contentst: Record<string, VidmolyEntry>): void {
+  for (const movie of movies) {
+    const versions = movie.versions || [];
+    let bestReady: VidmolyEntry | null = null;
+    let anyVersionEntry: VidmolyEntry | null = null;
+
+    for (const version of versions) {
+      const entry = getEncodeEntry(contentst, version?.stream);
+      if (entry) {
+        version.contentst = entry;
+        if (!anyVersionEntry) anyVersionEntry = entry;
+      }
+      if (entry && entry.canplay && !bestReady) bestReady = entry;
+    }
+
+    const primary = getEncodeEntry(contentst, movie.stream);
+    let finalEntry: VidmolyEntry | null = null;
+    if (primary && primary.canplay) {
+      finalEntry = primary;
+    } else if (bestReady) {
+      finalEntry = bestReady;
+    } else if (primary) {
+      finalEntry = primary;
+    } else if (anyVersionEntry) {
+      finalEntry = anyVersionEntry;
+    }
+
+    movie.contentst = finalEntry;
   }
 }
 
@@ -1492,11 +1561,54 @@ function mergeVidaraShows(shows: any[], vidara: Record<string, VidmolyEntry>): v
   }
 }
 
+function mergeContentstShows(shows: any[], contentst: Record<string, VidmolyEntry>): void {
+  for (const show of shows) {
+    for (const season of show.seasons || []) {
+      for (const ep of season.episodes || []) {
+        let bestReady: VidmolyEntry | null = null;
+        let anyVersionEntry: VidmolyEntry | null = null;
+
+        for (const version of ep.versions || []) {
+          const entry = getEncodeEntry(contentst, version?.stream);
+          if (entry) {
+            version.contentst = entry;
+            if (!anyVersionEntry) anyVersionEntry = entry;
+          }
+          if (entry && entry.canplay && !bestReady) bestReady = entry;
+        }
+
+        const primary = getEncodeEntry(contentst, ep.stream);
+        let finalEntry: VidmolyEntry | null = null;
+        if (primary && primary.canplay) {
+          finalEntry = primary;
+        } else if (bestReady) {
+          finalEntry = bestReady;
+        } else if (primary) {
+          finalEntry = primary;
+        } else if (anyVersionEntry) {
+          finalEntry = anyVersionEntry;
+        }
+
+        ep.contentst = finalEntry;
+      }
+    }
+  }
+}
+
 /// GET /api/vidara — raw vidara state (all entries keyed by stream path).
 async function handleVidara(env: Env): Promise<Response> {
   try {
     const vidara = await fetchVidaraData(env);
     return jsonResponse({ success: true, data: vidara });
+  } catch (error) {
+    return jsonResponse({ success: false, error: String(error) }, 500);
+  }
+}
+
+async function handleContentst(env: Env): Promise<Response> {
+  try {
+    const contentst = await fetchContentstData(env);
+    return jsonResponse({ success: true, data: contentst });
   } catch (error) {
     return jsonResponse({ success: false, error: String(error) }, 500);
   }

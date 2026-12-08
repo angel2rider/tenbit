@@ -15,7 +15,7 @@ import { BoltIcon, ArrowPathIcon, ShieldCheckIcon, FilmIcon, TvIcon } from './Ic
 export const MAX_ENCODE_SIZE_BYTES = 15 * 1024 * 1024 * 1024; // 15 GB
 
 export interface EncodeProviderConfig {
-  id: 'vidmoly' | 'vidara';
+  id: 'vidmoly' | 'vidara' | 'contentst';
   name: string;
   host: string;
   tagline: string;
@@ -1043,6 +1043,30 @@ export function VidaraView() {
       link: api.vidaraLink,
       unlink: api.vidaraUnlink,
       removeFailed: api.vidaraRemoveFailed,
+    },
+  };
+
+  return <EncodeProviderView config={config} />;
+}
+
+export function ContentstView() {
+  const config: EncodeProviderConfig = {
+    id: 'contentst',
+    name: 'content.st',
+    host: 'content.st',
+    tagline: '15 GB encodes, fast CDN',
+    description: 'In-browser encodes — content.st fetches videos from your worker, transcodes them, and serves a /e/ embed. 15 GB per file, no storage limit.',
+    envKeyName: 'VIDARA_API_KEY',
+    accentBadgeColor: 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300',
+    api: {
+      overview: api.contentst,
+      upload: api.contentstUpload,
+      bulkUpload: api.contentstBulkUpload,
+      refresh: api.contentstRefresh,
+      markReady: api.contentstMarkReady,
+      link: api.contentstLink,
+      unlink: api.contentstUnlink,
+      removeFailed: api.contentstRemoveFailed,
     },
   };
 

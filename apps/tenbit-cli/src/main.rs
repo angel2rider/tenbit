@@ -11,6 +11,7 @@ mod log;
 mod server;
 mod vidmoly;
 mod matcher;
+mod contentst;
 mod vidara;
 mod analyze;
 mod trailer;
@@ -106,6 +107,11 @@ enum Commands {
         #[command(subcommand)]
         command: VidaraCommand,
     },
+    /// Manage content.st in-browser encodes (status / sync / upload / queue / link / unlink / publish)
+    Contentst {
+        #[command(subcommand)]
+        command: ContentstCommand,
+    },
     /// Manage legacy vidmoly in-browser encodes (status / sync / upload / link / unlink)
     Vidmoly {
         #[command(subcommand)]
@@ -188,6 +194,58 @@ enum VidaraCommand {
         max_size: f64,
     },
     /// Remove failed Vidara entries so they can be re-queued
+    RemoveFailed,
+}
+
+#[derive(Subcommand)]
+enum ContentstCommand {
+    /// Show account info + per-movie Contentst status
+    Status,
+    /// Fetch the content.st file list, auto-link movies, refresh statuses, push to KV
+    Sync {
+        /// Bypass caches and force a full refresh
+        #[arg(short, long)]
+        force: bool,
+    },
+    /// Queue a remote upload of a movie's stream to Contentst
+    Upload {
+        /// Movie ID or title
+        movie: String,
+    },
+    /// Manually link a movie to an existing Contentst file code
+    Link {
+        /// Movie ID or title
+        movie: String,
+        /// Contentst file code (e.g. e5927ab12eff)
+        file_code: String,
+    },
+    /// Remove the Contentst link for a movie
+    Unlink {
+        /// Movie ID or title
+        movie: String,
+    },
+    /// Republish the persisted state to KV + D1
+    Publish,
+    /// Force-mark entries as ready
+    MarkReady {
+        /// Optional movie ID or title — when omitted, marks ALL entries ready
+        movie: Option<String>,
+    },
+    /// Queue multiple movies for remote upload to Contentst
+    Queue {
+        /// Specific movie titles or IDs (if empty, queues unuploaded movies)
+        #[arg(value_name = "MOVIES")]
+        movies: Vec<String>,
+
+        /// Maximum number of movies to queue (default: 10)
+        #[arg(short, long, default_value = "10")]
+        limit: usize,
+
+        /// Maximum file size in GB to consider (default: 15.0)
+        #[arg(long, default_value = "15.0")]
+        max_size: f64,
+    },
+    /// Remove failed Contentst entries so they can be re-queued
     RemoveFailed,
 }
 
@@ -323,6 +381,19 @@ async fn main() -> Result<()> {
                 vidara::run_queue(movies, limit, max_size).await?;
             }
             VidaraCommand::RemoveFailed => vidara::run_remove_failed().await?,
+        },
+        Commands::Contentst { command } => match command {
+            ContentstCommand::Status => contentst::run_status().await?,
+            ContentstCommand::Sync { force } => contentst::run_sync(force).await?,
+            ContentstCommand::Upload { movie } => contentst::run_upload(&movie).await?,
+            ContentstCommand::Link { movie, file_code } => contentst::run_link(&movie, &file_code).await?,
+            ContentstCommand::Unlink { movie } => contentst::run_unlink(&movie).await?,
+            ContentstCommand::Publish => contentst::run_publish().await?,
+            ContentstCommand::MarkReady { movie } => contentst::run_mark_ready(movie.as_deref()).await?,
+            ContentstCommand::Queue { movies, limit, max_size } => {
+                contentst::run_queue(movies, limit, max_size).await?;
+            }
+            ContentstCommand::RemoveFailed => contentst::run_remove_failed().await?,
         },
         Commands::Vidmoly { command } => match command {
             VidmolyCommand::Status => vidmoly::run_status().await?,

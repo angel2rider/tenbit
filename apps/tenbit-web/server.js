@@ -157,6 +157,10 @@ function mergeVidara(movies, vidara) {
   for (const movie of movies) mergeProvider(movie, vidara, 'vidara');
 }
 
+function mergeContentst(movies, contentst) {
+  for (const movie of movies) mergeProvider(movie, contentst, 'contentst');
+}
+
 function mergeVidmolyShows(shows, vidmoly) {
   for (const show of shows) {
     for (const season of show.seasons || []) {
@@ -169,6 +173,14 @@ function mergeVidaraShows(shows, vidara) {
   for (const show of shows) {
     for (const season of show.seasons || []) {
       for (const ep of season.episodes || []) mergeProvider(ep, vidara, 'vidara');
+    }
+  }
+}
+
+function mergeContentstShows(shows, contentst) {
+  for (const show of shows) {
+    for (const season of show.seasons || []) {
+      for (const ep of season.episodes || []) mergeProvider(ep, contentst, 'contentst');
     }
   }
 }
@@ -190,10 +202,11 @@ function loadCatalog(force = false) {
     const manifestPath = path.join(DATA_DIR, 'manifest.json');
     const vidmolyPath = path.join(DATA_DIR, 'vidmoly.json');
     const vidaraPath = path.join(DATA_DIR, 'vidara.json');
+    const contentstPath = path.join(DATA_DIR, 'contentst.json');
 
     if (!fs.existsSync(manifestPath)) {
       console.warn(`[WARN] manifest.json not found at ${manifestPath}`);
-      return catalogCache || { manifest: { movies: [], shows: [] }, vidmoly: {}, vidara: {}, movies: [], shows: [] };
+      return catalogCache || { manifest: { movies: [], shows: [] }, vidmoly: {}, vidara: {}, contentst: {}, movies: [], shows: [] };
     }
 
     const rawManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -219,29 +232,42 @@ function loadCatalog(force = false) {
       }
     }
 
+    let contentstEntries = {};
+    if (fs.existsSync(contentstPath)) {
+      try {
+        const c = JSON.parse(fs.readFileSync(contentstPath, 'utf8'));
+        contentstEntries = c.entries || c;
+      } catch (e) {
+        console.warn(`[WARN] Failed to load contentst.json:`, e.message);
+      }
+    }
+
     // Deep clone movies and shows for merging
     const mergedMovies = JSON.parse(JSON.stringify(sanitizedManifest.movies || []));
     const mergedShows = JSON.parse(JSON.stringify(sanitizedManifest.shows || []));
 
     mergeVidmoly(mergedMovies, vidmolyEntries);
     mergeVidara(mergedMovies, vidaraEntries);
+    mergeContentst(mergedMovies, contentstEntries);
 
     mergeVidmolyShows(mergedShows, vidmolyEntries);
     mergeVidaraShows(mergedShows, vidaraEntries);
+    mergeContentstShows(mergedShows, contentstEntries);
 
     catalogCache = {
       manifest: sanitizedManifest,
       vidmoly: vidmolyEntries,
       vidara: vidaraEntries,
+      contentst: contentstEntries,
       movies: mergedMovies,
       shows: mergedShows,
     };
     lastCatalogLoad = now;
-    console.log(`[CATALOG] Loaded ${mergedMovies.length} movies, ${mergedShows.length} shows, ${Object.keys(vidmolyEntries).length} Vidmoly entries, ${Object.keys(vidaraEntries).length} Vidara entries`);
+    console.log(`[CATALOG] Loaded ${mergedMovies.length} movies, ${mergedShows.length} shows, ${Object.keys(vidmolyEntries).length} Vidmoly, ${Object.keys(vidaraEntries).length} Vidara, ${Object.keys(contentstEntries).length} content.st entries`);
     return catalogCache;
   } catch (err) {
     console.error(`[ERROR] Failed to load catalog:`, err);
-    return catalogCache || { manifest: { movies: [], shows: [] }, vidmoly: {}, vidara: {}, movies: [], shows: [] };
+    return catalogCache || { manifest: { movies: [], shows: [] }, vidmoly: {}, vidara: {}, contentst: {}, movies: [], shows: [] };
   }
 }
 
@@ -379,7 +405,7 @@ const SECURITY_HEADERS = {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://vidara.to https://*.vidara.to https://vidmoly.me https://*.vidmoly.me blob:",
+    "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me blob:",
     "connect-src 'self' https:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -638,6 +664,12 @@ const server = http.createServer(async (req, res) => {
     // GET /api/vidara
     if (pathname === '/api/vidara') {
       sendJson(res, { success: true, data: catalog.vidara });
+      return;
+    }
+
+    // GET /api/contentst — the content.st encode map
+    if (pathname === '/api/contentst') {
+      sendJson(res, { success: true, data: catalog.contentst });
       return;
     }
 

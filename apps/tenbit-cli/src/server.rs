@@ -33,6 +33,7 @@ use crate::manifest::{self, Manifest, Movie};
 use crate::overrides::{self, Overrides};
 use crate::tmdb::TmdbClient;
 use crate::vidmoly;
+use crate::contentst;
 use crate::vidara;
 
 pub const MAX_ENCODE_FILE_SIZE_BYTES: u64 = 15 * 1024 * 1024 * 1024; // 15 GB
@@ -395,6 +396,130 @@ pub fn command_catalog() -> Vec<CommandSpec> {
             description: "Prune failed Vidara entries so they can be re-queued.",
             group: "Vidara",
             why: "Clear failed entries that failed during download/encode on Vidara.",
+            effects: "Removes all entries with 'failed' status and republishes to KV.",
+            cost: "Free — no API calls.",
+            force: false,
+            confirm: true,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "contentst status",
+            label: "Contentst status",
+            description: "Show account info + per-movie Contentst encode status.",
+            group: "Contentst",
+            why: "You want to see which movies have Contentst in-browser encodes and what state they're in.",
+            effects: "Shows Contentst account usage plus the encode status of every movie (from cached local state).",
+            cost: "Free — served from local state, no API calls.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "contentst sync",
+            label: "Contentst sync",
+            description: "Fetch file list, auto-link movies, refresh statuses, push to KV.",
+            group: "Contentst",
+            why: "You want to check all Contentst encodes for updates, auto-link new files to movies, and refresh statuses.",
+            effects: "Fetches the file list, auto-links movies to matching encodes, refreshes statuses, and publishes to KV.",
+            cost: "Fast and lightweight via Contentst API.",
+            force: true,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "contentst upload",
+            label: "Contentst upload",
+            description: "Queue a remote upload to Contentst. Multi-version movies use the smallest file <= 15 GB.",
+            group: "Contentst",
+            why: "You want a movie or episode to be watchable in the browser on Contentst (supports multi-audio).",
+            effects: "Queues a remote upload. Contentst fetches the file from your worker and encodes it for fast CDN streaming with multi-audio preserved.",
+            cost: "Free remote upload API call. Capped at 15 GB file size.",
+            force: false,
+            confirm: false,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie or Episode",
+                placeholder: "Movie ID or title",
+                required: true,
+            }],
+        },
+        CommandSpec {
+            id: "contentst link",
+            label: "Contentst link",
+            description: "Link a movie to an existing Contentst file code.",
+            group: "Contentst",
+            why: "You have a file code from the Contentst dashboard and want to attach it to a movie manually.",
+            effects: "Links the movie to the given file code so the site can play it via Contentst. Status is refreshed on the next sync.",
+            cost: "Free to set — no API call.",
+            force: false,
+            confirm: false,
+            args: vec![
+                CommandArgSpec {
+                    key: "target",
+                    label: "Movie",
+                    placeholder: "Movie ID or title",
+                    required: true,
+                },
+                CommandArgSpec {
+                    key: "file_code",
+                    label: "File code",
+                    placeholder: "e.g. e5927ab12eff",
+                    required: true,
+                },
+            ],
+        },
+        CommandSpec {
+            id: "contentst unlink",
+            label: "Contentst unlink",
+            description: "Remove the Contentst link for a movie.",
+            group: "Contentst",
+            why: "A movie is linked to the wrong Contentst encode, or you want to remove its Contentst player button.",
+            effects: "Removes the Contentst entry for the movie and publishes the change to the live site.",
+            cost: "Free.",
+            force: false,
+            confirm: false,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie",
+                placeholder: "Movie ID or title",
+                required: true,
+            }],
+        },
+        CommandSpec {
+            id: "contentst publish",
+            label: "Contentst republish",
+            description: "Re-push the cached Contentst status to the live site (no API calls).",
+            group: "Contentst",
+            why: "You deployed a new binary or the live site shows a stale Contentst status.",
+            effects: "Loads the persisted contentst.json state and publishes it to Cloudflare KV.",
+            cost: "Free — zero API calls.",
+            force: false,
+            confirm: false,
+            args: vec![],
+        },
+        CommandSpec {
+            id: "contentst mark-ready",
+            label: "Contentst mark ready",
+            description: "Force-mark Contentst entries as ready (no API calls). Leave Movie empty to mark ALL.",
+            group: "Contentst",
+            why: "You verified a Contentst encode works but the site still shows it as encoding.",
+            effects: "Force-marks the movie's entries as ready so the Contentst player button appears.",
+            cost: "Free — no API calls.",
+            force: false,
+            confirm: true,
+            args: vec![CommandArgSpec {
+                key: "target",
+                label: "Movie (optional)",
+                placeholder: "Movie ID or title — empty = all",
+                required: false,
+            }],
+        },
+        CommandSpec {
+            id: "contentst remove-failed",
+            label: "Contentst remove failed",
+            description: "Prune failed Contentst entries so they can be re-queued.",
+            group: "Contentst",
+            why: "Clear failed entries that failed during download/encode on Contentst.",
             effects: "Removes all entries with 'failed' status and republishes to KV.",
             cost: "Free — no API calls.",
             force: false,
@@ -930,6 +1055,15 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/vidara/link", post(vidara_link_handler))
         .route("/vidara/unlink", post(vidara_unlink_handler))
         .route("/vidara/remove-failed", post(vidara_remove_failed_handler))
+        .route("/contentst", get(contentst_overview_handler))
+        .route("/contentst/summary", get(contentst_summary_handler))
+        .route("/contentst/upload", post(contentst_upload_handler))
+        .route("/contentst/bulk-upload", post(contentst_bulk_upload_handler))
+        .route("/contentst/refresh", post(contentst_refresh_handler))
+        .route("/contentst/mark-ready", post(contentst_mark_ready_handler))
+        .route("/contentst/link", post(contentst_link_handler))
+        .route("/contentst/unlink", post(contentst_unlink_handler))
+        .route("/contentst/remove-failed", post(contentst_remove_failed_handler))
         .route("/subtitles/overview", get(subtitles_overview_handler))
         .route("/subtitles/sync", post(subtitles_sync_handler))
         .route("/subtitles/progress", get(subtitles_progress_handler))
@@ -2778,6 +2912,115 @@ fn build_vidara_overview(state: &vidara::VidaraState) -> Result<VidmolyOverview>
     })
 }
 
+fn build_contentst_overview(state: &contentst::ContentstState) -> Result<VidmolyOverview> {
+    let manifest = load_manifest()?;
+    let movies = manifest
+        .movies
+        .iter()
+        .map(|m| {
+            let versions = m
+                .versions
+                .iter()
+                .map(|v| VidmolyVersionView {
+                    id: v.id.clone(),
+                    label: v.label.clone(),
+                    resolution: v.resolution.clone(),
+                    stream: v.stream.clone(),
+                    fileSize: v.fileSize,
+                    vidmoly: state.entry_for(&v.stream).cloned().map(Into::into),
+                })
+                .collect();
+            VidmolyMovieView {
+                id: m.id.clone(),
+                title: m.title.clone(),
+                year: m.year,
+                poster: m.poster.clone(),
+                backdrop: m.backdrop.clone(),
+                tmdbPosterUrl: m.tmdbPosterUrl.clone(),
+                tmdbBackdropUrl: m.tmdbBackdropUrl.clone(),
+                fileSize: m.fileSize,
+                versions,
+            }
+        })
+        .collect();
+
+    let shows = manifest
+        .shows
+        .iter()
+        .map(|s| {
+            let seasons = s
+                .seasons
+                .iter()
+                .map(|sn| {
+                    let episodes = sn
+                        .episodes
+                        .iter()
+                        .map(|ep| {
+                            let versions = ep
+                                .versions
+                                .iter()
+                                .map(|v| VidmolyVersionView {
+                                    id: v.id.clone(),
+                                    label: v.label.clone(),
+                                    resolution: v.resolution.clone(),
+                                    stream: v.stream.clone(),
+                                    fileSize: v.fileSize,
+                                    vidmoly: state.entry_for(&v.stream).cloned().map(Into::into),
+                                })
+                                .collect();
+                            VidmolyEpisodeView {
+                                id: ep.id.clone(),
+                                episodeNumber: ep.episodeNumber,
+                                seasonNumber: ep.seasonNumber,
+                                title: ep.title.clone(),
+                                stream: ep.stream.clone(),
+                                resolution: ep.resolution.clone(),
+                                fileSize: ep.fileSize,
+                                vidmoly: state.entry_for(&ep.stream).cloned().map(Into::into),
+                                versions,
+                            }
+                        })
+                        .collect();
+                    VidmolySeasonView {
+                        seasonNumber: sn.seasonNumber,
+                        episodes,
+                    }
+                })
+                .collect();
+            VidmolyShowView {
+                id: s.id.clone(),
+                title: s.title.clone(),
+                firstAirYear: s.firstAirYear,
+                poster: s.poster.clone(),
+                backdrop: s.backdrop.clone(),
+                tmdbPosterUrl: s.tmdbPosterUrl.clone(),
+                tmdbBackdropUrl: s.tmdbBackdropUrl.clone(),
+                seasons,
+            }
+        })
+        .collect();
+
+    let account = state.account.as_ref().map(|a| {
+        VidmolyAccountView {
+            login: a.login.clone(),
+            email: a.email.clone(),
+            storage_used: a.storage_used,
+            storage_left: 0,
+            files: a.files_total,
+            storage_estimated: false,
+        }
+    });
+
+    Ok(VidmolyOverview {
+        account,
+        movies,
+        shows,
+        updated_at: state.updated_at.clone(),
+        quota: None,
+        configured: std::env::var("CONTENTST_API_KEY").or_else(|_| std::env::var("CONTENT_ST_API_KEY")).is_ok(),
+    })
+}
+
 /// Fire-and-forget vidmoly publish: push the vidmoly state to KV so the live
 /// site's "Watch in Browser" button appears.
 fn spawn_vidmoly_publish() {
@@ -3870,6 +4113,314 @@ async fn vidara_unlink_handler(Json(req): Json<VidmolyUploadRequest>) -> Respons
 
 async fn vidara_remove_failed_handler() -> Response {
     match vidara::remove_failed().await {
+        Ok(removed) => Json(serde_json::json!({ "ok": true, "removed": removed })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("Failed to remove failed entries: {}", e) })),
+        )
+            .into_response(),
+    }
+}
+
+async fn contentst_overview_handler() -> Response {
+    let state = contentst::ContentstState::load().unwrap_or_default();
+    let overview = match build_contentst_overview(&state) {
+        Ok(o) => o,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+    Json(overview).into_response()
+}
+
+async fn contentst_summary_handler() -> Response {
+    let state = contentst::ContentstState::load().unwrap_or_default();
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut total = 0usize;
+    for e in state.entries.values() {
+        total += 1;
+        let key = if e.status.is_empty() { "processing" } else { e.status.as_str() };
+        *counts.entry(key).or_insert(0) += 1;
+    }
+    let (storage_used, files) = match &state.account {
+        Some(a) => (a.storage_used, a.files_total),
+        None => (0, 0),
+    };
+    Json(serde_json::json!({
+        "configured": std::env::var("CONTENTST_API_KEY").or_else(|_| std::env::var("CONTENT_ST_API_KEY")).map(|s| !s.trim().is_empty()).unwrap_or(false),
+        "total": total,
+        "ready": counts.get("ready").copied().unwrap_or(0),
+        "uploading": counts.get("uploading").copied().unwrap_or(0),
+        "processing": counts.get("processing").copied().unwrap_or(0),
+        "failed": counts.get("failed").copied().unwrap_or(0),
+        "storage_used": storage_used,
+        "storage_left": 0,
+        "files": files,
+        "quota_remaining": 9999,
+        "quota_date": "",
+        "quota_exhausted": false,
+        "updated_at": state.updated_at.clone(),
+    }))
+    .into_response()
+}
+
+async fn contentst_upload_handler(Json(req): Json<VidmolyUploadRequest>) -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    let (stream, file_size) = if let Some(movie) = manifest.movies.iter().find(|m| m.id == req.movie_id) {
+        match &req.version_stream {
+            Some(ws) if !ws.is_empty() => {
+                let sz = movie.versions.iter().find(|v| &v.stream == ws).map(|v| v.fileSize).unwrap_or(movie.fileSize);
+                (ws.clone(), sz)
+            }
+            _ => {
+                let (st, sz, _) = crate::vidara::pick_upload_stream(movie);
+                (st, sz)
+            }
+        }
+    } else {
+        let mut ep_stream = None;
+        let mut ep_size = 0;
+        for s in &manifest.shows {
+            for sn in &s.seasons {
+                for ep in &sn.episodes {
+                    if ep.id == req.movie_id || ep.stream == req.movie_id {
+                        ep_stream = Some(ep.stream.clone());
+                        ep_size = ep.fileSize;
+                        break;
+                    }
+                }
+            }
+        }
+        let stream = match ep_stream {
+            Some(es) => req.version_stream.clone().unwrap_or(es),
+            None => req.version_stream.clone().unwrap_or_else(|| req.movie_id.clone()),
+        };
+        (stream, ep_size)
+    };
+
+    if file_size > MAX_ENCODE_FILE_SIZE_BYTES {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": format!(
+                    "File size ({:.2} GB) exceeds 15 GB limit for Contentst upload",
+                    file_size as f64 / (1024.0 * 1024.0 * 1024.0)
+                )
+            })),
+        )
+            .into_response();
+    }
+
+    match contentst::upload_stream(&stream).await {
+        Ok(code) => Json(serde_json::json!({
+            "ok": true,
+            "movieId": req.movie_id,
+            "stream": stream,
+            "file_code": code,
+        }))
+        .into_response(),
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": format!("Contentst upload failed: {}", e) })),
+        )
+            .into_response(),
+    }
+}
+
+async fn contentst_bulk_upload_handler(Json(req): Json<VidmolyBulkUploadRequest>) -> Response {
+    let manifest = match load_manifest() {
+        Ok(m) => m,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "no manifest — run a sync first" })),
+            )
+                .into_response()
+        }
+    };
+
+    let contentst_state = contentst::ContentstState::load().unwrap_or_default();
+    let mut targets: Vec<(String, String, u64)> = Vec::new();
+
+    if let Some(show_id) = &req.show_id {
+        if let Some(show) = manifest.shows.iter().find(|s| &s.id == show_id) {
+            for sn in &show.seasons {
+                if let Some(req_sn) = req.season_number {
+                    if sn.seasonNumber != req_sn {
+                        continue;
+                    }
+                }
+                for ep in &sn.episodes {
+                    targets.push((
+                        format!("{} S{:02}E{:02}", show.title, sn.seasonNumber, ep.episodeNumber),
+                        ep.stream.clone(),
+                        ep.fileSize,
+                    ));
+                }
+            }
+        }
+    } else if let Some(items) = &req.items {
+        for it in items {
+            if let Some(m) = manifest.movies.iter().find(|m| m.id == it.movie_id) {
+                let (stream, size) = match &it.version_stream {
+                    Some(ws) if !ws.is_empty() => {
+                        let sz = m.versions.iter().find(|v| &v.stream == ws).map(|v| v.fileSize).unwrap_or(m.fileSize);
+                        (ws.clone(), sz)
+                    }
+                    _ => {
+                        let (st, sz, _) = crate::vidara::pick_upload_stream(m);
+                        (st, sz)
+                    }
+                };
+                targets.push((m.title.clone(), stream, size));
+            } else {
+                for s in &manifest.shows {
+                    for sn in &s.seasons {
+                        for ep in &sn.episodes {
+                            if ep.id == it.movie_id || ep.stream == it.movie_id || it.version_stream.as_deref() == Some(&ep.stream) {
+                                let stream = it.version_stream.clone().unwrap_or_else(|| ep.stream.clone());
+                                let sz = if stream == ep.stream {
+                                    ep.fileSize
+                                } else {
+                                    ep.versions.iter().find(|v| v.stream == stream).map(|v| v.fileSize).unwrap_or(ep.fileSize)
+                                };
+                                let title = format!("{} S{:02}E{:02}", s.title, sn.seasonNumber, ep.episodeNumber);
+                                targets.push((title, stream, sz));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut queued_count = 0;
+    let mut failed_count = 0;
+    let total = targets.len();
+    let mut results = Vec::new();
+
+    let mut valid_targets: Vec<(String, String)> = Vec::new();
+    for (title, stream, size) in targets {
+        if size > MAX_ENCODE_FILE_SIZE_BYTES {
+            log::emit_line(format!("Skipping '{}' ({:.2} GB): exceeds 15 GB limit", title, size as f64 / (1024.0 * 1024.0 * 1024.0)));
+            results.push(serde_json::json!({
+                "title": title,
+                "stream": stream,
+                "error": format!("File size ({:.2} GB) exceeds 15 GB limit", size as f64 / (1024.0 * 1024.0 * 1024.0)),
+                "ok": false,
+            }));
+            continue;
+        }
+        if let Some(e) = contentst_state.entry_for(&stream) {
+            if e.status != contentst::status::FAILED && !e.file_code.is_empty() {
+                continue;
+            }
+        }
+        valid_targets.push((title, stream));
+    }
+
+    if !valid_targets.is_empty() {
+        log::emit_line(format!("Batch queueing {} upload(s) to Contentst…", valid_targets.len()));
+        let batch_results = contentst::upload_streams_batch(&valid_targets).await;
+        for (title, stream, res) in batch_results {
+            match res {
+                Ok(fc) => {
+                    queued_count += 1;
+                    results.push(serde_json::json!({ "title": title, "stream": stream, "file_code": fc, "ok": true }));
+                }
+                Err(e) => {
+                    failed_count += 1;
+                    log::emit_line(format!("Failed to upload '{}' to Contentst: {}", title, e));
+                    results.push(serde_json::json!({ "title": title, "stream": stream, "error": e.to_string(), "ok": false }));
+                }
+            }
+        }
+    }
+
+    Json(serde_json::json!({
+        "ok": failed_count == 0,
+        "queued": queued_count,
+        "failed": failed_count,
+        "total": total,
+        "results": results,
+    }))
+    .into_response()
+}
+
+async fn contentst_refresh_handler(
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let force = q.get("force").map(|v| v == "1").unwrap_or(false);
+    log::emit_line(format!("Contentst refresh started (force={})…", force));
+    match contentst::sync(force).await {
+        Ok(msg) => {
+            log::emit_line(format!("✓ Contentst refresh finished: {}", msg));
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => {
+            log::emit_line(format!("Contentst refresh failed: {}", e));
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(serde_json::json!({ "error": format!("Contentst refresh failed: {}", e) })),
+            )
+                .into_response()
+        }
+    }
+}
+
+async fn contentst_mark_ready_handler(Json(req): Json<VidmolyMarkReadyRequest>) -> Response {
+    let q = req.movie_id.as_deref();
+    match contentst::mark_ready(q).await {
+        Ok(count) => {
+            log::emit_line(format!("✓ Marked {} Contentst entr(ies) as READY", count));
+            Json(serde_json::json!({ "ok": true, "became_ready": count })).into_response()
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("Failed to mark ready: {}", e) })),
+        )
+            .into_response(),
+    }
+}
+
+async fn contentst_link_handler(Json(req): Json<VidmolyLinkRequest>) -> Response {
+    match contentst::link_movie(&req.movie_id, &req.file_code, req.version_stream.as_deref()).await {
+        Ok(()) => Json(serde_json::json!({ "ok": true, "movieId": req.movie_id, "file_code": req.file_code })).into_response(),
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": format!("Failed to link to Contentst: {}", e) })),
+        )
+            .into_response(),
+    }
+}
+
+async fn contentst_unlink_handler(Json(req): Json<VidmolyUploadRequest>) -> Response {
+    match contentst::unlink_movie(&req.movie_id, req.version_stream.as_deref()).await {
+        Ok(()) => Json(serde_json::json!({ "ok": true, "movieId": req.movie_id })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("Failed to unlink: {}", e) })),
+        )
+            .into_response(),
+    }
+}
+
+async fn contentst_remove_failed_handler() -> Response {
+    match contentst::remove_failed().await {
         Ok(removed) => Json(serde_json::json!({ "ok": true, "removed": removed })).into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,

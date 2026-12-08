@@ -407,6 +407,49 @@ export const api = {
       body: JSON.stringify({}),
     }),
 
+  // Contentst (contentst.to - Multi-Audio Support)
+  contentst: () => request<VidmolyOverview>('/api/contentst'),
+  contentstSummary: () => request<VidmolySummary>('/api/contentst/summary'),
+  contentstUpload: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/contentst/upload', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+  contentstBulkUpload: (body: { showId?: string; seasonNumber?: number; items?: { movie_id: string; version_stream?: string }[] }) =>
+    request<VidmolyBulkUploadResponse>('/api/contentst/bulk-upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        show_id: body.showId,
+        season_number: body.seasonNumber,
+        items: body.items,
+      }),
+    }),
+  contentstRefresh: (force = false) =>
+    request<VidmolyActionResponse>(
+      `/api/contentst/refresh${force ? '?force=1' : ''}`,
+      { method: 'POST' }
+    ),
+  contentstMarkReady: (movieId?: string) =>
+    request<VidmolyActionResponse>('/api/contentst/mark-ready', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId ?? '' }),
+    }),
+  contentstLink: (movieId: string, fileCode: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/contentst/link', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, file_code: fileCode, version_stream: versionStream }),
+    }),
+  contentstUnlink: (movieId: string, versionStream?: string) =>
+    request<VidmolyActionResponse>('/api/contentst/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ movie_id: movieId, version_stream: versionStream }),
+    }),
+  contentstRemoveFailed: () =>
+    request<VidmolyActionResponse>('/api/contentst/remove-failed', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
   /** Guess a video's quality from its filename, size and duration. */
   analyze: (input: {
     filename: string;

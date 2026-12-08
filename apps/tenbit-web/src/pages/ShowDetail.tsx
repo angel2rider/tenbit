@@ -32,7 +32,7 @@ export default function ShowDetail() {
   const [activeEpisode, setActiveEpisode] = useState<TvEpisode | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'vidmoly' | null>(null);
+  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'contentst' | 'vidmoly' | null>(null);
   const [signedStreamUrl, setSignedStreamUrl] = useState<string | null>(null);
   const [copiedEpId, setCopiedEpId] = useState<string | null>(null);
 
@@ -239,10 +239,13 @@ export default function ShowDetail() {
     const ver = targetVerId ? ep.versions?.find((v) => v.id === targetVerId) : ep.versions?.[0];
     const vidmolyEmbed = ver?.vidmoly?.embed_url ?? ep.vidmoly?.embed_url ?? null;
     const vidaraEmbed = ver?.vidara?.embed_url ?? ep.vidara?.embed_url ?? null;
+    const contentstEmbed = ver?.contentst?.embed_url ?? ep.contentst?.embed_url ?? null;
 
     setActiveEpisode(ep);
     setSelectedVersionId(targetVerId);
-    setWebPlayerSource(vidaraEmbed ? 'vidara' : vidmolyEmbed ? 'vidmoly' : null);
+    setWebPlayerSource(
+      vidaraEmbed ? 'vidara' : contentstEmbed ? 'contentst' : vidmolyEmbed ? 'vidmoly' : null
+    );
     setShowWebPlayer(true);
   };
 
@@ -814,6 +817,13 @@ export default function ShowDetail() {
               ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidara?.embed_url
               : null) ??
             activeEpisode.vidara?.embed_url ??
+            null
+          }
+          contentstEmbedUrl={
+            (selectedVersionId
+              ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.contentst?.embed_url
+              : null) ??
+            activeEpisode.contentst?.embed_url ??
             null
           }
           version={{

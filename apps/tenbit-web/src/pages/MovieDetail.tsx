@@ -104,7 +104,7 @@ export default function MovieDetail() {
   const [trailerNonce, setTrailerNonce] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'vidmoly' | null>(null);
+  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'contentst' | 'vidmoly' | null>(null);
   // Signed /api/dl URLs keyed by version ID (copy/open/playlist).
   const [signedStreamUrls, setSignedStreamUrls] = useState<Record<string, string>>({});
   const trailerRef = useRef<HTMLVideoElement>(null);
@@ -843,17 +843,25 @@ export default function MovieDetail() {
                 </GoldButton>
               </div>
 
-              {/* Watch in Browser — the Vidara encode */}
+              {/* Watch in Browser — Vidara or content.st encode */}
               {(() => {
                 const currentVer = selectedVersion || (movie.versions && movie.versions[0]) || null;
                 const vidaraEmbed = currentVer?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null;
-                if (!vidaraEmbed) return null;
+                const contentstEmbed = currentVer?.contentst?.embed_url ?? movie.contentst?.embed_url ?? null;
+                const vidmolyEmbed = currentVer?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null;
+                const firstSource = vidaraEmbed ? 'vidara' : contentstEmbed ? 'contentst' : vidmolyEmbed ? 'vidmoly' : null;
+                if (!firstSource) return null;
+                const sourceLabel = vidaraEmbed
+                  ? 'Vidara Preview'
+                  : contentstEmbed
+                  ? 'content.st Preview'
+                  : 'Vidmoly Preview';
 
                 return (
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       onClick={() => {
-                        setWebPlayerSource('vidara');
+                        setWebPlayerSource(firstSource);
                         setShowWebPlayer(true);
                       }}
                       className="apple-glass-btn group !px-6 !py-3.5 !rounded-2xl"
@@ -865,7 +873,7 @@ export default function MovieDetail() {
                       <span className="flex flex-col items-start">
                         <span className="font-bold tracking-tight text-white">Watch in Browser</span>
                         <span className="text-[10px] font-medium uppercase tracking-widest text-white/50">
-                          Vidara Preview
+                          {sourceLabel}
                         </span>
                       </span>
                     </button>
@@ -1186,6 +1194,7 @@ export default function MovieDetail() {
           movie={movie}
           version={movie.versions.find(v => v.id === selectedVersionId) || movie.versions.find(v => v.id === movie.defaultVersionId) || null}
           vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
+          contentstEmbedUrl={selectedVersion?.contentst?.embed_url ?? movie.contentst?.embed_url ?? null}
           vidaraEmbedUrl={selectedVersion?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null}
           streamUrl={currentSignedUrl}
           posterUrl={backdropUrl || undefined}

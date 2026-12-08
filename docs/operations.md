@@ -366,6 +366,28 @@ first — the image carries no state).
   files. Copied stream links use `window.location.origin`, so they point at
   whichever host served the page.
 
+### content.st (a second browser host)
+
+The Streamtape-family host (`https://content.st`, API `?key=`) with 15 GB per
+file, no storage limit, transcoding, and a real `/e/<code>` embed. The API is
+GET-only:
+
+| Command | What it does |
+|---|---|
+| `tenbit contentst status` | account, storage and per-movie encode state |
+| `tenbit contentst sync` | file list + `file/info` refresh, auto-link, publish |
+| `tenbit contentst queue [--limit N] [--max-size GB]` | batch remote uploads |
+| `tenbit contentst upload <movie>` | one movie (smallest version, ≤ 15 GB) |
+| `tenbit contentst link <movie> <code>` / `unlink <movie>` | manual mapping |
+| `tenbit contentst publish` | re-push the persisted state to KV |
+
+- Remote add is `GET /api/upload/url?url=<signed worker URL>` → a `file_code`
+  at once; `file/info` then reports `processing` → `ready`.
+- There is no delete endpoint and no subtitle upload: `unlink` only drops the
+  local mapping (remove the file in the dashboard), and subtitles stay Vidara's.
+- The embed's play button opens a pop-under ad (like Vidara's), so the player
+  offers it as a second server, never as the only one.
+
 ### Streaming performance (HF CDN throughput — measured 2026-08-17)
 
 HF bucket storage serves byte-ranges from `us.aws.cdn.hf.co` (US AWS, Xet-backed

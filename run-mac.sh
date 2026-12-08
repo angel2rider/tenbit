@@ -44,6 +44,7 @@ TENBIT_ADMIN_TOKEN="8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613"
 VIDMOLY_API_KEY="632250er01l5l82q7159z5"
 TENBIT_WORKER_URL="https://tenbit.thegt.dpdns.org"
 # Gemini API key — enables AI-assisted filename analysis in the admin panel.
+CONTENTST_API_KEY="${CONTENTST_API_KEY:-7c089c8ac59f967ac3f7fda598307860a3b7c213783e569b}"
 GEMINI_API_KEY="AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw"
 # Git backup: commit state files (manifest/overrides/vidmoly) into
 # $ROOT_DIR/state/ and push after every sync/publish. The Mac has the repo
@@ -100,6 +101,8 @@ write_serve_plist() {
         <string>$TENBIT_ADMIN_TOKEN</string>
         <key>VIDMOLY_API_KEY</key>
         <string>$VIDMOLY_API_KEY</string>
+        <key>CONTENTST_API_KEY</key>
+        <string>$CONTENTST_API_KEY</string>
         <key>TENBIT_WORKER_URL</key>
         <string>$TENBIT_WORKER_URL</string>
         <key>GEMINI_API_KEY</key>

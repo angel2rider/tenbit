@@ -78,8 +78,9 @@ commands, and hard-won gotchas:
 - **Filename analyzer** — paste any release filename (+ optional size/duration) and
   get a quality guess: resolution, codec, HDR, audio, source, estimated bitrate and
   a quality grade. Rule-based, optionally refined by Gemini AI (`GEMINI_API_KEY`).
-- **Watch in the browser** — optional Vidara encodes per version, plus
-  subtitle enrichment (WebVTT tracks extracted from Vidara).
+- **Watch in the browser** — optional Vidara or content.st encodes per version
+  (choose the server in the player), plus subtitle enrichment (WebVTT tracks
+  extracted from Vidara).
 
 ## License
 

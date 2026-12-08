@@ -18,9 +18,10 @@
   ```
 
 ## 3. Video Upload Limits & Providers
-- **File Size Limit**: Files queued for Vidara encodes must not exceed **15 GB**.
+- **File Size Limit**: Files queued for Vidara or content.st encodes must not exceed **15 GB**.
 - **Providers**:
   - **Vidara** (`vidara.to`): Supports multi-audio tracks and subtitles.
+  - **content.st**: Streamtape-family host — transcodes, `/e/` embed, remote add via `upload/url`; no delete/subtitle API.
 
 ## 4. Automated Media Ingest (aria2c + Stream-Unzip)
 - Use `.github/workflows/remote-ingest.yml` (`workflow_dispatch`) to download direct links via `aria2c` and upload to Hugging Face bucket.

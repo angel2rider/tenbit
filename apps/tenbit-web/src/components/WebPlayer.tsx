@@ -26,11 +26,12 @@ interface WebPlayerProps {
   version?: MovieVersion | EpisodeVersion | null;
   onClose: () => void;
   vidaraEmbedUrl?: string | null;
+  contentstEmbedUrl?: string | null;
   vidmolyEmbedUrl?: string | null;
   streamUrl?: string | null;
   posterUrl?: string | null;
   tvShow?: TvShowPlayerContext | null;
-  initialSource?: 'vidara' | 'vidmoly' | null;
+  initialSource?: 'vidara' | 'contentst' | 'vidmoly' | null;
 }
 
 export default function WebPlayer({
@@ -38,6 +39,7 @@ export default function WebPlayer({
   version,
   onClose,
   vidaraEmbedUrl,
+  contentstEmbedUrl,
   vidmolyEmbedUrl,
   streamUrl,
   posterUrl,
@@ -46,7 +48,7 @@ export default function WebPlayer({
 }: WebPlayerProps) {
   const [showEpisodeDrawer, setShowEpisodeDrawer] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [selectedSource, setSelectedSource] = useState<'vidara' | 'vidmoly' | null>(initialSource ?? null);
+  const [selectedSource, setSelectedSource] = useState<'vidara' | 'contentst' | 'vidmoly' | null>(initialSource ?? null);
   const [resumeToast, setResumeToast] = useState<string | null>(null);
   const [hasRestoredProgress, setHasRestoredProgress] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -68,9 +70,18 @@ export default function WebPlayer({
     movie?.vidara?.embed_url ??
     null;
 
-  const sources: Array<{ id: 'vidara' | 'vidmoly'; label: string; url: string }> = [];
+  const contentstUrl =
+    contentstEmbedUrl ??
+    (version as any)?.contentst?.embed_url ??
+    movie?.contentst?.embed_url ??
+    null;
+
+  const sources: Array<{ id: 'vidara' | 'contentst' | 'vidmoly'; label: string; url: string }> = [];
   if (vidaraUrl) {
     sources.push({ id: 'vidara', label: 'Server 1 (Vidara)', url: vidaraUrl });
+  }
+  if (contentstUrl) {
+    sources.push({ id: 'contentst', label: 'Server 2 (content.st)', url: contentstUrl });
   }
   if (vidmolyUrl) {
     sources.push({ id: 'vidmoly', label: sources.length === 0 ? 'Server 1 (Vidmoly)' : 'Server 2 (Vidmoly)', url: vidmolyUrl });
@@ -289,7 +300,7 @@ export default function WebPlayer({
                     }`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${activeSource === s.id ? 'bg-black' : (s.id === 'vidara' ? 'bg-amber-400' : 'bg-cyan-400')}`} />
-                    <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : 'Server 2 (Vidmoly)'}</span>
+                    <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : s.id === 'contentst' ? 'Server 2 (content.st)' : 'Server 3 (Vidmoly)'}</span>
                   </button>
                 ))}
                 </div>
@@ -389,7 +400,7 @@ export default function WebPlayer({
             </div>
             <h3 className="text-xl font-bold text-[#f0ede8] mb-2">Select Streaming Server</h3>
             <p className="text-sm text-gray-400 max-w-md mx-auto leading-relaxed mb-6">
-              Choose Server 1 (Vidara) or Server 2 (Vidmoly) in the top bar to begin playback.
+              Choose a server in the top bar to begin playback.
             </p>
           </div>
         )}

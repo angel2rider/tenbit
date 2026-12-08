@@ -9,6 +9,7 @@ export interface VidmolyInfo {
 }
 
 export type VidaraInfo = VidmolyInfo;
+export type ContentstInfo = VidmolyInfo;
 
 export interface Movie {
   id: string;
@@ -41,6 +42,7 @@ export interface Movie {
   versions: MovieVersion[];
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
+  contentst?: ContentstInfo | null;
 }
 
 /**
@@ -81,6 +83,7 @@ export interface MovieVersion {
   badges: string[];
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
+  contentst?: ContentstInfo | null;
 }
 
 export interface AudioTrack {
@@ -154,6 +157,7 @@ export interface TvEpisode {
   versions: EpisodeVersion[];
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
+  contentst?: ContentstInfo | null;
 }
 
 export interface EpisodeVersion {
@@ -173,4 +177,5 @@ export interface EpisodeVersion {
   badges: string[];
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
+  contentst?: ContentstInfo | null;
 }
