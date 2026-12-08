@@ -385,6 +385,9 @@ GET-only:
   at once; `file/info` then reports `processing` → `ready`.
 - There is no delete endpoint and no subtitle upload: `unlink` only drops the
   local mapping (remove the file in the dashboard), and subtitles stay Vidara's.
+- Files queued through the API are titled with a hash of their source URL, so
+  auto-linking only matches files you renamed/uploaded in the dashboard; the
+  CLI's own uploads are tracked by stream path and need no match.
 - The embed's play button opens a pop-under ad (like Vidara's), so the player
   offers it as a second server, never as the only one.
 
