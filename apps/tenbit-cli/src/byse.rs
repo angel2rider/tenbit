@@ -28,6 +28,9 @@ pub mod status {
     pub const PROCESSING: &str = "processing";
     pub const READY: &str = "ready";
     pub const FAILED: &str = "failed";
+    /// The provider disabled the account: the file code is kept, but nothing
+    /// can play until it is re-enabled (see `sync`).
+    pub const DISABLED: &str = "disabled";
 }
 
 // ---------------------------------------------------------------------------
@@ -155,6 +158,7 @@ struct RawAccountInfoResult {
 struct RawAccountInfoResponse {
     status: Option<serde_json::Value>,
     result: Option<RawAccountInfoResult>,
+    msg: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -259,7 +263,16 @@ impl ByseClient {
     pub async fn account_info(&self) -> Result<ByseAccount> {
         let url = format!("{}/account/info?key={}", BYSE_API_BASE, self.key);
         let resp: RawAccountInfoResponse = self.client.get(&url).send().await?.json().await?;
-        let res = resp.result.context("Empty account result")?;
+        // A disabled account answers `{"msg":"Your account was disabled by
+        // administrator","status":403}` with no `result` — surface the API's
+        // message (the caller detects "disabled") instead of a generic error.
+        let res = match resp.result {
+            Some(r) => r,
+            None => anyhow::bail!(
+                "{}",
+                resp.msg.unwrap_or_else(|| "Empty account result".to_string())
+            ),
+        };
 
         let storage_used = match res.storage_used {
             Some(serde_json::Value::Number(n)) => n.as_u64().unwrap_or(0),
@@ -992,14 +1005,45 @@ pub async fn sync(force: bool) -> Result<String> {
         client.file_list()
     );
 
-    if let Ok(acc) = acc_res {
-        state.account = Some(acc);
+    if let Ok(ref acc) = acc_res {
+        state.account = Some(acc.clone());
         state.account_cached_at = Some(Utc::now().to_rfc3339());
     }
 
     if let Ok(domain) = domain_res {
         println!("  Assigned embed domain: {}", domain.bright_green());
         state.embed_domain = Some(domain);
+    }
+
+    // A disabled provider account (Byse answers 403 "Your account was
+    // disabled by administrator") cannot serve any encode. Mark every tracked
+    // entry unplayable but KEEP its file code, then publish: the site stops
+    // offering a player that 404s, and the links come back if the account
+    // does. This is a state change, never a wipe.
+    let disabled = |e: &anyhow::Error| e.to_string().to_lowercase().contains("disabled");
+    if acc_res.as_ref().err().map(disabled).unwrap_or(false)
+        || files_res.as_ref().err().map(disabled).unwrap_or(false)
+    {
+        let mut marked = 0usize;
+        for entry in state.entries.values_mut() {
+            if entry.canplay || entry.status != status::DISABLED {
+                entry.canplay = false;
+                entry.status = status::DISABLED.to_string();
+                marked += 1;
+            }
+        }
+        state.last_sync = Some(Utc::now().to_rfc3339());
+        state.save()?;
+        publish_state(&state).await?;
+        println!(
+            "{}",
+            format!(
+                "! Byse account is disabled — {} entries marked unplayable (file codes kept).",
+                marked
+            )
+            .bright_yellow()
+        );
+        return Ok(format!("account disabled: {} entries marked unplayable", marked));
     }
 
     let files = files_res.context("Failed to fetch Byse file list")?;

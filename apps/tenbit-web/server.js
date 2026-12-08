@@ -130,102 +130,48 @@ function getEncodeEntry(map, streamPath) {
   return undefined;
 }
 
-function mergeVidmoly(movies, vidmoly) {
-  for (const movie of movies) {
-    const versions = movie.versions || [];
-    let bestReady = null;
-    let anyVersionEntry = null;
+/**
+ * Attach a provider's PLAYABLE encodings to a movie (or an episode).
+ *
+ * Only entries whose `canplay` is true are attached. An encode that is still
+ * processing, or a provider whose account was disabled (Byse answered 403 while
+ * the state still carried `canplay: true` from the last good sync), opens a 404
+ * player — so the site must never offer it. The full provider map stays at
+ * /api/byse and /api/vidara for the admin panel.
+ *
+ * `key` is the field the frontend reads ('byse' or 'vidara'); 'vidmoly' is set
+ * alongside 'byse' for the older player code paths.
+ */
+function mergeProvider(item, map, key) {
+  let bestReady = null;
 
-    for (const version of versions) {
-      const entry = getEncodeEntry(vidmoly, version?.stream);
-      if (entry) {
-        version.vidmoly = entry;
-        version.byse = entry;
-        if (!anyVersionEntry) anyVersionEntry = entry;
-      }
-      if (entry && entry.canplay && !bestReady) bestReady = entry;
-    }
-
-    const primary = getEncodeEntry(vidmoly, movie.stream);
-    let finalEntry = null;
-    if (primary && primary.canplay) {
-      finalEntry = primary;
-    } else if (bestReady) {
-      finalEntry = bestReady;
-    } else if (primary) {
-      finalEntry = primary;
-    } else if (anyVersionEntry) {
-      finalEntry = anyVersionEntry;
-    }
-
-    movie.vidmoly = finalEntry;
-    movie.byse = finalEntry;
+  for (const version of item.versions || []) {
+    const entry = getEncodeEntry(map, version?.stream);
+    if (!entry?.canplay) continue;
+    version[key] = entry;
+    if (key === 'byse') version.vidmoly = entry;
+    if (!bestReady) bestReady = entry;
   }
+
+  const primary = getEncodeEntry(map, item.stream);
+  const finalEntry = primary?.canplay ? primary : bestReady;
+  item[key] = finalEntry;
+  if (key === 'byse') item.vidmoly = finalEntry;
+  return finalEntry;
+}
+
+function mergeVidmoly(movies, byse) {
+  for (const movie of movies) mergeProvider(movie, byse, 'byse');
 }
 
 function mergeVidara(movies, vidara) {
-  for (const movie of movies) {
-    const versions = movie.versions || [];
-    let bestReady = null;
-    let anyVersionEntry = null;
-
-    for (const version of versions) {
-      const entry = getEncodeEntry(vidara, version?.stream);
-      if (entry) {
-        version.vidara = entry;
-        if (!anyVersionEntry) anyVersionEntry = entry;
-      }
-      if (entry && entry.canplay && !bestReady) bestReady = entry;
-    }
-
-    const primary = getEncodeEntry(vidara, movie.stream);
-    let finalEntry = null;
-    if (primary && primary.canplay) {
-      finalEntry = primary;
-    } else if (bestReady) {
-      finalEntry = bestReady;
-    } else if (primary) {
-      finalEntry = primary;
-    } else if (anyVersionEntry) {
-      finalEntry = anyVersionEntry;
-    }
-
-    movie.vidara = finalEntry;
-  }
+  for (const movie of movies) mergeProvider(movie, vidara, 'vidara');
 }
 
-function mergeVidmolyShows(shows, vidmoly) {
+function mergeVidmolyShows(shows, byse) {
   for (const show of shows) {
     for (const season of show.seasons || []) {
-      for (const ep of season.episodes || []) {
-        let bestReady = null;
-        let anyVersionEntry = null;
-
-        for (const version of ep.versions || []) {
-          const entry = getEncodeEntry(vidmoly, version?.stream);
-          if (entry) {
-            version.vidmoly = entry;
-            version.byse = entry;
-            if (!anyVersionEntry) anyVersionEntry = entry;
-          }
-          if (entry && entry.canplay && !bestReady) bestReady = entry;
-        }
-
-        const primary = getEncodeEntry(vidmoly, ep.stream);
-        let finalEntry = null;
-        if (primary && primary.canplay) {
-          finalEntry = primary;
-        } else if (bestReady) {
-          finalEntry = bestReady;
-        } else if (primary) {
-          finalEntry = primary;
-        } else if (anyVersionEntry) {
-          finalEntry = anyVersionEntry;
-        }
-
-        ep.vidmoly = finalEntry;
-        ep.byse = finalEntry;
-      }
+      for (const ep of season.episodes || []) mergeProvider(ep, byse, 'byse');
     }
   }
 }
@@ -233,33 +179,7 @@ function mergeVidmolyShows(shows, vidmoly) {
 function mergeVidaraShows(shows, vidara) {
   for (const show of shows) {
     for (const season of show.seasons || []) {
-      for (const ep of season.episodes || []) {
-        let bestReady = null;
-        let anyVersionEntry = null;
-
-        for (const version of ep.versions || []) {
-          const entry = getEncodeEntry(vidara, version?.stream);
-          if (entry) {
-            version.vidara = entry;
-            if (!anyVersionEntry) anyVersionEntry = entry;
-          }
-          if (entry && entry.canplay && !bestReady) bestReady = entry;
-        }
-
-        const primary = getEncodeEntry(vidara, ep.stream);
-        let finalEntry = null;
-        if (primary && primary.canplay) {
-          finalEntry = primary;
-        } else if (bestReady) {
-          finalEntry = bestReady;
-        } else if (primary) {
-          finalEntry = primary;
-        } else if (anyVersionEntry) {
-          finalEntry = anyVersionEntry;
-        }
-
-        ep.vidara = finalEntry;
-      }
+      for (const ep of season.episodes || []) mergeProvider(ep, vidara, 'vidara');
     }
   }
 }
@@ -517,6 +437,65 @@ function sendText(res, text, status = 200, contentType = 'text/plain; charset=ut
   }
 }
 
+// --- Compact catalogue (GET /api/library) ---
+// Cards and the hero need only these fields; the full manifest carries every
+// audio/subtitle track of every version (~4.8 MB) and is only fetched on the
+// detail pages. Same field names as the Worker's compactMovie/compactShow.
+function compactMovie(m) {
+  const atmos = (m.audioTracks || []).find((t) =>
+    /eac3|truehd|atmos/i.test(t.codec || '')
+  );
+  return {
+    id: m.id,
+    title: m.title,
+    year: m.year,
+    duration: m.duration,
+    resolution: m.resolution,
+    codec: m.codec,
+    container: m.container,
+    bitrate: m.bitrate,
+    fileSize: m.fileSize,
+    hdr: !!m.hdr,
+    dolbyVision: !!m.dolbyVision,
+    poster: m.poster,
+    backdrop: m.backdrop,
+    tmdbPosterUrl: m.tmdbPosterUrl,
+    tmdbBackdropUrl: m.tmdbBackdropUrl,
+    overview: m.overview,
+    genres: m.genres,
+    rating: m.rating,
+    contentRating: m.contentRating,
+    badges: m.badges || [],
+    trailer: m.trailer,
+    atmosChannels: atmos?.channels,
+    versionCount: m.versions?.length || 1,
+  };
+}
+
+function compactShow(s) {
+  const seasons = s.seasons || [];
+  return {
+    id: s.id,
+    title: s.title,
+    firstAirYear: s.firstAirYear,
+    overview: s.overview,
+    poster: s.poster,
+    backdrop: s.backdrop,
+    tmdbPosterUrl: s.tmdbPosterUrl,
+    tmdbBackdropUrl: s.tmdbBackdropUrl,
+    genres: s.genres,
+    rating: s.rating,
+    contentRating: s.contentRating,
+    badges: s.badges || [],
+    trailer: s.trailer,
+    seasonCount: seasons.length,
+    episodeCount: seasons.reduce(
+      (sum, season) => sum + (season.episodes?.length || 0),
+      0
+    ),
+  };
+}
+
 // --- HTTP Request Handler ---
 const server = http.createServer(async (req, res) => {
   try {
@@ -539,6 +518,14 @@ const server = http.createServer(async (req, res) => {
 
   // --- API Routes ---
   if (pathname.startsWith('/api/')) {
+    // The API is read-only: GET and HEAD only (OPTIONS is answered above).
+    // Without this check a POST to /api/movies still answered with the whole
+    // catalogue — a mutating method must never be served by a read route.
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      sendJson(res, { success: false, error: 'Method Not Allowed' }, 405);
+      return;
+    }
+
     // Rate limit API endpoints (exclude media redirects)
     const isStreamPath = pathname.startsWith('/api/dl/') || pathname.startsWith('/api/stream/');
     if (!isStreamPath && isRateLimited(clientIp, 300, 60_000)) {
@@ -551,6 +538,22 @@ const server = http.createServer(async (req, res) => {
     // GET /api/manifest
     if (pathname === '/api/manifest') {
       sendJson(res, { success: true, data: catalog.manifest });
+      return;
+    }
+
+    // GET /api/library — the compact catalogue the grid + hero need (~40 KB
+    // instead of the ~4.8 MB full manifest, whose audio/subtitle rows per
+    // version dominate the size). Same fields and shape as the Worker's route,
+    // so the frontend's first choice works and it never falls back to
+    // /api/movies + /api/shows (4.4 MB) on the published site.
+    if (pathname === '/api/library') {
+      sendJson(res, {
+        success: true,
+        data: {
+          movies: catalog.movies.map(compactMovie),
+          shows: catalog.shows.map(compactShow),
+        },
+      });
       return;
     }
 
@@ -818,9 +821,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname.startsWith('/api/poster/') || pathname.startsWith('/api/backdrop/')) {
       const rawPath = pathname.replace(/^\/api\/(poster|backdrop)\//, '');
       const filePath = decodeURIComponent(rawPath);
-      if (filePath.startsWith('t/p/') || /^https?:\/\//i.test(filePath)) {
+      // A TMDb path can arrive as `t/p/...` OR `/t/p/...` (an override wrote
+      // the lead slash). Both must go to TMDb — the bucket has no `t/p` folder,
+      // so a lead-slash path used to fall through to HF and answer 302/404.
+      const tmdbPath = filePath.replace(/^\//, '');
+      if (tmdbPath.startsWith('t/p/') || /^https?:\/\//i.test(filePath)) {
         // Delegate to tmdb image
-        const target = filePath.startsWith('t/p/') ? `https://image.tmdb.org/${filePath}` : filePath;
+        const target = tmdbPath.startsWith('t/p/')
+          ? `https://image.tmdb.org/${tmdbPath}`
+          : filePath;
         res.writeHead(302, { Location: target, ...SECURITY_HEADERS });
         res.end();
         return;

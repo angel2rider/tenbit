@@ -12,7 +12,8 @@
 # receives an empty $1, which is why a naive bash helper fails). This script
 # builds a tiny AppleScript applet (~40 KB) in ~/Applications that owns the
 # `vlc://` scheme, receives the URL in its `open location` handler, strips the
-# scheme, and hands the URL to VLC. One-time setup, then one-click forever.
+# scheme, percent-decodes the URL the site encodes, and hands it to VLC.
+# One-time setup, then one-click forever — re-run it after updating.
 #
 # Usage:
 #   ./setup-vlc-scheme.sh            # install (also runs a live test)
@@ -88,12 +89,22 @@ fi
 # and opens the URL in VLC.
 TMP_AS="${TMPDIR:-/tmp}/openinvlc.applescript"
 cat > "$TMP_AS" <<'AS'
+use framework "Foundation"
+
 on open location this_URL
 	-- append to /tmp/openinvlc.log so it's easy to confirm the helper fired
 	do shell script "echo \"$(date '+%H:%M:%S') " & quoted form of this_URL & " >> /tmp/openinvlc.log"
 	set theURL to this_URL
 	if theURL starts with "vlc://" then
 		set theURL to text 7 thru -1 of theURL
+	end if
+	-- The site percent-encodes the stream URL (a raw `vlc://http://host` is
+	-- re-parsed by the browser as `vlc://http//host`, losing the colon, and
+	-- VLC then gets a broken path). Decode it back to a plain URL. A raw
+	-- URL from an older page starts with `http://` instead and is left as is.
+	if theURL starts with "http%3A" or theURL starts with "https%3A" then
+		set ns to current application's NSString's stringWithString:theURL
+		set theURL to (ns's stringByRemovingPercentEncoding()) as text
 	end if
 	try
 		do shell script "open -a VLC " & quoted form of theURL

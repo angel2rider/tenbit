@@ -13,6 +13,7 @@ const badgeStyles: Record<string, BadgeStyle> = {
   '4K': { className: 'badge-4k', icon: '4K' },
   '2160p': { className: 'badge-4k', icon: '4K' },
   '1080p': { className: 'bg-blue-500/8 border-blue-500/15 text-blue-300/80', icon: '1080p' },
+  '1440p': { className: 'bg-indigo-500/8 border-indigo-500/15 text-indigo-300/80', icon: '1440p' },
   '720p': { className: 'bg-cyan-500/8 border-cyan-500/15 text-cyan-300/80', icon: '720p' },
 
   // HDR

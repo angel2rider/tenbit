@@ -85,19 +85,33 @@ pub async fn probe_url(url: &str) -> Result<ProbeResult> {
 }
 
 /// Extract technical badges from probe result
+/// Width-first resolution tier, shared by the version badge and the version
+/// label so the two can never disagree. Width is the primary indicator: a
+/// 3840-wide 2.39:1 crop is 4K even though its height is 1608, and a 1920-wide
+/// 1.85:1 master (1920x1038) is 1080p, NOT 720p. `None` below 720p (no
+/// resolution badge — the card shows nothing rather than a wrong guess).
+pub fn resolution_tier(width: u32, height: u32) -> Option<&'static str> {
+    if width >= 3840 || height >= 2160 {
+        Some("4K")
+    } else if width >= 2560 || height >= 1440 {
+        Some("1440p")
+    } else if width >= 1920 || height >= 1080 {
+        Some("1080p")
+    } else if width >= 1280 || height >= 720 {
+        Some("720p")
+    } else {
+        None
+    }
+}
+
 pub fn extract_badges(probe: &ProbeResult) -> Vec<String> {
     let mut badges = Vec::new();
 
     // Resolution badges
     if let Some(video) = probe.streams.iter().find(|s| s.codec_type == "video") {
         if let (Some(w), Some(h)) = (video.width, video.height) {
-            // Width is the primary indicator — 3840+ is 4K even if height < 2160 (ultrawide)
-            if w >= 3840 || h >= 2160 {
-                badges.push("4K".to_string());
-            } else if h >= 1080 {
-                badges.push("1080p".to_string());
-            } else if h >= 720 {
-                badges.push("720p".to_string());
+            if let Some(tier) = resolution_tier(w, h) {
+                badges.push(tier.to_string());
             }
         }
 
@@ -251,5 +265,22 @@ where
             }
         }
         _ => Ok(None),
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::resolution_tier;
+
+    #[test]
+    fn resolution_tier_is_width_first() {
+        // A 1920-wide 1.85:1 master is 1080p — NOT 720p (height 1038).
+        assert_eq!(resolution_tier(1920, 1038), Some("1080p"));
+        // A 3840-wide 2.39:1 crop is 4K even though its height is 1608.
+        assert_eq!(resolution_tier(3840, 1608), Some("4K"));
+        assert_eq!(resolution_tier(2560, 1440), Some("1440p"));
+        assert_eq!(resolution_tier(1280, 536), Some("720p"));
+        assert_eq!(resolution_tier(720, 480), None);
     }
 }

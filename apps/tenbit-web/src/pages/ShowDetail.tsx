@@ -310,6 +310,21 @@ export default function ShowDetail() {
     });
   };
 
+  const handleLaunchEpisode = (scheme: 'vlc' | 'iina', ep: TvEpisode) => {
+    const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
+    fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then((url) => {
+      const target = url || getDirectEpisodeStreamUrl(vStream || ep.stream);
+      const fullUrl = target.startsWith('http') ? target : `${window.location.origin}${target}`;
+      // A custom scheme carrying a raw URL is re-parsed by the browser
+      // (`vlc://http://host` → `vlc://http//host`), so the whole URL is
+      // percent-encoded and setup-vlc-scheme.sh decodes it again.
+      window.location.href =
+        scheme === 'iina'
+          ? `iina://weblink?url=${encodeURIComponent(fullUrl)}`
+          : `vlc://${encodeURIComponent(fullUrl)}`;
+    });
+  };
+
   const handleVlcPlaylist = (ep: TvEpisode) => {
     const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
     fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then((url) => {
@@ -749,25 +764,25 @@ export default function ShowDetail() {
 
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => handleVlcPlaylist(ep)}
-                        title="Open in VLC"
+                        onClick={() => handleLaunchEpisode('vlc', ep)}
+                        title="Open in VLC — run ./setup-vlc-scheme.sh once on this Mac"
                         className="apple-glass-capsule text-xs font-mono text-white/70"
                       >
                         VLC
                       </button>
                       <button
-                        onClick={() => {
-                          const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
-                          fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then((url) => {
-                            const target = url || getDirectEpisodeStreamUrl(vStream || ep.stream);
-                            const fullUrl = target.startsWith('http') ? target : `${window.location.origin}${target}`;
-                            window.location.href = `iina://weblink?url=${encodeURIComponent(fullUrl)}`;
-                          });
-                        }}
+                        onClick={() => handleLaunchEpisode('iina', ep)}
                         title="Open in IINA"
                         className="apple-glass-capsule text-xs font-mono text-white/70"
                       >
                         IINA
+                      </button>
+                      <button
+                        onClick={() => handleVlcPlaylist(ep)}
+                        title="Download an .m3u playlist for any player (MPV included)"
+                        className="apple-glass-capsule text-xs font-mono text-white/70"
+                      >
+                        Playlist
                       </button>
                       <button
                         onClick={() => handleCopyLink(ep)}

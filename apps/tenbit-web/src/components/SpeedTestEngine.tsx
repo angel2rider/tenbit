@@ -147,7 +147,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
           Edge Network & Playback Diagnostics
         </h2>
         <p className="text-xs sm:text-sm text-white/60 max-w-lg mx-auto leading-relaxed">
-          Measures real-time Cloudflare CDN throughput, jitter, and verifies device hardware 10-bit HDR decoders.
+          Measures real-time server throughput, jitter, and verifies device hardware 10-bit HDR decoders.
         </p>
       </div>
 
@@ -373,7 +373,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 <svg className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                 </svg>
-                <span>Benchmarked to Cloudflare Edge · Cached locally</span>
+                <span>Benchmarked to this server · Cached locally</span>
               </span>
             ) : (
               <span className="text-xs text-white/50 font-mono">
@@ -490,7 +490,7 @@ export default function SpeedTestEngine({ onCompleted, isModal: _isModal = false
                 : profile.pingMs < 80
                 ? 'Optimal streaming latency'
                 : 'Moderate latency'
-              : 'Direct CDN round-trip latency'}
+              : 'Server round-trip latency'}
           </p>
         </div>
 

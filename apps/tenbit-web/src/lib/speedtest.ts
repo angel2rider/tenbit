@@ -175,7 +175,8 @@ export function getSpeedRating(mbps: number): SpeedRating {
 }
 
 /**
- * Run a full speed test against the Cloudflare Worker edge.
+ * Run a full speed test against the server that hosts the site (the VPS
+ * Node server, or FreeMilk) — media itself streams from the HF CDN.
  * Measures latency (ping), jitter, and real sustained download Mbps.
  */
 export async function runSpeedTest(

@@ -136,7 +136,19 @@ install_agent() {
 # build (runs only when the release binary is missing)
 # --------------------------------------------------------------------------
 
+build_admin_ui() {
+  # The CLI embeds `apps/tenbit-admin/dist` at compile time (rust-embed), so
+  # the admin UI MUST be built before cargo — otherwise `cargo build` fails
+  # with "folder '../tenbit-admin/dist/' does not exist" on a fresh checkout.
+  if [ ! -f "$ROOT_DIR/apps/tenbit-admin/dist/index.html" ]; then
+    say "Building the admin UI (one-time)…"
+    (cd "$ROOT_DIR" && npm ci --workspace=apps/tenbit-admin && \
+      npm --workspace=apps/tenbit-admin run build) || fail "admin UI build failed"
+  fi
+}
+
 build_cli() {
+  build_admin_ui
   if [ ! -x "$CLI_DIR/target/release/tenbit" ]; then
     say "Building tenbit release binary (one-time)…"
     (cd "$CLI_DIR" && cargo build --release)

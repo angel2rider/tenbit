@@ -2071,33 +2071,20 @@ pub async fn push_to_kv(manifest: &Manifest) -> Result<(), anyhow::Error> {
 /// film is 3840x1608 (still 4K). Using height alone would demote both to
 /// "720p"/"1080p" respectively.
 fn resolution_label(width: u32, height: u32) -> &'static str {
-    if width >= 3840 || height >= 2160 {
-        "4K"
-    } else if width >= 2560 || height >= 1440 {
-        "1440p"
-    } else if width >= 1920 || height >= 1080 {
-        "1080p"
-    } else if width >= 1280 || height >= 720 {
-        "720p"
-    } else {
-        "SD"
-    }
+    // One width-first rule for the label AND the badge — `probe::resolution_tier`.
+    crate::probe::resolution_tier(width, height).unwrap_or("SD")
 }
 
 /// Effective height used for version ids — same width-first rule as
 /// `resolution_label` (a 1920-wide 1.85:1 crop is "1080p", a 3840-wide
 /// 2.39:1 crop is "2160p").
 fn eff_height(width: u32, height: u32) -> u32 {
-    if width >= 3840 || height >= 2160 {
-        2160
-    } else if width >= 2560 || height >= 1440 {
-        1440
-    } else if width >= 1920 || height >= 1080 {
-        1080
-    } else if width >= 1280 || height >= 720 {
-        720
-    } else {
-        height
+    match crate::probe::resolution_tier(width, height) {
+        Some("4K") => 2160,
+        Some("1440p") => 1440,
+        Some("1080p") => 1080,
+        Some("720p") => 720,
+        _ => height,
     }
 }
 
@@ -2136,12 +2123,24 @@ fn normalize_version_labels(movie: &mut Movie) {
         let Some((w, h)) = parse_dimensions(&v.resolution) else {
             continue;
         };
+        let tier = resolution_label(w, h);
         v.label = format!(
             "{} {}{}",
-            resolution_label(w, h),
+            tier,
             if v.hdr { "HDR" } else { "SDR" },
             if v.dolbyVision { " + DV" } else { "" },
         );
+        // Heal the resolution badge with the same width-first tier. Cached
+        // versions probed before that rule can carry "720p" on a 1080p master
+        // (a 1920x1038 rip), so the poster badge contradicted the label.
+        // Only the resolution badge is replaced — codec / HDR / audio badges
+        // stay exactly as probed.
+        v.badges.retain(|b| {
+            !matches!(b.as_str(), "SD" | "720p" | "1080p" | "1440p" | "4K" | "2160p")
+        });
+        v.badges.push(tier.to_string());
+        v.badges.sort();
+        v.badges.dedup();
         // Unique + stable id: eff-height + HDR marker + stream hash (two
         // versions with identical specs must not share an id).
         let mut id = format!(
@@ -2203,6 +2202,28 @@ mod tests {
         assert_ne!(version_id_suffix(a), version_id_suffix(b));
         // Stable across calls.
         assert_eq!(version_id_suffix(a), version_id_suffix(a));
+    }
+
+    #[test]
+    fn normalize_heals_a_stale_resolution_badge() {
+        // A 1920x1038 (1.85:1) master is 1080p, but a version probed before
+        // the width-first rule carried a "720p" badge — the card contradicted
+        // the label. The heal replaces only the resolution badge.
+        let mut movie = test_movie("Eyes.Wide.Shut.1999.1080p.mkv", "Eyes Wide Shut", 1999, None);
+        {
+            let v = &mut movie.versions[0];
+            v.resolution = "1920x1038".to_string();
+            v.hdr = true;
+            v.badges = vec!["720p".to_string(), "HEVC".to_string(), "HDR10".to_string()];
+        }
+        normalize_version_labels(&mut movie);
+        let v = &movie.versions[0];
+        assert_eq!(v.label, "1080p HDR");
+        assert!(v.badges.iter().any(|b| b == "1080p"));
+        assert!(!v.badges.iter().any(|b| b == "720p"));
+        assert!(v.badges.iter().any(|b| b == "HEVC"));
+        assert!(v.badges.iter().any(|b| b == "HDR10"));
+        assert_eq!(v.id, format!("1080p-hdr{}", version_id_suffix(&v.stream)));
     }
 
     fn test_movie(id: &str, title: &str, year: u32, tmdb_id: Option<u32>) -> Movie {

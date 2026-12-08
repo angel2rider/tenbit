@@ -340,13 +340,19 @@ export default function MovieDetail() {
     return target.startsWith('http') ? target : `${window.location.origin}${target}`;
   };
 
-  const handleLaunchPlayer = async (scheme: 'vlc' | 'iina' | 'mpv') => {
+  const handleLaunchVlc = async () => {
     const fullUrl = await resolveCurrentStreamUrl();
-    if (scheme === 'iina') {
-      window.location.href = `iina://weblink?url=${encodeURIComponent(fullUrl)}`;
-    } else {
-      window.location.href = `${scheme}://${fullUrl}`;
-    }
+    // A custom scheme carrying a raw URL is re-parsed by the browser:
+    // `vlc://http://host/api/dl/x` becomes `vlc://http//host/api/dl/x` (the
+    // colon after the scheme is eaten), so VLC receives a broken path.
+    // Percent-encoding the whole URL keeps it intact; setup-vlc-scheme.sh
+    // decodes it again before handing it to VLC.
+    window.location.href = `vlc://${encodeURIComponent(fullUrl)}`;
+  };
+
+  const handleLaunchIina = async () => {
+    const fullUrl = await resolveCurrentStreamUrl();
+    window.location.href = `iina://weblink?url=${encodeURIComponent(fullUrl)}`;
   };
 
   const handleToggleSound = () => {
@@ -902,19 +908,19 @@ export default function MovieDetail() {
                 );
               })()}
 
-              {/* Desktop players — full quality in VLC / IINA / MPV */}
+              {/* Desktop players — full quality in VLC / IINA, or a playlist */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="text-[10px] tracking-[0.15em] uppercase font-bold text-white/35 mr-1 font-mono">
                   Open In
                 </span>
 
                 <a
-                  href={`vlc://${launcherStreamUrl}`}
+                  href={`vlc://${encodeURIComponent(launcherStreamUrl)}`}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleLaunchPlayer('vlc');
+                    handleLaunchVlc();
                   }}
-                  title="Open in VLC — the browser will ask to launch the app on first use"
+                  title="Open in VLC — run ./setup-vlc-scheme.sh once on this Mac"
                   className="apple-glass-capsule text-xs font-semibold text-white/80 cursor-pointer"
                 >
                   VLC
@@ -924,7 +930,7 @@ export default function MovieDetail() {
                   href={`iina://weblink?url=${encodeURIComponent(launcherStreamUrl)}`}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleLaunchPlayer('iina');
+                    handleLaunchIina();
                   }}
                   title="Open in IINA"
                   className="apple-glass-capsule text-xs font-semibold text-white/80 cursor-pointer"
@@ -932,19 +938,7 @@ export default function MovieDetail() {
                   IINA
                 </a>
 
-                <a
-                  href={`mpv://${launcherStreamUrl}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleLaunchPlayer('mpv');
-                  }}
-                  title="Open in MPV — the browser will ask to launch the app on first use"
-                  className="apple-glass-capsule text-xs font-semibold text-white/80 cursor-pointer"
-                >
-                  MPV
-                </a>
-
-                {/* Playlist — explicit download for players without a deep link */}
+                {/* Playlist — for players without a deep link (MPV, or any player) */}
                 <button
                   onClick={() => downloadPlaylist()}
                   className="px-3 py-2 rounded-xl text-xs font-semibold transition-colors duration-200 flex items-center gap-1.5"

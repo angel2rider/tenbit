@@ -6,6 +6,7 @@ on:
     paths:
       - 'apps/tenbit-cli/**'
       - 'apps/tenbit-admin/**'
+      - 'apps/tenbit-web/**'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
@@ -32,6 +33,7 @@ jobs:
         run: |
           npm ci
           npm --workspace=apps/tenbit-admin run build
+          npm --workspace=apps/tenbit-web run build
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -80,3 +82,21 @@ jobs:
           echo "🩺 Checking service status..."
           ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sleep 2 && systemctl is-active tenbit.service"
           echo "✨ Successfully deployed to VPS!"
+
+      # The public site is the Node server in /opt/tenbit/web (tenbit-web.service,
+      # port 8787, behind the tunnel) — NOT the Cloudflare Worker. Before this
+      # step, a repo change never reached it: /opt/tenbit/web still served the
+      # October build. Ship server.js + the built SPA and restart the service.
+      - name: Deploy the public site to the VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          echo "🚀 Deploying the public site to $VPS_HOST..."
+          scp -i ~/.ssh/id_rsa apps/tenbit-web/server.js "$VPS_USER@$VPS_HOST:/opt/tenbit/web/server.js"
+          rsync -az --delete -e "ssh -i ~/.ssh/id_rsa" \
+            apps/tenbit-web/dist/ "$VPS_USER@$VPS_HOST:/opt/tenbit/web/dist/"
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sudo systemctl restart tenbit-web.service"
+          echo "🩺 Checking tenbit-web.service..."
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" "sleep 2 && systemctl is-active tenbit-web.service"
+          echo "✨ Public site deployed!"
