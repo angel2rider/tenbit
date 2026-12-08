@@ -11,6 +11,7 @@
     "dev:web": "cd apps/tenbit-web && npm run dev",
     "build:web": "cd apps/tenbit-web && npm run build",
     "deploy:web": "cd apps/tenbit-web && npm run deploy",
+    "start:web": "npm run build:web && node scripts/serve-web.mjs",
     "lint": "cd apps/tenbit-web && npm run lint",
     "typecheck": "cd apps/tenbit-web && npm run typecheck"
   },

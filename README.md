@@ -56,7 +56,7 @@ commands, and hard-won gotchas:
 |---|---|---|---|
 | tenbit-cli | Rust | Mac (launchd) + Oracle VPS (systemd) | — |
 | tenbit serve (admin panel) | Rust + React | Mac / VPS | 8788 |
-| tenbit-web (public site) | Cloudflare Worker + React | Cloudflare edge | — |
+| tenbit-web (public site) | Node server + React | Oracle VPS (tunnel) / FreeMilk | `8787` |
 | Hugging Face bucket | HF storage | HF | `sacreblue/tenbit-bkp` |
 
 ## Feature highlights
@@ -68,17 +68,18 @@ commands, and hard-won gotchas:
   HEVC / IMAX / FPS, shown on posters and in the detail page.
 - **Multiple versions** — different qualities of the same movie are merged into one
   entry with a quality selector (4K / 1080p / 720p …).
-- **Trailers** — stored in the bucket, matched by the CLI, proxied by the Worker.
-- **Stream proxy** — media is proxied through the Worker with Range support so only
-  the worker domain is ever exposed; works in VLC / IINA via copied URLs.
+- **Trailers** — stored in the bucket, matched by the CLI, proxied by the server.
+- **Stream redirect** — `/api/dl/...` answers a 302 to a presigned Hugging Face CDN
+  URL, so media never flows through Cloudflare (proxying was disabled after an
+  abuse flag); works in VLC / IINA via copied URLs.
 - **Admin panel** — everything the CLI can do from a browser: sync, metadata
   corrections (`overrides.json` always wins), TMDb re-match, trailer assignment,
-  version management, Vidmoly uploads.
+  version management, Byse / Vidara uploads.
 - **Filename analyzer** — paste any release filename (+ optional size/duration) and
   get a quality guess: resolution, codec, HDR, audio, source, estimated bitrate and
   a quality grade. Rule-based, optionally refined by Gemini AI (`GEMINI_API_KEY`).
-- **Vidmoly integration** — optional in-browser viewing via Vidmoly-encoded
-  versions (respects the 50 requests/day API cap with aggressive caching).
+- **Watch in the browser** — optional Byse / Vidara encodes per version, plus
+  subtitle enrichment (WebVTT tracks extracted from Vidara).
 
 ## License
 

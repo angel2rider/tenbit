@@ -15,6 +15,7 @@ This docs folder is the single source of truth for how the system works. Read
 | Architecture & data flow | [architecture.md](architecture.md) |
 | All credentials, env vars, ports | [credentials-and-env.md](credentials-and-env.md) |
 | Every command (Mac stack, sync, CLI, deploy) | [operations.md](operations.md) |
+| Hosting the site (VPS Node server, FreeMilk) | [operations.md](operations.md) → Public site |
 | Filename analyzer (rules + Gemini AI) | [architecture.md](architecture.md) → Filename analyzer |
 | Admin panel / VPS guide | [admin-panel.md](admin-panel.md) |
 
@@ -24,7 +25,7 @@ This docs folder is the single source of truth for how the system works. Read
 |---|---|---|---|---|
 | 1 | **tenbit-cli** | Rust | Mac (launchd) + Oracle VPS (systemd) | — |
 | 2 | **tenbit serve** (admin panel) | Rust server + React UI | Mac / VPS | `8788` |
-| 3 | **tenbit-web** (public site) | Cloudflare Worker + React | Cloudflare edge | `https://tenbit.dpdns.org` |
+| 3 | **tenbit-web** (public site) | Node server + React UI | Oracle VPS (tunnel) + FreeMilk | `https://tenbit.thegt.dpdns.org` |
 | 4 | **Hugging Face bucket** | HF storage | HF | `sacreblue/tenbit-bkp` |
 
 ```

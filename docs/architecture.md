@@ -61,10 +61,14 @@ tenbit/
 7. Trailers: the CLI reads the bucket's `trailers/` folder, matches trailer files to
    movies by slug/name, and writes the `trailer` field into the manifest.
 
-## Data flow: serve (the Worker)
+## Data flow: serve (the site)
 
-The public site is one Cloudflare Worker serving static assets + an API. All routes
-in `apps/tenbit-web/worker/index.ts`.
+The live site is `server.js` on the VPS (port 8787, behind the cloudflared
+tunnel at `tenbit.thegt.dpdns.org`): the same built SPA and API, served from
+the six state files in `/opt/tenbit`. It is published a second time through
+FreeMilk as a server app (root `Dockerfile` + `scripts/serve-web.mjs`). The
+Cloudflare Worker (`worker/index.ts`) carries the same API as the older edge
+deployment; **media no longer flows through it** (see the stream row below).
 
 **Manifest/vidmoly reads are D1-first** (`fetchManifestFromD1` reassembles the exact
 manifest JSON shape from the relational rows — verified byte-identical to the KV
@@ -88,14 +92,21 @@ logs `0 changed, 54 skipped`).
 | `/api/search?q=` | **FTS5 full-text search** over titles/genres (D1 `movies_fts`), falls back to in-memory filter |
 | `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
 | `/api/vidmoly` | cached Vidmoly status/embed map for movies |
-| `/api/stream/:path`, `/api/dl/:path` | **media proxy** — streams the HF file through the worker with Range support so clients never see huggingface.co. Simple single-fetch passthrough (cached CDN URL, 15-min TTL). A 5s in-memory manifest cache keeps stream requests off D1 assembly, avoiding free-plan 1102 CPU-limit 503s. When `STREAM_SIGNING_SECRET` is set, every request must carry `expires` + `sig` (HMAC-SHA256 over `<path>:<expires>`) — 403 otherwise; per-IP in-memory rate limit (60/min) as a soft second layer. |
+| `/api/stream/:path`, `/api/dl/:path` | **media redirect** — answers `302` to a presigned HF CDN URL (`us.aws.cdn.hf.co`, resolved with one `HEAD`, cached 15 min), so the player streams straight from HF and nothing is proxied. When `STREAM_SIGNING_SECRET` is set, every request must carry `expires` + `sig` (HMAC-SHA256 over `<path>:<expires>`) — 403 otherwise; per-IP in-memory rate limit (60/min) as a soft second layer. |
 | `/api/stream-url?movie=&version=` | mints a **signed, per-file** `/api/dl` URL (24h expiry) for copy/open/playlist/WebPlayer. Rate-limited (30/min/IP) because it can mint valid URLs. |
 | `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN), cached in Cloudflare's edge cache via `caches.default` with long-lived `Cache-Control` |
 
-Everything the browser sees comes from `https://tenbit.dpdns.org`
-— the HF domain is only used server-side inside the worker. The worker route
-lives on the `tenbit.dpdns.org` Cloudflare zone; `workers_dev` is disabled so
-the name-bearing `*.workers.dev` URL no longer serves.
+The browser sees `tenbit.thegt.dpdns.org` (the VPS `server.js` through the
+tunnel) or a published FreeMilk host. It *does* reach `us.aws.cdn.hf.co` for
+media — `/api/dl/...` redirects there with a presigned URL — but the bucket
+name, the file list and TMDb's host never appear in API JSON. The Worker's own
+route lives on the `tenbit.dpdns.org` zone; `workers_dev` is disabled so the
+name-bearing `*.workers.dev` URL no longer serves.
+
+`server.js` mirrors the Worker's routes except `/api/library` (so the UI falls
+back to `/api/movies` + `/api/shows`), the catalog embed in the HTML shell and
+the D1 reads — it answers everything from the six state files, and its images
+are redirected or relayed from the bucket.
 
 ## Data flow: admin panel
 

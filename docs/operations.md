@@ -319,11 +319,47 @@ cd apps/tenbit-web
 npm run dev          # Vite (5173) + wrangler dev --local (8787) concurrently
 npm run typecheck    # tsc --noEmit
 npm run build        # vite build → dist/
-npm run deploy       # vite build && wrangler deploy  (updates the live worker)
+npm run start        # node server.js — the VPS site (:8787, DATA_DIR=state)
+npm run deploy       # vite build && wrangler deploy  (updates the worker)
 ```
 
 `wrangler.toml` holds `HF_TOKEN`/`HF_BUCKET`/`TMDB_API_KEY` in `[vars]` and the KV
 binding. Deploying is safe/idempotent; KV updates come from `sync.sh`.
+
+The **live site is the Node server on the VPS**, not the Worker: `server.js`
+serves the built SPA and the same API from the six state files in `/opt/tenbit`,
+and the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
+A sync or an admin publish shows up there after its 30 s catalog reload.
+
+**Media never flows through Cloudflare or the VPS.** `/api/stream-url` mints a
+signed `/api/dl/...` URL, and `/api/dl/...` answers a **302 to a presigned HF
+CDN URL** (`us.aws.cdn.hf.co`) — the player follows it straight to HF. Proxying
+through the Worker was disabled after a Cloudflare **abuse flag**; the 302 keeps
+the bucket private and keeps the VPS out of the byte path.
+
+### Publishing on FreeMilk (a second front door)
+
+The site is a plain Node app, so it publishes as a FreeMilk **server app**: the
+root `Dockerfile` builds `dist/` and `scripts/serve-web.mjs` starts
+`apps/tenbit-web/server.js` (it also pulls the six state files from the bucket
+first — the image carries no state).
+
+- **API keys** (Project Details → API keys): `HF_TOKEN` (required — the bucket
+  is private) and optionally `STREAM_SIGNING_SECRET` (keeps `/api/dl` gated to
+  signed URLs — use the value in `wrangler.toml`).
+- `PORT` (8080) and `DATA_DIR` (`/app/data`) come from the Dockerfile;
+  `STATE_REFRESH_SECONDS` (default 300) sets how often the catalog is refreshed
+  — `0` pins it to the moment the container started.
+- The CLI pushes the six state files to the bucket after every sync **and** every
+  admin publish, so edits reach a published site within `STATE_REFRESH_SECONDS`,
+  with no redeploy.
+- Run it locally the same way: `node scripts/serve-web.mjs` (state lands in the
+  gitignored `.tenbit-web-data/`, port 8080).
+- Differences from the VPS server: no `/api/library` (the UI falls back to
+  `/api/movies` + `/api/shows`, so the first paint is heavier), no catalog
+  embedded in the HTML shell, and no D1 — the API is a pure read of the state
+  files. Copied stream links use `window.location.origin`, so they point at
+  whichever host served the page.
 
 ### Streaming performance (HF CDN throughput — measured 2026-08-17)
 
@@ -332,10 +368,9 @@ HF bucket storage serves byte-ranges from `us.aws.cdn.hf.co` (US AWS, Xet-backed
 at **~2.1 MB/s (~16 Mbps) per connection**, verified from the Mac AND the Oracle
 VPS, direct and proxied, fresh and persistent connections, parallel or not.
 
-The worker proxy is NOT the bottleneck (direct-to-HF measured *slower*). The
-HMAC signing, rate limits and `?download=true` removal are all confirmed
-non-causes; the stream endpoints are exempt from the 120/min API limiter and
-have their own 600/min limiter.
+The 302 to HF's CDN is NOT the bottleneck (a proxy measured *slower* than the
+direct redirect). The HMAC signing, the rate limits and the single `HEAD` that
+resolves each file's CDN URL (cached 15 min) are all confirmed non-causes.
 
 Practical consequence: movies with bitrate **≤ ~15 Mbps stream smoothly**
 (most 1080p, plus efficient 4K encodes like Endgame 6.0, Oppenheimer 7.3, Dune

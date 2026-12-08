@@ -1,0 +1,20 @@
+# Keep the published image small and free of local state — the catalogue is
+# pulled from the HF bucket at boot instead (scripts/serve-web.mjs).
+.git
+.github
+node_modules
+**/node_modules
+target
+**/target
+.wrangler
+**/.wrangler
+state
+.tenbit-web-data
+apps/tenbit-web/dist
+apps/tenbit-admin/dist
+.env
+.env.*
+**/.env
+youtube-cookies.txt
+*.log
+.DS_Store

@@ -70,3 +70,7 @@ __pycache__/
 *.pyc
 *.pyo
 
+
+
+# Published site (Docker / FreeMilk): state pulled from the bucket at boot
+.tenbit-web-data/
