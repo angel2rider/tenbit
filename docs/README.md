@@ -19,7 +19,7 @@ why things are the way they are.
 | History: what changed, what was removed, hard-won bugs | [history.md](history.md) |
 | All credentials, env vars, ports, VPS layout | [credentials-and-env.md](credentials-and-env.md) |
 | Every command (Mac stack, sync, CLI, site, deploy) | [operations.md](operations.md) |
-| Hosting the site (VPS Node server, FreeMilk) | [operations.md](operations.md) → Public site |
+| Hosting the site (VPS Node server, FreeMilk) | [operations.md](operations.md) → Public site (tenbit-web) |
 | Admin panel (views, API, tunnel) | [admin-panel.md](admin-panel.md) |
 | Filename analyzer (rules + Gemini AI) | [architecture.md](architecture.md) → Filename analyzer |
 
