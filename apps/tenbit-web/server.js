@@ -405,7 +405,7 @@ const SECURITY_HEADERS = {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me blob:",
+    "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me https://vidmoly.biz https://*.vidmoly.biz blob:",
     "connect-src 'self' https:",
     "object-src 'none'",
     "base-uri 'self'",

@@ -78,7 +78,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "media-src 'self' blob:",
-    "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me blob:",
+    "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me https://vidmoly.biz https://*.vidmoly.biz blob:",
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
