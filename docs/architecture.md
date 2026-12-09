@@ -94,7 +94,9 @@ tenbit/
    to **KV** (`manifest` — the cache), then to the bucket
    (`state_backup::push_state_to_bucket`), then git (`state/`).
 9. Provider state is refreshed by `vidara sync` / `contentst sync` (statuses,
-   auto-linking), never per tick — those APIs have quotas.
+   auto-linking), never per request — those APIs have quotas. The admin server
+   runs a background **Vidara** sync every 30 min (the first 15 s after boot)
+   when `VIDARA_API_KEY` is set; content.st syncs only on demand.
 
 ## Data flow: serve (the live site)
 

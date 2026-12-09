@@ -153,7 +153,10 @@ Rules for all three:
 - **Status is served from local state** (`vidara.json` / `contentst.json`), never
   from the API per request. A `sync` refreshes statuses to respect quotas; the
   admin summary endpoints (`/api/<provider>/summary`) never call the provider,
-  so the Dashboard can poll them freely.
+  so the Dashboard can poll them freely. The admin server also runs a
+  background **Vidara** sync every 30 min (first 15 s after boot) when
+  `VIDARA_API_KEY` is set; content.st syncs only when you ask (`contentst sync`
+  / the panel button).
 - **Upload source URLs are the site's `/api/dl/<real filename>`**
   (`TENBIT_WORKER_URL` + the signed URL) — a real `.mkv` filename, so the host
   accepts it. One scheme that DID NOT work: *slug URLs* (`/api/dl/home?version=2160p`)
