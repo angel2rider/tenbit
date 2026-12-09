@@ -7,7 +7,7 @@
 #
 # The catalog state is deliberately NOT baked into the image (state/*.json and
 # .env are gitignored, and the state changes on every sync and every admin
-# publish). scripts/serve-web.mjs pulls the five state files from the HF bucket
+# publish). scripts/serve-web.mjs pulls the six state files from the HF bucket
 # before the server starts and refreshes them on a timer, so an admin edit shows
 # up here without a redeploy.
 #

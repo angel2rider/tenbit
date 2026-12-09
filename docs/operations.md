@@ -2,8 +2,8 @@
 
 ## The Mac stack (`run-mac.sh`)
 
-Runs `tenbit serve` (the admin panel) as a macOS launchd LaunchAgent (auto-start at
-login, auto-restart on crash, one command for everything).
+Runs `tenbit serve` (the admin panel) as a macOS launchd LaunchAgent (auto-start
+at login, auto-restart on crash, one command for everything).
 
 ```bash
 ./run-mac.sh            # start (installs deps / builds on first run)
@@ -15,9 +15,15 @@ login, auto-restart on crash, one command for everything).
 
 - Panel: `http://127.0.0.1:8788` (bearer token printed at start)
 - Logs: `~/.tenbit/logs/serve.log`
+- First run builds `apps/tenbit-admin/dist` **before** cargo (the CLI embeds the
+  admin UI at compile time; without it `cargo build` fails with
+  `folder '../tenbit-admin/dist/' does not exist`).
+- `start` refuses to fight another app for port 8788, and only calls the port
+  healthy when `/api/status` answers with `"hf_bucket"`; any other app on 8788
+  used to look up while the panel was never running.
 
-> After changing `run-mac.sh`, run `./run-mac.sh restart` (or `reload`) so launchd
-> picks up the new plist.
+> After changing `run-mac.sh`, run `./run-mac.sh restart` (or `reload`) so
+> launchd picks up the new plist.
 
 ## Sync (the "ingest" pipeline)
 
@@ -26,30 +32,34 @@ login, auto-restart on crash, one command for everything).
 ./sync.sh --force       # ignore caches, full rebuild
 ```
 
-`tenbit sync` does: scan bucket → probe media (ffprobe over HTTP ranges) →
-enrich with TMDb → apply overrides → merge versions → write manifest.json →
-push manifest to Cloudflare KV. After a sync the **public site updates
-immediately** (the Worker reads KV per request).
+`tenbit sync` does: pull the freshest state from the bucket → scan the bucket →
+probe media (ffprobe over HTTP ranges) → enrich with TMDb → apply overrides →
+merge versions → write `manifest.json` → publish to D1 + KV → push the state
+files to the bucket → commit `state/` to git.
 
-**Incremental sync:** only files that are NEW or changed get probed. If a
-movie folder gains a version, its existing versions are carried over from the
-previous manifest untouched (no re-probing). A movie is matched to the
-previous manifest by ANY of its files (primary or version stream), so deleting
-one version and letting another become the main file doesn't lose probe data.
+**The site updates within 30 s** of a sync or an admin publish: the VPS
+`server.js` reloads its catalog every 30 s, and the Worker (legacy) reads D1
+per request.
+
+**Incremental sync:** only files that are NEW or changed get probed. If a movie
+folder gains a version, its existing versions are carried over from the
+previous manifest untouched (no re-probing). A movie is matched to the previous
+manifest by ANY of its files (primary or version stream), so deleting one
+version and letting another become the main file doesn't lose probe data.
 `--force` ignores all caches and re-probes everything (use to heal bad data).
 
-**Version labels** (`1080p HDR`, `4K SDR`, …) are recomputed width-first from
-the probed resolution on every sync — a 1920x1038 1.85:1 rip is `1080p` (not
-`720p`), a 3840x1608 ultrawide is `4K`. Manual label overrides still win.
+**Version labels** (`1080p HDR`, `4K SDR`, …) are recomputed **width-first**
+from the probed resolution on every sync — a 1920x1038 1.85:1 rip is `1080p`
+(not `720p`), a 3840x1608 ultrawide is `4K`. Manual label overrides still win.
 
-Manual metadata corrections live in `overrides.json` and are applied on every sync —
-**do not** hand-edit KV.
+Manual metadata corrections live in `overrides.json` and are applied on every
+sync — **do not** hand-edit KV or D1.
 
 **Merging (multi-version):** movies are merged into one entry with a `versions`
 array when they share a TMDb id **or** the same title + year (the title fallback
 catches duplicates that never matched TMDb, e.g. two Jawan files where one got
-no TMDb match). Matching the title (and/or TMDb id) in the admin panel is enough
-to merge two entries — no hunting for IDs needed. Safety: two same-titled
+no TMDb match). Matching the title (and/or TMDb id) in the admin panel is
+enough to merge two entries — no hunting for IDs needed. Safety: two same-titled
 movies that matched DIFFERENT TMDb entries (a remake, e.g. Ghajini 2005 vs
 2008) are never merged by title, and `noMerge` always wins. The merge pipeline
 runs on every sync **and** on every admin-panel publish, so a re-match merges
@@ -59,6 +69,11 @@ instantly without a sync.
 asks Gemini (`GEMINI_API_KEY`, model `gemini-3.6-flash`) to identify the film
 from the raw filename, then retries TMDb with the canonical title. Non-fatal —
 no key or a failed call just leaves the movie unmatched.
+
+**Shows:** the bucket's show folders become `shows[]` with seasons and
+episodes, probed like movies. An episode is recognized from an `S01E02` /
+`1x02` filename, or from a `Season 01`/`S01` folder plus an `EP02`/`Episode 2`
+filename; episodes get their own versions, provider state and subtitles.
 
 ## CLI commands
 
@@ -74,136 +89,225 @@ HF_TOKEN=... HF_BUCKET=sacreblue/tenbit-bkp TMDB_API_KEY=... cargo run -- <cmd>
 | `doctor` | check system requirements + config (HF reachability, ffmpeg, env) |
 | `inspect <movie>` | print a movie's full detail |
 | `trailers` | list trailer files in the bucket + match status |
+| `trailer-fetch <url> [--movie <id>] [--cookies <file>]` | download a YouTube trailer (1080p, mp4), upload it to `trailers/<slug>.mp4` |
 | `analyze <filename> [--size N] [--duration S] [--no-ai]` | guess a file's quality (rules + optional Gemini AI) |
-| `serve --host 127.0.0.1 --port 8788` | admin panel server (embedded UI + API) |
-| `vidmoly <status|sync|upload|link|unlink|mark-ready|prune-failed>` | Vidmoly encode management (see below). `prune-failed` drops every `failed` entry from the state (no API calls) |
+| `serve [--host 127.0.0.1] [--port 8788]` | admin panel server (embedded UI + API) |
+| `vidara <status\|sync\|upload\|link\|unlink\|publish\|mark-ready\|queue\|remove-failed>` | Vidara encodes (see "Encode providers") |
+| `contentst <status\|sync\|upload\|link\|unlink\|publish\|mark-ready\|queue\|remove-failed>` | content.st encodes (same shape) |
+| `vidmoly <status\|sync\|upload\|link\|unlink\|publish\|mark-ready\|prune-failed>` | legacy Vidmoly encodes |
+| `subtitles <sync\|status>` | Vidara WebVTT → HF bucket, `subtitles.json` |
+
+`serve --ui-dir` is accepted but unused (the UI is embedded at compile time);
+set `TENBIT_DIST_DIR` to read a dev build instead.
 
 ### Live metadata updates (no sync needed)
 
 Every admin-panel edit (metadata, TMDb rematch, trailer, version label/hide,
-overrides) is written to `overrides.json` and **immediately republished to the
-live site** — the server rebuilds the manifest with overrides applied (the
-same merge pipeline sync uses, so re-matches merge instantly) and publishes it
-in the background (`spawn_kv_publish`): the JSON blob goes to Cloudflare KV
-(cache) AND the rows are upserted into **D1** (source of truth). The public
-worker reads **D1 first** — strongly consistent — so the edit is visible on
-the live site immediately; no `sync` is required. The admin library list +
-detail views run the same merge pipeline, so the panel itself never shows
-stale un-merged duplicates.
+overrides, show edits) is written to `overrides.json` and **immediately
+republished**: the server rebuilds the manifest with overrides applied (the same
+merge pipeline sync uses, so re-matches merge instantly) and publishes it in the
+background (`spawn_kv_publish`): the JSON blob goes to KV (cache) AND the rows
+are upserted into **D1** (the Worker's source of truth), then the state files
+are pushed to the bucket and committed to git.
 
+- The Worker reads **D1 first** (strongly consistent), so an edit is visible
+  there immediately; the VPS site reads the files, so it sees the edit within
+  30 s (its catalog cache).
 - `POST /api/publish` does the same rebuild+publish **synchronously** — the
-  admin UI uses it to confirm "Published to live site ✓" after saving, and
-  the Dashboard's **🔄 Republish site** button forces it anytime.
-- Only bucket-level changes need a `sync`: new/renamed files, re-probing,
-  TMDb enrichment, version merging, trailers re-match.
-- KV is now just the cache: D1 is the source of truth, so there is no more
-  eventual-consistency lag to wait out after a save.
+  admin UI uses it to confirm "Published to live site ✓" after saving, and the
+  Dashboard's **Republish site** button forces it anytime.
+- Only bucket-level changes need a `sync`: new/renamed files, re-probing, TMDb
+  enrichment, version merging, trailers re-match.
 
-### Vidmoly policy (video host)
+## Encode providers (in-browser playback)
 
-- **Uploads always pick the SMALLEST version** of a movie (`pick_upload_stream`) —
-  vidmoly re-encodes everything to 720p, so uploading a 4K remux is pure waste.
-  The browser preview only needs the smallest/lower-quality file.
-- **Auto-linking is resolution-aware** (`match_vidmoly_files`): a file is only
-  linked to a slot whose resolution tier ≤ the file's own tier, so a 1080p
-  encode can NEVER land on a 4K slot (that was the "4K → Ready but plays
-  1080p" bug). Slots are considered lowest-resolution-first, so a multi-
-  version movie's 1080p/720p slot wins the encode over its 4K slot.
-- **`vidmoly sync` self-heals** wrong links (`heal_wrong_resolution_links`):
-  any entry whose file's resolution (parsed from the vidmoly file title) is
-  LOWER than its slot is unlinked before auto-matching, then re-linked to the
-  right slot. Release-group noise ("DS4K", "UHDMovies") is ignored — explicit
-  `2160p`/`1080p`/`720p` markers win over fuzzy "4K"/"UHD" words.
-- `status` is served entirely from local state (never the API); statuses only
-  refresh on a day-timescale to respect the 50-requests/day budget.
-- **Upload source URLs are the WORKER's `/api/dl/<real filename>`**
-  (`upload_source_url` → `https://<worker>/api/dl/<url-encoded real filename>`,
-  worker base overridable with `TENBIT_WORKER_URL`). The worker's real-filename
-  fast path (any path with a file extension) serves the file straight from the
-  bucket WITHOUT the D1 manifest rebuild — so no 1102 CPU-limit risk — and
-  vidmoly gets a proper `.mkv` filename. One scheme that DID NOT work:
-  - *Slug URLs* (`/api/dl/home?version=2160p-eb2b`): vidmoly names the queued
-    file from the URL's last path segment + query, producing an extension-less
-    name → "FS: Not video file".
-  - Direct HF resolve URLs work too (the original scheme) but go around the
-    worker entirely; the worker URL keeps transfers on Cloudflare's network.
-    NEVER use per-chunk CDN re-resolution in the worker — it blows the free
-    plan's 10ms CPU budget mid-stream ("Worker exceeded CPU time limit" → 502
-    → vidmoly deletes the upload). `/api/dl` uses the simple single-fetch
-    passthrough.
-- **Filenames must contain NO special characters** (`#` especially). vidmoly's
-  downloader decodes `%23` back to `#`, which starts a URL fragment and
-  truncates the path, so the pull downloads garbage → "FS: Not video file".
-  If a file's name starts with `#` (e.g. `#Home.2021…mkv`), rename it in the
-  bucket first: `hf buckets cp` to the new name (Xet dedup makes it instant)
-  then `hf buckets rm` the old one, then re-sync.
-- **State publishes to KV + D1** (`vidmoly publish` / every state-changing
-  op): the Worker reads `vidmoly_links` from D1 first (strongly consistent), so
-  a video that becomes ready appears on the live site instantly (frontend polls
-  `/api/movies` every ~15s) instead of waiting on KV propagation.
-- **`tenbit vidmoly publish`** re-pushes the persisted `vidmoly.json` state to
-  KV + D1 with **zero API calls** — run it after a deploy to backfill D1 (it's
-  also exposed as `VidmolyCommand::Publish` and as the admin Dashboard's
-  **📡 Republish** button / *Republish vidmoly state* task).
-- **Admin Dashboard strip:** a live Vidmoly encodes bar shows ready / uploading /
-  processing / failed counts, storage used, and today's API budget left — from
-  `GET /api/vidmoly/summary`, which NEVER calls the vidmoly API (served from
-  persisted state), so the Dashboard can poll it freely every 30s.
-- **Failed entries** (phantom uploads that never materialized) can be dropped
-  with the admin panel's **✗ Remove failed** button or `tenbit vidmoly
-  prune-failed` — no API calls spent, state re-published to KV.
-- The admin Vidmoly **stats counter counts FILES (version slots)**, not movies
-  — a movie with a ready 4K encode AND an uploading 1080p encode shows both.
+The site's player offers, per version, whichever provider has an encode:
+**Server 1 = Vidara**, **Server 2 = content.st**, **Server 3 = legacy Vidmoly**
+(only the ones that exist are shown; a single provider opens directly). The
+admin panel's **Vidara** and **content.st** views (and `#/vidmoly`) show status,
+storage, today's API budget and per-movie slots.
 
-Example analyze runs:
+| | Vidara | content.st | Vidmoly (legacy) |
+|---|---|---|---|
+| API | keyed | **GET only** (`?key=`) | keyed |
+| Remote add | `upload/url` | `upload/url?url=` | remote add |
+| Status | list/info | `file/info` | list |
+| Delete / rename | no rename | **no delete, no rename** | — |
+| Subtitles | yes | **no** | — |
+| Embed | `/e/<code>` | `/e/<code>` | `/embed-<code>.html` |
+| Budget | — | — | 50 requests/day |
+
+Rules for all three:
+
+- **Uploads pick the smallest version** (`matcher::pick_upload_stream`) — the
+  host re-encodes to 720p, so uploading a 4K remux is pure waste.
+- **Auto-linking is resolution-aware** (`file_matches_stream` +
+  `matcher::tier_allows_link`): a file is only linked to a slot whose resolution tier ≤
+  the file's own tier, so a 1080p encode can NEVER land on a 4K slot (that was
+  the "4K → Ready but plays 1080p" bug). Slots are considered
+  lowest-resolution-first.
+- **`sync` self-heals wrong links**: an entry whose file's resolution is LOWER
+  than its slot is unlinked before auto-matching, then re-linked. Release-group
+  noise ("DS4K", "UHDMovies") is ignored — explicit `2160p`/`1080p`/`720p`
+  markers win over fuzzy "4K"/"UHD" words.
+- **Status is served from local state** (`vidara.json` / `contentst.json`), never
+  from the API per request. A `sync` refreshes statuses to respect quotas; the
+  admin summary endpoints (`/api/<provider>/summary`) never call the provider,
+  so the Dashboard can poll them freely.
+- **Upload source URLs are the site's `/api/dl/<real filename>`**
+  (`TENBIT_WORKER_URL` + the signed URL) — a real `.mkv` filename, so the host
+  accepts it. One scheme that DID NOT work: *slug URLs* (`/api/dl/home?version=2160p`)
+  — no extension → "FS: Not video file".
+- **Filenames must contain NO special characters** (`#` especially). A host
+  decodes `%23` back to `#`, which starts a URL fragment and truncates the
+  path → "FS: Not video file". If a file starts with `#` (e.g. `#Home.2021…mkv`),
+  rename it in the bucket first (`hf buckets cp` + `hf buckets rm`; Xet dedup
+  makes it instant), then re-sync.
+- **Failed entries** can be cleared with the admin **✗ Remove failed** button or
+  `tenbit vidara remove-failed` / `tenbit contentst remove-failed`
+  (`vidmoly prune-failed`) — no API calls spent, state re-published.
+- The admin stats counter counts **FILES (version slots)**, not movies — a movie
+  with a ready 4K encode AND an uploading 1080p encode shows both.
+
+### content.st specifics
+
+- Remote add is **`GET /api/upload/url?url=<signed /api/dl URL>`** → a
+  `file_code` at once; `file/info` then reports `processing` → `ready`.
+- There is **no delete endpoint and no subtitle upload**: `unlink` only drops the
+  local mapping (remove the file in the dashboard), and subtitles stay Vidara's.
+- **Every import is titled by content.st itself** (`Import from <host>` or a
+  64-hex hash of the source URL) and there is no rename API — the filename on
+  the host is not the release name. The stream path in `contentst.json` is what
+  ties an encode to a movie; auto-linking only matches files you renamed in the
+  dashboard, while the CLI's own uploads are tracked by stream path and need no
+  match.
+- An import that moves **0 bytes for 3 hours** is stalled (content.st accepts
+  the link, then its fetcher does nothing — it can wedge for every link, even a
+  public one; a healthy batch can also sit at 0 bytes for ~25 min while
+  queued). `tenbit contentst sync` marks those `failed`; clear them with
+  `tenbit contentst remove-failed` and queue again once imports work.
+- The API is small and exact: `GET /api/account/info`, `GET /api/file/list`
+  (`per_page=100`), `GET /api/file/info` (param `file_code`, not `file`),
+  `GET /api/upload/url?url=`. `file/delete`, `file/rename`, `upload/sub`
+  answer `{"status":404,"msg":"Unknown endpoint"}` — nothing else exists.
+- Re-importing the same URL answers `{"status":400,"msg":"That link is already
+  being imported."}` — wait for the first import, don't queue it twice.
+- The embed's play button opens a pop-under ad (like Vidara's), so the player
+  offers it as a second server, never as the only one.
+
+### Vidmoly specifics (legacy)
+
+- **50 API requests/day** — cache aggressively, never poll encodes. `status` is
+  local; statuses refresh on a day-timescale via `vidmoly sync`.
+- Browser playback is Vidmoly's embed only; its files are still uploaded by the
+  provider (the old `/api/dl/<real filename>` scheme).
+
+## Subtitles
+
+Vidara's auto-generated WebVTT tracks are extracted by `subtitles.rs`, uploaded
+to the HF bucket under `subtitles/<movie>/<lang>.vtt`, and tracked in
+`subtitles.json` (`stream → vidara_file_code → tracks[]`).
 
 ```bash
-# Rule-based only:
-tenbit analyze "Oppenheimer.2023.2160p.UHD.BluRay.REMUX.HEVC.DV.TrueHD.Atmos.7.1.mkv" --size 75000000000 --duration 10800 --no-ai
-
-# With Gemini AI (needs GEMINI_API_KEY):
-GEMINI_API_KEY=... tenbit analyze "Movie.2024.2160p.HDR10.HEVC.x265.mkv" --size 5600000000
+tenbit subtitles status                 # coverage: streams with/without tracks
+tenbit subtitles sync [--limit N] [--stream <path>] [--force] [--dry-run]
+./tenbit subtitles sync                 # on the VPS (reads .env)
 ```
+
+- The site serves them at `/api/subtitles/<path>` (local `/opt/tenbit/subtitles`
+  first, then the bucket) and the player shows them as tracks when available.
+- The pipeline is also a GitHub workflow (`subtitles-sync.yml`, every 6 hours +
+  dispatch): it extracts on a runner, copies `subtitles.json` back to the VPS and
+  commits it to the `state-backups` branch.
+- Language slugs are disambiguated (`English`, `English (SDH)`, `Forced`), full
+  dialogue is preferred over forced tracks, and transient errors back off rather
+  than wipe the state.
+- Marco/Friends-style external subtitles can be ingested with
+  `scripts/subtitles_extract.py` or the admin Subtitles view's sync button.
+- During a remote ingest, ffmpeg extracts embedded subtitle tracks in the same
+  runner pass (`remote-ingest.yml` installs ffmpeg for exactly this).
+
+## Remote media ingest (GitHub Actions)
+
+The VPS cannot download a 4K file, unzip it and upload it (1 GB micro). The
+**Remote Media Ingest** workflow does it on a runner:
+
+```bash
+gh workflow run remote-ingest.yml \
+  -f url='https://…/movie.zip' \
+  -f target_folder='movies/Movie Name (2024)' \
+  -f extract_archives=true -f resync_vps=true -f runner_type=ubuntu-22.04
+```
+
+- `url` accepts one link or several (one per line — e.g. every season of a
+  show), and multi-season batches run in **one runner** with a live unzip
+  progress (%, MB/s, ETA). Peak disk stays under ~5 GB across seasons.
+- It downloads with `aria2c`, unzips as a stream (no intermediate extraction),
+  skips files already in the bucket, extracts embedded subtitles, and uploads to
+  `target_folder`.
+- After upload it can trigger `tenbit sync` on the VPS once (detached) so new
+  titles appear immediately, and it commits `subtitles.json` to `state-backups`.
+- The admin panel drives the same workflow: **Remote Ingest** in the top bar
+  (`/api/actions/dispatch-ingest`), with live progress from
+  `/api/actions/ingest-progress` (`IngestProgressView`) and job logs from
+  `/api/actions/runs/{id}/logs`. The first use asks for a **GitHub token**
+  (`x-github-token`, kept in `localStorage`; the server falls back to
+  `GITHUB_TOKEN`) — without one the panel answers
+  `GITHUB_TOKEN not configured`.
+- `scripts/remote_ingest.py` is the runner script; `remote-ingest.yml` is the
+  trigger + env. The runner defaults to Ubuntu 22.04 (1× quota); `macos-latest`
+  is the "turbo" option (2.05 Gbps measured).
+
+**YouTube cookies.** Trailer downloads (and the cloud trailer workflow) from
+datacenter IPs hit YouTube's "Sign in to confirm you're not a bot". The admin
+panel's **Cookies** button (`GET/POST /api/cookies/youtube`) saves a Netscape
+cookies file to `/opt/tenbit/youtube-cookies.txt`; the CLI auto-detects it next
+to the binary/`youtube-cookies.txt` or `/opt/tenbit/youtube-cookies.txt` and
+passes `--cookies` to yt-dlp. `deno` is installed on the VPS because
+YouTube's hardened player needs an external JS runtime to solve the
+"n challenge" on datacenter IPs.
 
 ## State redundancy & backup (the non-file data)
 
-Everything about the catalog except the actual media files lives in **three
-small JSON files**:
+Everything about the catalog except the media files lives in **six small JSON
+files**:
 
 | File | Contents |
 |---|---|
-| `manifest.json` | the generated catalog (movies + versions + tracks) |
+| `manifest.json` | the generated catalog (movies + shows + versions + tracks) |
 | `overrides.json` | **every manual correction** — titles, TMDb ids, badges, hidden flags, version edits, trailer assignments |
-| `vidmoly.json` | stream-path → vidmoly file-code mapping |
+| `vidara.json` | stream path → Vidara file code + encode status |
+| `contentst.json` | stream path → content.st file code + encode status |
+| `vidmoly.json` | stream path → legacy Vidmoly code + status |
+| `subtitles.json` | stream path → WebVTT tracks in the bucket |
 
 These are kept in **three places** so losing any one of them loses nothing
 (sync stays manual — none of this runs on a timer):
 
 1. **Local disk** — the working directory of whichever machine synced last
    (`/opt/tenbit` on the VPS, `apps/tenbit-cli/` on the Mac).
-2. **The HF bucket** (shared home) — `tenbit sync` **pulls** the latest
-   `overrides.json` + `vidmoly.json` from the bucket *before* doing work, and
-   **pushes** all three back *after* it finishes. The admin publish path
-   (`POST /api/publish`, every edit) pushes too. This fixes split-brain: a
-   machine that hasn't synced in a while starts from the freshest shared
-   overrides, so it can never silently overwrite newer edits from the other
-   machine.
+2. **The HF bucket** (shared home) — `tenbit sync` **pulls** the latest state
+   files from the bucket *before* doing work, and **pushes** all six back after
+   it finishes. The admin publish path (`POST /api/publish`, every edit) pushes
+   too. This fixes split-brain: a machine that hasn't synced in a while starts
+   from the freshest shared state, so it can never silently overwrite newer
+   edits from the other machine.
 3. **Private git** — after every sync and every admin publish, the CLI commits
-   the three files into `<repo>/state/` and pushes (`TENBIT_GIT_BACKUP_DIR`
-   env var). Enabled on **both** machines: `run-mac.sh` sets it on the Mac
-   (repo + GitHub credentials already there), and the VPS has a clone at
+   the six files into `<repo>/state/` and pushes (`TENBIT_GIT_BACKUP_DIR` env
+   var). Enabled on **both** machines: `run-mac.sh` sets it on the Mac (repo +
+   GitHub credentials already there), and the VPS has a clone at
    `/opt/tenbit-backup` (`TENBIT_GIT_BACKUP_DIR=/opt/tenbit-backup` in
    `/opt/tenbit/.env`) authenticated with a write **deploy key**
-   (`/root/.ssh/tenbit_github`, added via `gh repo deploy-key add
-   --allow-write`). `git_backup` rebases onto the remote before committing so
-   commits from the two machines never collide. Since you edit mostly on the
-   VPS, its backups fire on every admin save. This gives a versioned,
-   HF-independent copy with rollback history.
+   (`/root/.ssh/tenbit_github`, added via `gh repo deploy-key add --allow-write`).
+   `git_backup` rebases onto the remote before committing so commits from the
+   two machines never collide. Since you edit mostly on the VPS, its backups
+   fire on every admin save. This gives a versioned, HF-independent copy with
+   rollback history. `.github/workflows/nightly-sync.yml` (03:00 UTC) and
+   `subtitles-sync.yml` also snapshot state to the `state-backups` branch.
 
-**Recovery chain:** bucket/git has the three state files → any machine runs
+**Recovery chain:** bucket/git has the six state files → any machine runs
 `tenbit sync` → D1 + KV republished → live site and admin panel back, with
-every manual correction intact. The worker is D1-first, then KV, then the
-bucket manifest — all of it derived from these three files.
+every manual correction intact.
 
 > **Run syncs from the right working directory.** On the VPS the authoritative
 > state lives in `/opt/tenbit` (the systemd service's WorkingDirectory).
@@ -214,133 +318,78 @@ bucket manifest — all of it derived from these three files.
 > happens, delete the bad copy from the bucket (`hf buckets rm
 > hf://buckets/<bucket>/overrides.json`) and re-sync from `/opt/tenbit`.
 
-## D1 (Cloudflare database) — catalog source of truth
+## D1 (Cloudflare database) — the Worker's source of truth
 
 - The catalog lives in the **D1 database `tenbit`** (`a1b495ba-380f-42d7-8ddf-4808d76cdb34`, APAC).
-  The CLI (`src/d1.rs`) upserts movies/versions/audio/subtitle rows + `meta` on every
-  publish (sync, admin edit, republish); the Worker reassembles the exact manifest
-  JSON from those rows and serves it D1-first. Verified byte-identical to the KV copy.
+  The CLI (`src/d1.rs`) upserts movies/versions/audio/subtitle rows + shows +
+  provider rows + `meta` on every publish (sync, admin edit, republish); the
+  Worker reassembles the exact manifest JSON from those rows and serves it
+  D1-first. Verified byte-identical to the KV copy.
+- The VPS site does **not** read D1 — it reads the six JSON files. Both see the
+  same catalog because the CLI publishes to both.
 - **Incremental publish:** each movie row has a `fingerprint` (hash of its JSON);
   unchanged movies are skipped, only changed/new ones are rewritten, and movies
   removed from the catalog are deleted. The publish log shows the split, e.g.
-  `✓ Manifest written to D1 (0 changed, 54 skipped)` on an unchanged republish.
+  `✓ Manifest written to D1 (0 changed, 54 skipped)`.
+- **D1 has a write budget** — background provider syncs must not write per
+  tick, and only a real change writes (`2d6d200`, `d326b5e`, `6a1ece8`).
 - Schema is in `apps/tenbit-web/migrations/` (`0001_init.sql` = catalog,
-  `0002_state_search.sql` = fingerprint + FTS5,
-  `0003_drop_watch_progress.sql` / `0004_drop_favorites.sql` = removed the
-  continue-watching + favorites features). Apply/evolve with:
+  `0002_state_search.sql` = fingerprint + FTS5, `0003_drop_watch_progress.sql`
+  / `0004_drop_favorites.sql` = removed those server features,
+  `0005_tv_shows.sql` = shows, `0006_content_rating.sql` = age ratings).
+  Apply/evolve with:
   `cd apps/tenbit-web && npx wrangler d1 migrations apply tenbit --remote`.
 - **Search:** the Worker's `/api/search?q=` runs FTS5 over `movies_fts`
-  (title + genres, unicode61 tokenizer, prefix match on the last token) and the
-  SearchBar uses it server-side (debounced).
-- The Worker binding (`DB`) is in `wrangler.toml`; the CLI needs `CF_D1_DATABASE_ID`
-  (same `CF_API_TOKEN`/`CF_ACCOUNT_ID` as KV — the token already has D1 Write).
-- Env var locations: `run-mac.sh`, `sync.sh`, `/opt/tenbit/.env` (VPS).
-- **Why:** D1 reads are strongly consistent — admin edits (poster/title/trailer
-  re-matches) appear on the live site instantly, ending the KV eventual-consistency
-  lag that caused "edit saved but site still shows old data". KV stays as a cache
-  fallback (and the vidmoly map is still served from KV while `vidmoly_links` rows
-  only populate on the next vidmoly refresh — vidmoly API budget is scarce).
-
-## Privacy hardening (identity protection)
-
-The public site (`tenbit.dpdns.org`) is the only public-facing surface. Audit
-findings + what's done and what remains:
-
-**Done:**
-- **Moved off the name-bearing URL** — the worker now serves only at
-  `tenbit.dpdns.org` (a Cloudflare zone route, `workers_dev = false`), so the
-  `vivekpereiraalbert.workers.dev` subdomain with the real name is gone from
-  the internet. NOTE: on the machine that manages the domain, macOS may cache
-  the old "domain doesn't exist" answer — flush with
-  `sudo dscacheutil -flushcache && sudo killall -HUP mDNSResponder` if the
-  new domain won't resolve in the browser.
-- **Self-hosted fonts** — Inter + Playfair Display woff2 files live in
-  `apps/tenbit-web/public/fonts/` (`@font-face` in `src/index.css`). No Google
-  Fonts request per visitor (previously every page load sent the site's URL to
-  Google as a Referer).
-- **No-referrer everywhere** — `<meta name="referrer" content="no-referrer">`
-  in `index.html`, plus `Referrer-Policy: no-referrer` + `X-Content-Type-Options:
-  nosniff` HTTP headers on every response (API JSON, SPA HTML, assets).
-  Requires `run_worker_first = true` in `wrangler.toml` — with the default
-  (`false`) the edge serves cached assets directly and the Worker's headers
-  never apply. The browser never sends this site's origin to third parties
-  (vidmoly embeds, CDNs, anything hotlinked).
-- **Strict CSP** — `Content-Security-Policy: default-src 'self'; script-src
-  'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src
-  'self'; media-src 'self' blob:; frame-src https://vidmoly.biz
-  https://vidmoly.me; connect-src 'self'; object-src 'none'; base-uri 'self';
-  form-action 'self'; frame-ancestors 'none'` on all SPA/asset responses. The
-  site loads nothing external, so this blocks any third-party request outright.
-  The theme pre-paint snippet is inlined in `index.html`; its exact SHA-256 is
-  allowlisted in `script-src` (see `public/_headers` and `worker/index.ts`), so
-  the CSP stays strict without a render-blocking extra request.
-- **Signed stream URLs** — when `STREAM_SIGNING_SECRET` is set on the worker,
-  every `/api/dl` + `/api/stream` request must carry `expires` + `sig`, where
-  `sig = HMAC-SHA256(secret, "<bucket path>:<expires>")`. The frontend mints
-  URLs via `GET /api/stream-url?movie=<id>&version=<version-id>` (per-file,
-  24h expiry — shared links expire and can't be repurposed for other files);
-  the CLI signs vidmoly remote-upload URLs with the same message format
-  (`vidmoly::upload_source_url`); trailer URLs are signed by the worker in
-  `handleTrailerResolve`. Unsigned/tampered/expired → 403. If the secret is
-  unset anywhere, signing is simply disabled there (backwards compatible).
-  Secret is kept in sync in: `wrangler.toml [vars]`, VPS `/opt/tenbit/.env`,
-  and `run-mac.sh` (plist env). **If you rotate it, update all three.**
-- **Per-IP rate limits** (in-memory, best-effort): `/api/stream-url` minting
-  at 30/min and stream endpoints at 60/min. NOTE: Workers in-memory counters
-  are per-isolate, so this throttles single-isolate bursts but is not a hard
-  fleet-wide limit — the HMAC signature gate is the real protection.
-- **TMDb host stripped from API JSON** — `tmdbPosterUrl`/`tmdbBackdropUrl`
-  (and full-URL `poster`/`backdrop` overrides) are rewritten to bare `/t/p/...`
-  paths by the worker (`sanitizeManifest`), so `image.tmdb.org` never appears
-  in API responses. The frontend routes those through `/api/tmdb-image/` (which
-  now accepts full URLs, bare `t/p/...` paths, and bare filenames).
-- Media/posters/backdrops/trailers all proxy through the Worker — the browser
-  never contacts HF or TMDb directly. Stream responses carry only whitelisted
-  headers (no backend headers). Error messages don't include the bucket name.
-- No emails / account names / identifying meta in the page source (verified).
-
-**Remaining (user's choice — see conversation):**
-- `tenbit.dpdns.org` is on the same Cloudflare account as the admin panel
-  (`panel.thegt.dpdns.org` / `admin.thegt.dpdns.org` on the `thegt.dpdns.org` zone) — an investigator
-  who finds the public site could connect the two via the account and reach
-  the admin panel (which ends at a Google login). "tenbit" is also the
-  product name (not a personal identifier), which is the point of this domain.
-  A fully neutral domain (WHOIS privacy, separate account) would be the
-  ultimate step if this ever matters.
-- `panel.thegt.dpdns.org` / `admin.thegt.dpdns.org` / `micro.thegt.dpdns.org` hostnames contain the
-  username "thegt" (left as-is for now).
-- `HF_TOKEN`/`TMDB_API_KEY` are `[vars]` in wrangler.toml (server-side only,
-  not client-visible; could move to `[secrets]` for account hygiene).
+  (title + genres, unicode61 tokenizer, prefix match on the last token); the
+  VPS site filters in memory.
+- The Worker binding (`DB`) is in `wrangler.toml`; the CLI needs
+  `CF_D1_DATABASE_ID` (same `CF_API_TOKEN`/`CF_ACCOUNT_ID` as KV — the token
+  already has D1 Write).
+- **Why:** D1 reads are strongly consistent — admin edits appear on the Worker
+  instantly, ending the KV eventual-consistency lag that caused "edit saved but
+  site still shows old data".
 
 ## Public site (tenbit-web)
 
 ```bash
 cd apps/tenbit-web
-npm run dev          # Vite (5173) + wrangler dev --local (8787) concurrently
+npm run dev          # Vite (5173) + wrangler dev --local (8787) — legacy Worker API
 npm run typecheck    # tsc --noEmit
 npm run build        # vite build → dist/
-npm run start        # node server.js — the VPS site (:8787, DATA_DIR=state)
-npm run deploy       # vite build && wrangler deploy  (updates the worker)
+npm run start        # node server.js — the live server (:8787; set DATA_DIR, e.g. .tenbit-web-data)
+npm run deploy       # vite build && wrangler deploy  (deploys the LEGACY Worker only)
 ```
 
-`wrangler.toml` holds `HF_TOKEN`/`HF_BUCKET`/`TMDB_API_KEY` in `[vars]` and the KV
-binding. Deploying is safe/idempotent; KV updates come from `sync.sh`.
+**The live site is the Node server on the VPS**, not the Worker: `server.js`
+serves the built SPA and the API from the six state files in `/opt/tenbit`, and
+the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
 
-The **live site is the Node server on the VPS**, not the Worker: `server.js`
-serves the built SPA and the same API from the five state files in `/opt/tenbit`,
-and the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
-A sync or an admin publish shows up there after its 30 s catalog reload.
+| Route | Purpose |
+|---|---|
+| `/api/library` | compact catalog for the first paint (`/api/movies` + `/api/shows` fallback) |
+| `/api/movies` / `/api/movies/:id` | movies list / detail |
+| `/api/shows` / `/api/shows/:id` / `/api/shows/:id/season/:n` | shows, seasons, episodes |
+| `/api/search?q=` | title/genre search (in-memory on the VPS, FTS5 on the Worker) |
+| `/api/manifest` | the whole manifest |
+| `/api/vidara` / `/api/contentst` / `/api/vidmoly` | provider state maps |
+| `/api/stream-url` | mint a signed `/api/dl` URL (`?movie=`, `?version=`, `?episode=`, `?stream=`) |
+| `/api/stream/:slug`, `/api/dl/:slug` | **302 to a presigned HF CDN URL** — media never flows through the VPS |
+| `/api/poster/*`, `/api/backdrop/*`, `/api/tmdb-image/*` | image relays |
+| `/api/subtitles/*` | WebVTT (local dir first, then the bucket) |
+| `/api/trailer/:slug` | trailer (Range-aware) |
+| `/api/speedtest?size=` | 64 KB ping or 1/2/5/10 MB download for the speed test page |
+
+The API is read-only (`GET`/`HEAD`; `POST` to any route answers `405`), rate
+limited per IP (300/min; media redirects excluded), and CSP/headers are strict.
+`/api/library` returns cards only (~68 KB), so the first paint does not download
+the whole catalog.
 
 **Pushing to `origin/main` deploys the site too.** `.github/workflows/deploy.yml`
-builds `dist/`, copies `server.js` into `/opt/tenbit/web/`, rsyncs `dist/` over
-`/opt/tenbit/web/dist/` and restarts `tenbit-web.service` — before that step
-existed, the live site kept serving the October build while the repo moved on.
-
-**Media never flows through Cloudflare or the VPS.** `/api/stream-url` mints a
-signed `/api/dl/...` URL, and `/api/dl/...` answers a **302 to a presigned HF
-CDN URL** (`us.aws.cdn.hf.co`) — the player follows it straight to HF. Proxying
-through the Worker was disabled after a Cloudflare **abuse flag**; the 302 keeps
-the bucket private and keeps the VPS out of the byte path.
+builds the admin UI + the site SPA, cross-compiles the musl binary and then:
+`scp server.js → /opt/tenbit/web/server.js`, `rsync dist/ →
+/opt/tenbit/web/dist/`, `sudo systemctl restart tenbit-web.service`. Before
+that step existed, the live site kept serving the October build while the repo
+moved on.
 
 ### Publishing on FreeMilk (a second front door)
 
@@ -358,98 +407,41 @@ first — the image carries no state).
 - The CLI pushes the six state files to the bucket after every sync **and** every
   admin publish, so edits reach a published site within `STATE_REFRESH_SECONDS`,
   with no redeploy.
+- The app's **Run** uses `.freemilk/launch.json` → `npm run start:web` (build,
+  then `scripts/serve-web.mjs` on port 8080).
 - Run it locally the same way: `node scripts/serve-web.mjs` (state lands in the
-  gitignored `.tenbit-web-data/`, port 8080).
-- Differences from the VPS server: no `/api/library` (the UI falls back to
-  `/api/movies` + `/api/shows`, so the first paint is heavier), no catalog
-  embedded in the HTML shell, and no D1 — the API is a pure read of the state
-  files. Copied stream links use `window.location.origin`, so they point at
-  whichever host served the page.
+  gitignored `.tenbit-web-data/`, port 8080), or `npm run start:web` from the
+  repo root (build + serve).
+- Differences from the VPS server: no D1 (the API is a pure read of the state
+  files) and no embedded HTML catalog. Copied stream links use
+  `window.location.origin`, so they point at whichever host served the page.
 
-### content.st (a second browser host)
+## Speed test (the site's player, in numbers)
 
-The Streamtape-family host (`https://content.st`, API `?key=`) with 15 GB per
-file, no storage limit, transcoding, and a real `/e/<code>` embed. The API is
-GET-only:
-
-| Command | What it does |
-|---|---|
-| `tenbit contentst status` | account, storage and per-movie encode state |
-| `tenbit contentst sync` | file list + `file/info` refresh, auto-link, publish |
-| `tenbit contentst queue [--limit N] [--max-size GB]` | batch remote uploads |
-| `tenbit contentst upload <movie>` | one movie (smallest version, ≤ 15 GB) |
-| `tenbit contentst link <movie> <code>` / `unlink <movie>` | manual mapping |
-| `tenbit contentst publish` | re-push the persisted state to KV |
-
-- Remote add is `GET /api/upload/url?url=<signed worker URL>` → a `file_code`
-  at once; `file/info` then reports `processing` → `ready`.
-- There is no delete endpoint and no subtitle upload: `unlink` only drops the
-  local mapping (remove the file in the dashboard), and subtitles stay Vidara's.
-- Files queued through the API are titled with a hash of their source URL, so
-  auto-linking only matches files you renamed/uploaded in the dashboard; the
-  CLI's own uploads are tracked by stream path and need no match.
-- content.st titles every import itself (`Import from <host>` or a hash of the
-  source URL), so the filename on the host is not the release name — the stream
-  path in `contentst.json` is what ties an encode to a movie.
-- An import that moves **0 bytes for 3 hours** is stalled (content.st accepts
-  the link, then its fetcher does nothing — it can wedge for every link, even a
-  public one; a healthy batch can also sit at 0 bytes for ~25 min while queued). `tenbit contentst sync` marks those `failed`; clear them with
-  `tenbit contentst remove-failed` and queue again once imports work.
-- The embed's play button opens a pop-under ad (like Vidara's), so the player
-  offers it as a second server, never as the only one.
-
-### Streaming performance (HF CDN throughput — measured 2026-08-17)
-
-HF bucket storage serves byte-ranges from `us.aws.cdn.hf.co` (US AWS, Xet-backed
-— see the `xet-reconstruction-info` response header). From India that leg caps
-at **~2.1 MB/s (~16 Mbps) per connection**, verified from the Mac AND the Oracle
-VPS, direct and proxied, fresh and persistent connections, parallel or not.
-
-The 302 to HF's CDN is NOT the bottleneck (a proxy measured *slower* than the
-direct redirect). The HMAC signing, the rate limits and the single `HEAD` that
-resolves each file's CDN URL (cached 15 min) are all confirmed non-causes.
-
-Practical consequence: movies with bitrate **≤ ~15 Mbps stream smoothly**
-(most 1080p, plus efficient 4K encodes like Endgame 6.0, Oppenheimer 7.3, Dune
-9.9, #Home 8.8). Movies above ~16 Mbps **stutter in IINA/VLC** — that's
-Prestige 28.7, Eyes Wide Shut 25.4, Wolf of Wall Street 23.2, Interstellar
-19.8, and similar high-bitrate 4K. Check the bitrate on the details page before
-streaming high-bitrate 4K.
-
-Mitigations (in order): 1) pick the 1080p / lower-bitrate version in the
-quality selector for multi-version movies; 2) raise IINA's network buffer for
-borderline titles (15–19 Mbps); 3) re-test HF throughput occasionally — it may
-recover if HF's CDN routing changes. The durable fix, if wanted later, is
-moving high-bitrate 4K to Cloudflare **R2** (~$0.015/GB/mo, same network as the
-worker, no egress fees) or generating ~8 Mbps streaming encodes on HF.
-
-## Admin panel
-
-```bash
-cd apps/tenbit-admin
-npm install
-npm run build        # → dist/ (served by tenbit serve)
-npm run dev          # dev server on 5188, proxies /api → 8788
-```
-
-The panel can do **everything** the CLI can from a browser: sync, validate,
-metadata edits, TMDb re-match, trailer assignment, version management, Vidmoly
-uploads, and the **Analyze** tab (filename quality guesser with optional Gemini
-AI). See [admin-panel.md](admin-panel.md).
+`/speedtest` (and a card on every movie page) measures the line between the
+visitor and the site: three 64 KB `size=probe` pings (latency + jitter), then a
+2/5/10 MB download (5 MB default) from `/api/speedtest?size=…` (the server
+writes a deterministic 64 KB chunk; no disk, no cache). The result is stored in
+`localStorage` and the **Playback suitability** card compares it with the
+selected version's bitrate (Flawless 4K / 100% Smooth / Smooth Playback /
+Connection Too Slow), with a "run again" modal when the line changes. It is a
+*site* measurement (it includes the VPS/tunnel), which is the right number for
+the browser player; VLC/IINA measure their own path.
 
 ## Trailers
 
-Trailers live in the bucket under `trailers/<name>.mp4`. The CLI matches them to
-movies by slug; the Worker proxies them at `/api/trailer/:slug`. To update a
-trailer, just re-upload the file with the same name into the bucket and re-run a
-sync (or use the admin panel's trailer tools) — no code change needed.
+Trailers live in the bucket under `trailers/<name>.mp4`. The CLI matches them
+to movies by slug; the site proxies them at `/api/trailer/:slug` (Range-aware);
+the player plays them behind the content on the detail page. To update a
+trailer, just re-upload the file with the same name into the bucket and re-run
+a sync (or use the admin panel's trailer tools) — no code change needed.
 
 The batch downloader (`download-trailers.sh`) reads `~/tenbit-trailers.txt`
 (`Movie Name = YouTube URL`), downloads with yt-dlp, compresses with ffmpeg
 (H.264 CRF 23, 1080p max, AAC 128k), and uploads to the bucket's `trailers/`
-folder. Run it on a machine with yt-dlp + ffmpeg (the user runs it on a VPS).
+folder. Run it on a machine with yt-dlp + ffmpeg.
 
-### Fetching a trailer from the admin panel (`trailer fetch`)
+### Fetching a trailer from the admin panel (`trailer-fetch`)
 
 The admin panel's **Trailers** group has a **"Fetch trailer from YouTube"**
 command: paste a YouTube URL + the movie (id or title) and the server does
@@ -463,10 +455,9 @@ Requirements on the server: `yt-dlp` and the `hf` CLI (`pip install
 huggingface_hub[cli]`; the server reads the token from `HF_TOKEN`). Both are
 installed on the VPS at `/usr/local/bin`. The `hf` CLI must be installed
 **system-wide** (`sudo pip3 install --break-system-packages -U
-huggingface_hub[cli]`) — not `pip install --user` — because the tenbit
-service runs as root and can't see another user's site-packages (the trailer
-fetch failed with `ModuleNotFoundError: huggingface_hub` until this was
-fixed).
+huggingface_hub[cli]`) — not `pip install --user` — because the tenbit service
+runs as root and can't see another user's site-packages (the trailer fetch
+failed with `ModuleNotFoundError: huggingface_hub` until this was fixed).
 
 **Datacenter IPs and YouTube's bot check:** YouTube often answers VPS/datacenter
 IPs with "Sign in to confirm you're not a bot". The command prints a hint when
@@ -474,47 +465,217 @@ that happens. The fix is a browser cookies file: export cookies for youtube.com
 (e.g. the "Get cookies.txt LOCALLY" extension), save it as
 `youtube-cookies.txt` next to the CLI (or `/opt/tenbit/youtube-cookies.txt` on
 the server), and retry — the command auto-detects both locations and passes
-`--cookies` to yt-dlp. On a residential IP (e.g. the Mac) downloads usually work
-without cookies thanks to the `web_embedded` player client.
+`--cookies` to yt-dlp. On a residential IP (e.g. the Mac) downloads usually
+work without cookies thanks to the `web_embedded` player client.
 
 On the VPS this is already configured: cookies live at
 `/opt/tenbit/youtube-cookies.txt` (root-only) and `deno` is installed at
 `/usr/local/bin/deno` — YouTube's hardened player needs an external JS runtime
 to solve the "n challenge" on datacenter IPs (yt-dlp's "EJS" requirement).
+The panel's **Cookies** modal can replace that file without SSH.
 
-**Vidmoly uploads use the worker's `/api/dl/<real filename>` URL** (see the
-Vidmoly policy section above) — never slug URLs (extension-less names → "FS:
-Not video file") and never raw filenames containing `#` (vidmoly's downloader
-decodes `%23` back to `#`, the URL truncates at the fragment, and the pull
-downloads garbage). `/api/dl/<real filename>` also resolves slugified movie
-titles for human-friendly links, and HEAD requests return headers only (no
-full-body hang for probers).
+## Open-in-VLC / Open-in-IINA (macOS)
 
-## Open-in-VLC (macOS)
+Both buttons launch a local player with the signed `/api/dl` URL:
+`vlc://<percent-encoded URL>` and `iina://weblink?url=<percent-encoded URL>`.
+`setup-vlc-scheme.sh` registers the `vlc://` handler (an AppleScript applet in
+`~/Applications/OpenInVLC.app`) that decodes the payload and hands it to VLC;
+it logs to `/tmp/openinvlc.log`.
 
-`setup-vlc-scheme.sh` registers a custom URL scheme so the site's "copy stream URL"
-links can launch VLC with one click. On the site, copy the `/api/dl/<file>` URL and
-paste it into VLC → Open Network Stream; VLC streams it through the Worker proxy
-(which handles Range requests).
+> The URL must be percent-encoded: a browser re-parses `vlc://http://host/…` as
+> `vlc://http//host/…` (the colon after the scheme is eaten), and VLC receives
+> a broken path. Re-run `setup-vlc-scheme.sh` after changing it (the applet is a
+> separate installed app, not rebuilt by this repo).
+
+VLC/IINA can also just paste the copied stream URL into Open Network Stream.
+There was no MPV button: MPV has no URL scheme to launch it, so a button could
+never work.
 
 ## Deploying to the VPS
 
-See [credentials-and-env.md](credentials-and-env.md) → "VPS layout" for the binary
-deploy commands and [admin-panel.md](admin-panel.md) for the tunnel setup.
+Everything deploys from `.github/workflows/deploy.yml` on a push to `main`
+that touches `apps/tenbit-cli/**`, `apps/tenbit-admin/**`, `apps/tenbit-web/**`
+or the workflow:
+
+1. `npm ci` + build the admin UI (`tenbit-admin`) and the site (`tenbit-web`).
+2. Cross-compile the CLI for `x86_64-unknown-linux-musl` (the admin UI is
+   embedded into the binary at compile time).
+3. `scp` the binary to `/tmp/tenbit-new`, move it to `/opt/tenbit/tenbit`, and
+   restart `tenbit.service`.
+4. `scp server.js` to `/opt/tenbit/web/server.js`, `rsync --delete dist/` to
+   `/opt/tenbit/web/dist/`, and restart `tenbit-web.service`.
+
+**Never build cargo on the VPS** (the 1 GB micro OOMs). The manual fallback is
+in [credentials-and-env.md](credentials-and-env.md) → "VPS layout"; see also
+[admin-panel.md](admin-panel.md) for the tunnel setup.
+
+## GitHub Actions (the other compute)
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `deploy.yml` | push to main (cli/admin/web/workflow paths) + dispatch | admin UI + site build, musl binary, deploys binary + site, restarts services |
+| `remote-ingest.yml` | dispatch | aria2c + stream-unzip ingest to the bucket, ffmpeg subtitles, optional VPS sync |
+| `subtitles-sync.yml` | every 6 hours + dispatch | Vidara WebVTT → bucket, `subtitles.json` → VPS + `state-backups` |
+| `remux-media.yml` | dispatch | ffmpeg remux of a broken/corrupt stream, upload, VPS resync |
+| `fetch-trailer.yml` | dispatch | yt-dlp + ffmpeg trailer → bucket |
+| `nightly-sync.yml` | 03:00 UTC + dispatch | health check, state pull from the VPS → `state-backups` |
+| `runner-benchmark.yml` | dispatch + push | aria2c bandwidth leaderboard across Linux/macOS/Windows runners |
+
+## Admin panel
+
+```bash
+cd apps/tenbit-admin
+npm install
+npm run build        # → dist/ (embedded into the CLI binary)
+npm run dev          # dev server on 5188, proxies /api → 8788
+```
+
+The panel can do **everything** the CLI can from a browser: sync, validate,
+metadata edits, TMDb re-match, trailer assignment/fetch, version management,
+show editing, deletions, Vidara/content.st/legacy Vidmoly uploads, subtitle
+sync, remote ingest, YouTube cookies, and the **Analyze** tab (filename quality
+guesser with optional Gemini AI). See [admin-panel.md](admin-panel.md).
 
 ## Troubleshooting
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Site shows movies but stale | KV manifest is old → run `./sync.sh` |
-| A movie's posters don't load | bucket file missing, or override points at a wrong TMDb id → re-match in admin |
-| Posters look stale after a TMDb rematch | TMDb's CDN caches images ~1yr. Both UIs cache-bust with the manifest timestamp (admin appends `?v=<generated_at>`; the worker serves images with short cache + stale-while-revalidate). The admin server also sends `Cache-Control: no-store` on every `/api/*` response and the admin UI appends `?_ts=<now>` to GETs — Cloudflare's zone cache rules on `thegt.dpdns.org` used to serve 4h-old JSON (the stale-poster bug), so never re-add long cache headers to the admin API. |
-| `VIDMOLY_API_KEY is not set` in admin | VPS `.env` missing the key → add `VIDMOLY_API_KEY=...` to `/opt/tenbit/.env`, restart service |
-| Analyze shows "AI pass failed" | Gemini model retired or key invalid → update `GEMINI_MODEL` (or `GEMINI_API_KEY`); rules still work |
-| Analyze takes a while with AI on | Gemini call adds ~1–3 s; use `--no-ai` / uncheck the AI box for instant rule-based results |
-| `/api/dl/<file>` 404s | file path in the URL must match the bucket path exactly (folder + filename), URL-encoded |
-| Admin asks to log in repeatedly | Google OAuth session cookie vs token mismatch on the public domain; check OAuth client config |
-| Admin panel shows an old poster after a rematch | Cloudflare edge cache on the tunnel (`thegt.dpdns.org`) may still hold the pre-rematch JSON until its TTL expires. The admin UI now cache-busts every API GET (`?_ts=`), so a refresh fixes it immediately; or purge the zone cache from the CF dashboard. |
-| `cargo run -- sync` KV step fails | wrong `CF_KV_NAMESPACE_ID`/token, or `wrangler kv` args mismatch — the CLI pushes via REST, not `wrangler` CLI |
-| VLC "scheme does not have a registered handler" | `setup-vlc-scheme.sh` not run, or browser not allowed to open custom schemes |
-| 4K stalls in IINA/VLC every few seconds | HF's US CDN caps at ~2.1 MB/s from India; the movie's bitrate exceeds it (see "Streaming performance"). Use the 1080p version, raise IINA's network buffer, or move the file to R2 |
+| Site shows movies but stale | the site's 30 s catalog cache expired and the files are old → run `./sync.sh`; check that the sync pushed the state to `/opt/tenbit` (right CWD, see above) |
+| `./run-mac.sh` says `port 8788 is held by another app` | another app (often a terminal agent/router) holds 8788 → stop it, or change `SERVE_PORT` |
+| Admin "Upload" does nothing | the panel is not `tenbit serve` → `./run-mac.sh status` (it checks `/api/status` for `hf_bucket`) and restart |
+| Admin upload button is disabled / upload fails with `CONTENTST_API_KEY is not set` | the VPS `.env` lacks `CONTENTST_API_KEY` → add it to `/opt/tenbit/.env`, restart `tenbit.service`; the provider summary shows `"configured": false` |
+| The whole panel dies during a bulk upload | old `pick_upload_stream` recursion (`3e9a253`, fixed in `00abf67`) → deploy the current binary |
+| content.st files sit at 0 bytes | content.st's importer can wedge (or is queued ~25 min). A 3-hour 0-byte import is marked `failed` by `contentst sync`; `contentst remove-failed` then re-queue |
+| content.st titles are `Import from …` / a hash | content.st names imports itself and has no rename API → link/queue by stream path; renamed dashboard files auto-link, others need `contentst link <movie> <code>` |
+| content.st has no player on a movie | the movie has no content.st encode, or `/api/contentst` is missing on the site → `tenbit contentst status`, then check `https://tenbit.thegt.dpdns.org/api/movies/<id>` |
+| Vidara/content.st says "That link is already being imported" | the same source URL is queued twice → wait for it, or `link` the existing code |
+| Vidara upload fails `File too large` | the version is over 15 GB → queue picks the smallest version; `contentst queue --max-size 10` lowers it |
+| `FS: Not video file` on a provider | the filename has `#` or the URL has no extension (slug) → rename in the bucket / use `/api/dl/<real filename>` |
+| 4K encode "Ready" but plays 1080p | a low-resolution file linked to a high slot → `vidara sync` / `contentst sync` self-heals (tier rules) |
+| `720p` badge on a 1080p file | old height-first tier (fixed in `35abfad`-era probes) → re-sync the movie |
+| Posters look stale after a TMDb rematch | TMDb's CDN caches images ~1 year. Both UIs cache-bust with the manifest timestamp; the admin API is `no-store`, the admin UI appends `?_ts=<now>`. Purge the Cloudflare zone cache if it persists |
+| Admin API answers 4-hour-old JSON | Cloudflare's zone cache on the tunnel → the API sends `no-store` and the UI cache-busts; never re-add long cache headers to the admin API |
+| "Analyze shows AI pass failed" | Gemini model retired or key invalid → update `GEMINI_MODEL` / `GEMINI_API_KEY`; rules still work |
+| "Analyze takes a while with AI on" | the Gemini call adds ~1–3 s; use `--no-ai` for instant rule-based results |
+| `/api/dl/<file>` 404s | the path in the URL must match the bucket path exactly (folder + filename, URL-encoded). Unknown files 404; TMDb `t/p/` paths route to `image.tmdb.org` |
+| `/api/dl/...` 403 | missing/expired `expires` + `sig` (`STREAM_SIGNING_SECRET` differs between the site and the CLI, or the link is older than 24 h) |
+| `/api/dl/...` 429 | the per-IP rate limit (60/min) → a player making many range requests should not hit it; check the site/VPS log for a scraper |
+| Admin asks to log in repeatedly | Google OAuth cookie scoped to the public domain → use the bearer token locally; check the OAuth client's redirect URI |
+| Admin panel shows an old poster after a rematch | Cloudflare's edge cache on the tunnel may hold it; the admin UI cache-busts every GET, so a refresh fixes it, or purge the zone |
+| `cargo run -- sync` KV/D1 step fails | wrong `CF_KV_NAMESPACE_ID` / `CF_API_TOKEN` / `CF_D1_DATABASE_ID`, or D1 write limit reached — the CLI pushes via REST, not `wrangler` |
+| VLC "scheme does not have a registered handler" | `setup-vlc-scheme.sh` not run (or not re-run after a change), or the browser blocked the scheme |
+| VLC says it cannot open the stream | the URL was not percent-encoded (the browser ate the `:` after `vlc://`), or the copied URL expired |
+| 4K stalls in IINA/VLC every few seconds | HF's US CDN caps at ~2.1 MB/s from India; the bitrate exceeds it (see "Streaming performance"). Use the 1080p version, raise IINA's network buffer, or move the file to R2 |
+| `d1: too many writes` / `too many reads` | a bulk publish or background provider sync — the CLI publishes incrementally; avoid `--force` republishes |
+| `hf buckets rm` / upload `PermissionError` | a runner/user cannot see the file; check the token's write scope and the path |
+| The site deploy succeeded but the site is old | the deploy step did not run (path filter) → check `deploy.yml` ran the "Deploy the public site" job; otherwise scp/rsync manually |
+| `tenbit-web.service` is not running | `sudo systemctl status tenbit-web.service`; the site needs `/opt/tenbit/web/{server.js,dist}` and `HF_TOKEN` in `/opt/tenbit/.env` |
+| FreeMilk page shows an empty library | `HF_TOKEN` not entered, or `STATE_REFRESH_SECONDS=0` with an empty `/app/data` → check the container logs |
+| Sync created an empty `overrides.json` | sync ran from the wrong directory (`/home/ubuntu` instead of `/opt/tenbit`) → delete the bad copy from the bucket and re-sync from `/opt/tenbit` |
+| Trailers fail with "Sign in to confirm you're not a bot" | YouTube checks datacenter IPs → Cookies modal / `youtube-cookies.txt`, and `deno` must be installed |
+| Trailer fetch fails `ModuleNotFoundError: huggingface_hub` | the `hf` CLI was installed with `pip install --user`, invisible to the root service → install it system-wide |
+| Remote Ingest says `GITHUB_TOKEN not configured` | enter a GitHub token in the Remote Ingest modal (or set `GITHUB_TOKEN` in `/opt/tenbit/.env`) — it needs Actions write on this repo |
+| Remote Ingest dispatched but never starts | the token lacks Actions write, or the repo's Actions are disabled → check the run on GitHub |
+
+## Streaming performance (HF CDN throughput — measured 2026-08-17)
+
+HF bucket storage serves byte-ranges from `us.aws.cdn.hf.co` (US AWS,
+Xet-backed — see the `xet-reconstruction-info` response header). From India
+that leg caps at **~2.1 MB/s (~16 Mbps) per connection**, verified from the
+Mac AND the Oracle VPS, direct and proxied, fresh and persistent connections,
+parallel or not.
+
+The 302 to HF's CDN is NOT the bottleneck (a proxy measured *slower* than the
+direct redirect). The HMAC signing, the rate limits and the single `HEAD` that
+resolves each file's CDN URL (cached 15 min) are all confirmed non-causes.
+
+Practical consequence: movies with bitrate **≤ ~15 Mbps stream smoothly**
+(most 1080p, plus efficient 4K encodes like Endgame 6.0, Oppenheimer 7.3, Dune
+9.9, #Home 8.8). Movies above ~16 Mbps **stutter in IINA/VLC** — Prestige 28.7,
+Eyes Wide Shut 25.4, Wolf of Wall Street 23.2, Interstellar 19.8, and similar
+high-bitrate 4K. Check the bitrate on the details page (and the Playback
+suitability card) before streaming high-bitrate 4K.
+
+Mitigations (in order): 1) pick the 1080p / lower-bitrate version in the
+quality selector for multi-version movies; 2) raise IINA's network buffer for
+borderline titles (15–19 Mbps); 3) re-test HF throughput occasionally — it may
+recover if HF's CDN routing changes. The durable fix, if wanted later, is
+moving high-bitrate 4K to Cloudflare **R2** (~$0.015/GB/mo, same network as
+the worker, no egress fees) or generating ~8 Mbps streaming encodes on HF.
+
+## Privacy hardening (identity protection)
+
+The public site (`tenbit.thegt.dpdns.org`, or the FreeMilk host) is the only
+public-facing surface. What is done and what remains:
+
+**Done:**
+- **Off the name-bearing URL** — the Worker's `workers.dev` subdomain (which
+  carried the owner's real name) is disabled (`workers_dev = false`), and the
+  live site is the VPS Node server on `tenbit.thegt.dpdns.org`.
+- **Self-hosted fonts** — Inter + Playfair Display woff2 files live in
+  `apps/tenbit-web/public/fonts/` (`@font-face` in `src/index.css`). No Google
+  Fonts request per visitor (previously every page load sent the site's URL to
+  Google as a Referer).
+- **No-referrer everywhere** — `<meta name="referrer" content="no-referrer">`
+  in `index.html`, plus `Referrer-Policy: no-referrer` + `X-Content-Type-Options:
+  nosniff` headers on every response (API JSON, SPA HTML, assets), in
+  `server.js`, the Worker and `public/_headers`.
+- **CSP** — `public/_headers` and the Worker send the strict policy:
+  `default-src 'self'; script-src 'self'
+  'sha256-kvRSfuK2re7aQpf1DGtuDbCleWiSdrATMAoyJJ3XqHs='; style-src 'self'
+  'unsafe-inline'; img-src 'self' data: blob: https://content.st
+  https://*.content.st; font-src 'self'; media-src 'self' blob:; frame-src
+  'self' https://vidara.to https://*.vidara.to https://content.st
+  https://*.content.st https://vidmoly.me https://*.vidmoly.me https://vidmoly.biz
+  https://*.vidmoly.biz blob:;
+  connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';
+  frame-ancestors 'none'`, with `X-Frame-Options: DENY`. The theme pre-paint
+  snippet is inlined in `index.html`; its exact SHA-256 is allowlisted in
+  `script-src`, so the CSP stays strict.
+  **Known divergence:** the live `server.js` still sends a looser policy
+  (`script-src 'self' 'unsafe-inline'`, `img-src`/`media-src`/`connect-src`
+  allow `https:`, `X-Frame-Options: SAMEORIGIN`) — tighten it to the strict
+  policy (and the hash) when the inline snippet is verified against it; it is
+  the one remaining privacy gap on the live site.
+- **Signed stream URLs** — when `STREAM_SIGNING_SECRET` is set, every
+  `/api/dl` + `/api/stream` request must carry `expires` + `sig`, where
+  `sig = HMAC-SHA256(secret, "<bucket path>:<expires>")`. The frontend mints
+  URLs via `GET /api/stream-url` (per-file, 24h expiry — shared links expire
+  and can't be repurposed for other files); the CLI signs provider
+  remote-upload URLs with the same message format; trailer URLs are signed by
+  the Worker in `handleTrailerResolve`. Unsigned/tampered/expired → 403. If the
+  secret is unset anywhere, signing is simply disabled there (backwards
+  compatible). Keep the secret in sync in: `wrangler.toml [vars]`, VPS
+  `/opt/tenbit/.env`, `run-mac.sh` (plist env) and FreeMilk (API key).
+  **If you rotate it, update all four.**
+- **Per-IP rate limits** (in-memory, best-effort): the Worker throttles
+  `/api/stream-url` minting at 30/min and stream endpoints at 60/min; the VPS
+  site applies 300/min to its API and exempts media redirects (a player makes
+  many range requests). Counters are per-process/isolate, so this throttles
+  single-process bursts but is not a hard fleet-wide limit — the HMAC signature
+  gate is the real protection.
+- **TMDb host stripped from API JSON** — `tmdbPosterUrl`/`tmdbBackdropUrl`
+  (and full-URL `poster`/`backdrop` overrides) are rewritten to bare `/t/p/...`
+  paths, so `image.tmdb.org` never appears in API responses. The frontend
+  routes those through `/api/tmdb-image/` (which accepts full URLs, bare
+  `t/p/...` paths, and bare filenames).
+- **Media/posters/trailers do not expose HF** — the browser reaches
+  `tenbit.thegt.dpdns.org` and `us.aws.cdn.hf.co` (the 302 for media) only;
+  the bucket name and file list never appear in API JSON. Stream responses
+  carry only whitelisted headers (no backend headers), and error messages don't
+  include the bucket name.
+- No emails / account names / identifying meta in the page source (verified).
+
+**Remaining (user's choice — see conversation):**
+- `tenbit.thegt.dpdns.org` is on the same Cloudflare account as the admin
+  panel (`panel.thegt.dpdns.org` / `admin.thegt.dpdns.org` on the
+  `thegt.dpdns.org` zone) — an investigator who finds the public site could
+  connect the two via the account and reach the admin panel (which ends at a
+  Google login). "tenbit" is also the product name (not a personal identifier),
+  which is the point of this domain. A fully neutral domain (WHOIS privacy,
+  separate account) would be the ultimate step if this ever matters.
+- `panel.thegt.dpdns.org` / `admin.thegt.dpdns.org` / `micro.thegt.dpdns.org`
+  hostnames contain the username "thegt" (left as-is for now).
+- `HF_TOKEN`/`TMDB_API_KEY` are `[vars]` in `wrangler.toml` (server-side only,
+  not client-visible; could move to `[secrets]` for account hygiene). The VPS
+  `.env` holds them in plain text, root-readable.

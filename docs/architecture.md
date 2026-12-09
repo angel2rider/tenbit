@@ -1,189 +1,289 @@
 # Architecture
 
-## The apps
+## The repository
 
 ```
 tenbit/
 ├── apps/
-│   ├── tenbit-cli/          # Rust CLI — the brain (sync, serve, analyze, trailers)
+│   ├── tenbit-cli/              # Rust CLI — the brain (ingest, admin server, providers)
 │   │   ├── src/
-│   │   │   ├── main.rs      # command dispatch: sync/validate/doctor/trailers/serve/analyze
-│   │   │   ├── scanner.rs   # bucket scan + media probing + TMDb enrich + manifest gen
-│   │   │   ├── hf.rs        # Hugging Face bucket API client (tree listing, resolve URLs)
-│   │   │   ├── tmdb.rs      # TMDb search/details client + smart matching
-│   │   │   ├── manifest.rs  # manifest types (movies, versions, audio/subtitle tracks)
-│   │   │   ├── overrides.rs # overrides.json read/apply (manual corrections win)
-│   │   │   ├── server.rs    # the admin panel HTTP server (port 8788) + /api/analyze
-│   │   │   ├── analyze.rs   # filename analyzer: rules + bitrate heuristics + Gemini AI
-│   │   │   ├── vidmoly.rs   # Vidmoly remote-upload integration
-│   │   │   ├── d1.rs        # Cloudflare D1 publishing (upserts manifest + vidmoly rows)
-│   │   │   ├── state_backup.rs # state redundancy: pull/push overrides+vidmoly to the bucket, git backup of all three state files
-│   │   │   └── probe.rs     # ffprobe-over-HTTP media probing
-│   ├── tenbit-web/          # Cloudflare Worker + React (the public site)
-│   │   ├── worker/index.ts  # the Worker: API routes, media proxy, D1/KV reads, vidmoly
-│   │   ├── migrations/      # D1 SQL migrations (0001_init.sql = catalog schema)
-│   │   └── src/             # React SPA (home, movie details, dark/light themes)
-│   └── tenbit-admin/        # React admin panel, built to dist/ and served by tenbit serve
+│   │   │   ├── main.rs          # clap dispatch for every command, .env loading
+│   │   │   ├── scanner.rs       # bucket scan, probes, TMDb enrich, movies + shows, manifest
+│   │   │   ├── hf.rs            # HF bucket API (tree listing, download/upload, trailer + show discovery, slugify)
+│   │   │   ├── tmdb.rs          # TMDb client (movie + TV search/details) and smart matching
+│   │   │   ├── manifest.rs      # manifest types, validate, inspect
+│   │   │   ├── overrides.rs     # overrides.json read/apply (manual corrections win)
+│   │   │   ├── server.rs        # admin panel: axum API (:8788) + embedded React UI
+│   │   │   ├── analyze.rs       # filename analyzer: rules + bitrate heuristics + Gemini AI
+│   │   │   ├── vidara.rs        # Vidara provider (remote add, status, linking, embeds)
+│   │   │   ├── contentst.rs     # content.st provider (same shape, GET-only API)
+│   │   │   ├── vidmoly.rs       # legacy Vidmoly provider + resolution_tier
+│   │   │   ├── matcher.rs       # shared provider matching (tokens, tiers, pick_upload_stream)
+│   │   │   ├── d1.rs            # publish manifest + provider rows + FTS to D1 (by fingerprint)
+│   │   │   ├── state_backup.rs   # six state files: bucket pull/push + git backup
+│   │   │   ├── probe.rs         # ffprobe over HTTP ranges, width-first resolution_tier
+│   │   │   ├── subtitles.rs     # Vidara WebVTT → bucket, subtitles.json
+│   │   │   ├── trailer.rs       # yt-dlp + hf CLI trailer fetch (1080p mp4)
+│   │   │   ├── remover.rs       # delete a movie/show: bucket files, state, D1
+│   │   │   ├── log.rs           # live console log (seq-numbered lines for /api/logs)
+│   │   │   └── utils.rs         # small shared helpers
+│   ├── tenbit-web/              # the public site: React SPA + Node server + legacy Worker
+│   │   ├── server.js            # the LIVE site (zero deps, Node, :8787)
+│   │   ├── worker/index.ts      # legacy Cloudflare Worker (same API, D1 + KV)
+│   │   ├── src/                 # React SPA (home, movie, show, speedtest)
+│   │   ├── migrations/          # D1 schema (0001 catalog → 0006 content rating)
+│   │   ├── public/              # _headers (CSP), fonts, robots.txt
+│   │   └── wrangler.toml        # Worker bindings + vars (legacy deploy)
+│   ├── tenbit-admin/            # React admin panel → dist/, embedded into the CLI
+│   │   └── src/components/      # Dashboard, Movies, Vidara, content.st, Subtitles, Analyze, editors, modals
+│   └── shared/types/            # shared TypeScript types (site + admin)
 │
-├── docs/                    # this documentation
-├── run-mac.sh               # launchd-managed start/stop/restart of the admin panel (Mac)
-├── sync.sh                  # one-shot CLI sync with hardcoded credentials
-├── download-trailers.sh     # yt-dlp + ffmpeg trailer pipeline (run on a VPS)
-└── shared/types/            # shared TS types used by web + admin
+├── scripts/
+│   ├── serve-web.mjs            # FreeMilk entrypoint: pull state, run server.js, refresh on a timer
+│   ├── remote_ingest.py         # aria2c + streaming unzip ingest (GitHub runner)
+│   ├── subtitles_extract.py     # embedded subtitle extraction (ingest runner)
+│   ├── remux_stream.py          # ffmpeg remux (repair corrupted audio)
+│   ├── benchmark_runner.py      # runner bandwidth benchmark
+│   └── benchmark_summary.py     # benchmark leaderboard
+│
+├── .github/workflows/           # deploy, remote-ingest, subtitles-sync, remux-media,
+│                                # fetch-trailer, nightly-sync, runner-benchmark
+├── docs/                        # this documentation
+├── shared/types/                # TS types reused by the apps
+├── run-mac.sh                   # launchd-managed admin panel (Mac)
+├── sync.sh                      # one-shot CLI sync with hardcoded credentials
+├── download-trailers.sh         # yt-dlp + ffmpeg batch trailer pipeline
+├── setup-vlc-scheme.sh          # registers the `vlc://` URL scheme handler (macOS)
+├── Dockerfile                   # FreeMilk server app (build SPA, run server.js)
+└── state/                       # git backup of the state files (manifest.json tracked)
 ```
 
-## Data flow: ingest
+## Data flow: ingest (`tenbit sync`)
 
-1. `tenbit sync` lists the HF bucket tree (`/api/buckets/.../tree?recursive=1`).
-2. Movie **folders** are grouped by folder name; files inside are classified
-   (video, poster, nfo, trailer, subtitle).
+1. `state_backup::pull_state_from_bucket` pulls the freshest `overrides.json`,
+   `vidara.json`, `contentst.json`, `vidmoly.json` and `subtitles.json` — a
+   machine that has not synced in a while starts from the shared state, never
+   from stale local edits.
+2. `tenbit sync` lists the HF bucket tree (`/api/buckets/.../tree?recursive=1`,
+   paginated). Movie **folders** are grouped by folder name; files inside are
+   classified (video, poster, nfo, trailer, subtitle). TV **show folders** are
+   discovered separately (`hf::discover_tv_shows`) and grouped into seasons and
+   episodes.
 3. Each video file is **probed without downloading**: ffprobe reads remote media
-   over HTTP range requests (only headers + index at the start of the file).
-   Probes are cached so unchanged movies are never re-probed.
-4. Movies are **enriched with TMDb**: the filename is parsed (title/year), TMDb is
-   searched, and the best match's poster/backdrop/overview/rating/genres are stored.
-   `overrides.json` corrections are applied afterwards and always win.
-5. **Multiple versions** (different qualities of the same movie, e.g. 1080p + 4K)
-   are merged into one movie entry with a `versions` array when they share a
-   TMDb id **or** the same title + year (title fallback — covers duplicates that
-   never matched TMDb). The merge pipeline is shared between sync and the admin
-   publish path (`apply_merges_and_overrides`), so a TMDb re-match in the admin
-   panel merges instantly, without a sync. Same-titled movies matched to
-   different TMDb entries are never merged by title.
-5b. **Gemini smart-match:** when TMDb's rules-based search finds nothing,
-   Gemini (`GEMINI_API_KEY`) identifies the movie from the raw filename and
-   the search is retried with the canonical title (`analyze::gemini_identify_movie`).
-6. The manifest is written to `manifest.json` locally and **published to Cloudflare**
-   via REST (CF_API_TOKEN): the full JSON goes to KV (key `manifest`, a cache) and
-   the rows are upserted into **D1** (the source of truth) — movies, versions,
-   audio/subtitle tracks, plus `meta` counters. Vidmoly state is mirrored the same
-   way (KV key `vidmoly` + `vidmoly_links` rows).
-7. Trailers: the CLI reads the bucket's `trailers/` folder, matches trailer files to
-   movies by slug/name, and writes the `trailer` field into the manifest.
+   over HTTP range requests (headers + index only). Probes are cached, so
+   unchanged files are never re-probed; `--force` re-probes everything.
+4. Movies are **enriched with TMDb**: the filename is parsed (title/year),
+   TMDb is searched, and the best match's poster/backdrop/overview/rating/
+   genres/content rating are stored. `overrides.json` is applied afterwards and
+   always wins.
+5. **Multiple versions** (1080p + 4K of the same movie) are merged into one
+   entry with a `versions` array when they share a TMDb id **or** the same
+   title + year (the title fallback covers duplicates that never matched).
+   Same-titled movies matched to *different* TMDb entries are never merged by
+   title. The merge pipeline is shared by sync and the admin publish path
+   (`apply_merges_and_overrides`), so a TMDb re-match merges instantly.
+6. **Gemini smart-match** (`analyze::gemini_identify_movie`): when TMDb's
+   rules-based search finds nothing, Gemini (`GEMINI_API_KEY`) identifies the
+   movie from the raw filename and TMDb is retried with the canonical title.
+   Non-fatal: no key or a failed call leaves the movie unmatched.
+7. Trailers: the bucket's `trailers/` folder is matched to movies by slug, and
+   a matched trailer becomes the movie's `trailer` field. Subtitles live under
+   `subtitles/` and are tracked in `subtitles.json` by `subtitles.rs`.
+8. The manifest is written to `manifest.json` and published: first to **D1**
+   (`d1.rs`, movies/versions/tracks/shows + `movies_fts` + a `meta` row) and
+   to **KV** (`manifest` — the cache), then to the bucket
+   (`state_backup::push_state_to_bucket`), then git (`state/`).
+9. Provider state is refreshed by `vidara sync` / `contentst sync` (statuses,
+   auto-linking), never per tick — those APIs have quotas.
 
-## Data flow: serve (the site)
+## Data flow: serve (the live site)
 
-The live site is `server.js` on the VPS (port 8787, behind the cloudflared
-tunnel at `tenbit.thegt.dpdns.org`): the same built SPA and API, served from
-the five state files in `/opt/tenbit`. It is published a second time through
-FreeMilk as a server app (root `Dockerfile` + `scripts/serve-web.mjs`). The
-Cloudflare Worker (`worker/index.ts`) carries the same API as the older edge
-deployment; **media no longer flows through it** (see the stream row below).
+`server.js` on the VPS (port `8787`, behind cloudflared at
+`tenbit.thegt.dpdns.org`) serves the built SPA and the whole read API from the
+six JSON files in `/opt/tenbit` (or `DATA_DIR`). It has **no D1 and no KV**: its
+catalog is the files, reloaded every 30 s (`loadCatalog` cache).
 
-**Manifest/vidmoly reads are D1-first** (`fetchManifestFromD1` reassembles the exact
-manifest JSON shape from the relational rows — verified byte-identical to the KV
-copy). D1 is strongly consistent, so an admin edit appears on the live site
-instantly, with no KV propagation lag. KV remains as a cache fallback, then the HF
-bucket as a last resort.
-
-**Publish is incremental:** every movie row stores a `fingerprint` (hash of its
-serialized JSON). `push_manifest_to_d1` fetches the existing fingerprints, skips
-unchanged movies, rewrites only changed/new ones (in the same per-movie
-transaction as their search-index rows), and deletes movies that left the catalog
-— an admin edit rewrites one movie, not the whole catalog (verified: republish
-logs `0 changed, 54 skipped`).
-
-| Route | Purpose |
+| Route (site) | Purpose |
 |---|---|
-| `/api/manifest` | raw manifest (D1 → KV → bucket) |
-| `/api/library` | **compact catalog** for the public UI (~45 KB vs ~5 MB full manifest): cards/hero fields only. The Worker also embeds this JSON in the HTML shell (`#__TENBIT_LIBRARY__`) so React's first render needs no API round trip. Detail pages use the full per-title routes. |
-| `/api/movies` | movies list (with versions merged, badges, trailer info) |
-| `/api/movies/:path` | single movie detail |
-| `/api/search?q=` | **FTS5 full-text search** over titles/genres (D1 `movies_fts`), falls back to in-memory filter |
-| `/api/trailer/:slug` | proxy the movie's trailer video (Range-aware) |
-| `/api/vidmoly` | cached Vidmoly status/embed map for movies |
-| `/api/stream/:path`, `/api/dl/:path` | **media redirect** — answers `302` to a presigned HF CDN URL (`us.aws.cdn.hf.co`, resolved with one `HEAD`, cached 15 min), so the player streams straight from HF and nothing is proxied. When `STREAM_SIGNING_SECRET` is set, every request must carry `expires` + `sig` (HMAC-SHA256 over `<path>:<expires>`) — 403 otherwise; per-IP in-memory rate limit (60/min) as a soft second layer. |
-| `/api/stream-url?movie=&version=` | mints a **signed, per-file** `/api/dl` URL (24h expiry) for copy/open/playlist/WebPlayer. Rate-limited (30/min/IP) because it can mint valid URLs. |
-| `/api/poster/:path`, `/api/backdrop/:path`, `/api/tmdb-image/:path` | image proxies (posters/backdrops, incl. TMDb image CDN), cached in Cloudflare's edge cache via `caches.default` with long-lived `Cache-Control` |
+| `/` and SPA paths | the React app (`/movie/:id`, `/show/:id`, `/speedtest`) |
+| `GET /api/manifest` | the whole manifest |
+| `GET /api/library` | **compact catalog** (cards/hero fields only, ~68 KB) — what the UI fetches first |
+| `GET /api/movies`, `/api/movies/:id` | movies list / detail |
+| `GET /api/shows`, `/api/shows/:id`, `/api/shows/:id/season/:n` | TV shows, seasons, episodes |
+| `GET /api/search?q=` | title/genre search (in-memory filter on the VPS) |
+| `GET /api/vidmoly`, `/api/vidara`, `/api/contentst` | per-movie provider state (files) |
+| `GET /api/stream-url?movie=&version=` (`?episode=`, `?stream=`) | mint a signed `/api/dl` URL |
+| `GET /api/stream/:slug`, `/api/dl/:slug` | **302** to a presigned HF CDN URL (`us.aws.cdn.hf.co`) — media never touches the VPS |
+| `GET /api/poster/*`, `/api/backdrop/*` | image relay (bucket, or a 302 for TMDb paths) |
+| `GET /api/tmdb-image/*` | TMDb image relay |
+| `GET /api/subtitles/*` | WebVTT from `/opt/tenbit/subtitles` or the bucket |
+| `GET /api/trailer/:slug` | trailer video (Range-aware relay) |
+| `GET /api/speedtest?size=` | 64 KB `probe` ping or 1/2/5/10 MB download for the site's speed test |
 
-The browser sees `tenbit.thegt.dpdns.org` (the VPS `server.js` through the
-tunnel) or a published FreeMilk host. It *does* reach `us.aws.cdn.hf.co` for
-media — `/api/dl/...` redirects there with a presigned URL — but the bucket
-name, the file list and TMDb's host never appear in API JSON. The Worker's own
-route lives on the `tenbit.dpdns.org` zone; `workers_dev` is disabled so the
-name-bearing `*.workers.dev` URL no longer serves.
+The API is **read-only**: `GET`/`HEAD` only (`OPTIONS` for CORS preflight),
+`405` for anything else, and rate-limited per IP (300/min; media redirects are
+excluded). `/api/dl` requires the HMAC signature when `STREAM_SIGNING_SECRET` is
+set (`expires` + `sig`, HMAC-SHA256 over `<path>:<expires>`); `/api/stream-url`
+is the mint (a signed link can be shared, expires, and cannot be repurposed).
 
-`server.js` mirrors the Worker's routes except `/api/library` (so the UI falls
-back to `/api/movies` + `/api/shows`), the catalog embed in the HTML shell and
-the D1 reads — it answers everything from the six state files, and its images
-are redirected or relayed from the bucket.
+**Publish is observable in 30 s.** The CLI pushes the six state files to the
+bucket after every sync and every admin publish, and the site's `loadCatalog`
+cache expires after 30 s, so an admin edit appears on the VPS site within half a
+minute without a redeploy.
 
-## Data flow: admin panel
+**FreeMilk is a second front door**: the root `Dockerfile` builds `dist/` and
+`scripts/serve-web.mjs` pulls the six files from the bucket at boot and every
+`STATE_REFRESH_SECONDS` (default 300; `0` pins the catalog to boot), then starts
+`server.js`. The container carries no state.
 
-`tenbit serve` (port 8788) is a single Rust binary serving both the API and the
-built `tenbit-admin` UI. It:
+**The Cloudflare Worker is legacy.** `worker/index.ts` carries the same API
+(plus an HTML shell with the compact catalog embedded, and D1/KV reads) and is
+deployed manually (`npm run deploy`). It is **not** the live site and it does not
+proxy media for the live site; it still proxies `/api/dl` with Range for its own
+host when it is used. Nothing in the deploy pipeline ships it.
 
-- runs `sync`/`validate`/`doctor`/`trailers`/`inspect` as child processes and streams
-  their output to a live console (`/api/logs` polling),
-- applies metadata corrections → `overrides.json`,
-- re-matches movies to the correct TMDb id,
-- assigns trailers from the bucket,
-- manages Vidmoly remote uploads + auto-linking (`/api/vidmoly/*`),
-- exposes `/api/analyze` (POST filename + optional size/duration) for the
-  **filename analyzer** tab.
+## Data flow: the admin panel (`tenbit serve`, :8788)
 
-Auth is `Authorization: Bearer TENBIT_ADMIN_TOKEN`. On the VPS it's additionally
-behind a Cloudflare Tunnel; Google OAuth is wired for the public hostname.
+`tenbit serve` is one Rust binary (axum) serving the API and the **embedded**
+React admin UI (`rust-embed` from `apps/tenbit-admin/dist` at compile time). The
+build order matters: build the admin UI **before** cargo, or the binary is built
+without it.
+
+**Views** (`#/…` hash router): Dashboard, Library (movies + shows), Vidara,
+content.st, Subtitles, Analyze, movie editor (`#/editor/<id>`), show editor
+(`#/show-editor/<id>`). The top bar adds **Remote Ingest** (dispatch a GitHub
+Actions ingest, with live progress), **Cookies** (YouTube cookies for yt-dlp),
+and the current run.
+
+**API** (under `/api`, bearer token when `TENBIT_ADMIN_TOKEN` is set, Google
+OAuth on the public hostname; every response `Cache-Control: no-store`):
+
+| Group | Routes |
+|---|---|
+| health / console | `GET /status`, `GET /logs?after=N`, `GET /commands`, `POST /run` |
+| auth (public) | `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` |
+| library | `GET /movies`, `GET /movies/{*id}`, `PUT /movies/{*id}`, `DELETE /movies/{*id}`, `POST /movies/{*id}/split`, `POST /movies/{*id}/versions`, `GET /shows`, `GET /shows/{*id}`, `PUT /shows/{*id}`, `DELETE /shows/{*id}` |
+| TMDb | `GET /tmdb/search`, `GET /tmdb/search-tv`, `POST /tmdb/rematch`, `POST /tmdb/rematch-tv` |
+| analyze / trailers | `POST /analyze`, `GET /trailers`, `POST /trailers/assign` |
+| publish | `POST /publish` (synchronous rebuild + D1/KV publish) |
+| providers | `/vidara/*`, `/contentst/*`, `/vidmoly/*` — `summary`, `upload`, `bulk-upload`, `refresh`, `mark-ready`, `link`, `unlink`, `remove-failed` (Vidmoly: `prune-failed`) |
+| subtitles | `GET /subtitles/overview`, `GET /subtitles/progress`, `POST /subtitles/sync` |
+| GitHub Actions | `POST /actions/dispatch-ingest`, `POST /actions/dispatch-subtitles`, `GET /actions/runs`, `GET /actions/runs/{id}/jobs`, `POST /actions/runs/{id}/cancel`, `GET /actions/runs/{id}/logs`, `GET /actions/ingest-progress`, `POST /actions/probe-url` (alias `/ingest/probe-url`) |
+| cookies | `GET/POST /cookies/youtube` |
+
+The panel runs `sync`/`validate`/`doctor`/`trailers`/`trailer-fetch` as child
+processes and streams their output to a live console. Every metadata edit writes
+`overrides.json`, rebuilds the manifest with overrides applied (same merge
+pipeline), publishes D1 + KV in the background, pushes the state files to the
+bucket and commits `state/`. The GitHub Actions and cookies routes need a
+GitHub token: the panel sends `x-github-token` (entered in the UI, kept in
+`localStorage`), the server falls back to `GITHUB_TOKEN` in its environment.
+
+## Encode providers (in-browser playback)
+
+Three providers can hold an encode of a version, tried in this order by the
+player: **Vidara** (`Server 1`), **content.st** (`Server 2`), legacy **Vidmoly**
+(`Server 3`). The CLI's provider commands share one shape
+(`status`, `sync [--force]`, `upload <movie>`, `link <movie> <code>`,
+`unlink <movie>`, `publish`, `mark-ready [<movie>]`, `queue`, `remove-failed`;
+Vidmoly has `prune-failed` instead of `remove-failed`).
+
+| | Vidara (`vidara.to`) | content.st | Vidmoly (legacy) |
+|---|---|---|---|
+| API | GET with `api_key` | **GET only** (`?key=`) | keyed API |
+| Upload | `upload/url` → file code | `upload/url?url=` → file code at once | remote add |
+| Status | file list/info → processing/ready | `file/info` → processing/ready | list → processing/ready |
+| Delete | — | **none** | — |
+| Subtitles | **yes** (WebVTT via API) | **none** | — |
+| Embed | `/e/<code>` | `/e/<code>` | `/embed-<code>.html` |
+| Limits | 15 GB/file | 15 GB/file, no storage limit | 50 requests/day |
+
+Rules that apply to all three (details in [operations.md](operations.md)):
+
+- **Upload the smallest version** (`matcher::pick_upload_stream`): a host
+  re-encodes to 720p anyway, so a 4K remux is waste and often fails the size
+  cap.
+- **Never link a file to a higher-resolution slot** (`tier_allows_link`): 1080p
+  encodes can never fill a 4K slot. Matching is resolution-aware and considers
+  the lowest slot first.
+- **Link by stream path, not filename.** Vidara/content.st title imports
+  themselves (`Import from <host>` or a hash of the source URL); the state files
+  key on the movie's stream path.
+- **Status comes from local state**, never from the API per request; a sync
+  refreshes statuses to respect quotas.
 
 ## Filename analyzer (`analyze.rs`)
 
-A quality guesser for any video filename — used in the admin panel's **Analyze**
-tab and via `tenbit analyze <filename>` in the CLI. Two passes:
+A quality guesser for any video filename — the admin **Analyze** tab and
+`tenbit analyze <filename>` in the CLI. Two passes:
 
-1. **Rules (always, deterministic):**
-   - Resolution tier + exact dimensions from `2160P`/`1080P`/… and `WxH` tokens.
-   - Codec (HEVC / H.264 / AV1 / VP9), HDR flavor (SDR / HDR10 / HDR10+ / Dolby
-     Vision / HLG), bit depth, audio codec + channels (Atmos, TrueHD, DTS-HD MA,
-     EAC3, AC3, AAC…), source (REMUX / BluRay / WEB-DL / WEBRip / HDTV / CAM),
-     container, clean title + year.
-   - **Bitrate estimate** from size ÷ duration (or ~2h assumed runtime) plus a
-     **size-tier sanity check**: it flags when a file's implied bitrate is far
-     above the typical range for its resolution (likely a remux) or far below
-     (likely a soft re-encode).
-   - Composite **quality score (0–100)** → Reference / Premium / High / Good /
-     Fair / Low, plus badges and a confidence figure.
-2. **Gemini AI (optional):** when `GEMINI_API_KEY` is set, the filename + size +
-   duration are sent to Gemini for a structured second opinion. The AI **only
-   fills gaps** — it never overrides a rule-parsed value. Transient errors
-   (429/500/503) fall back silently. Model default `gemini-3.6-flash`, overridable
-   with `GEMINI_MODEL` (Google retires models periodically — see
-   `docs/credentials-and-env.md`).
+1. **Rules (always, deterministic):** resolution tier + exact dimensions from
+   `2160p`/`1080p`/… and `WxH` tokens (width-first, so a 1920×1038 1.85:1 rip
+   is `1080p`); codec (HEVC/H.264/AV1/VP9), HDR flavor (SDR/HDR10/HDR10+/Dolby
+   Vision/HLG), bit depth, audio codec + channels (Atmos, TrueHD, DTS-HD MA,
+   EAC3, AC3, AAC…), source (REMUX/BluRay/WEB-DL/WEBRip/HDTV/CAM), container,
+   clean title + year. A bitrate estimate comes from size ÷ duration (or ~2 h
+   assumed), plus a size-tier sanity check that flags a file far above its
+   resolution's typical bitrate (likely a remux) or far below (likely a soft
+   re-encode). A composite **quality score (0–100)** becomes Reference /
+   Premium / High / Good / Fair / Low, with badges and a confidence figure.
+2. **Gemini (optional):** with `GEMINI_API_KEY`, the filename + size + duration
+   go to Gemini for a structured second opinion (`gemini-3.6-flash` by default,
+   `GEMINI_MODEL` overrides). The AI **only fills gaps** — it never overrides a
+   rule-parsed value — and transient errors (429/500/503) fall back silently.
 
 ## Where each piece runs
 
 | Piece | Production home | Why |
 |---|---|---|
-| tenbit serve (admin) | Oracle VPS `140.245.223.105` (systemd, `tenbit`), also the Mac | always-on, small footprint |
-| tenbit-web worker | Cloudflare edge | global, cheap, proxied media |
-| CLI sync | anywhere with the creds (Mac, VPS, CI) | stateless against the bucket |
+| tenbit serve (admin) | Oracle VPS `140.245.223.105` (systemd `tenbit`), also the Mac (launchd) | always-on, small footprint |
+| the public site (`server.js`) | the same VPS (`tenbit-web.service`, :8787) behind cloudflared; also FreeMilk | zero deps, reads the state files, 302 for media |
+| Cloudflare Worker | Cloudflare edge (manual deploy) | legacy API at the edge; no longer the site |
+| CLI sync / ingest | Mac, VPS, or a GitHub runner | stateless against the bucket |
+| media pipelines | GitHub Actions runners | disk + bandwidth the 1 GB VPS does not have |
 
 ## Versioning & state files
 
 | File | Owner | Purpose |
 |---|---|---|
-| `manifest.json` | CLI (in CWD) | generated catalog; published to KV + D1 |
+| `manifest.json` | CLI (in CWD) | generated catalog; published to D1 + KV |
 | `overrides.json` | CLI / admin panel | manual corrections, always win |
-| **D1 database `tenbit`** | CLI `d1.rs` | **source of truth** — movies/versions/tracks/vidmoly rows + `movies_fts` (search); what the Worker serves |
-| KV key `manifest` | CLI `kv` push | cache (D1 fallback) |
-| KV key `vidmoly` | serve | cached Vidmoly status/embed map |
+| `vidara.json` | `vidara.rs` | Vidara file code + status per stream |
+| `contentst.json` | `contentst.rs` | content.st file code + status per stream |
+| `vidmoly.json` | `vidmoly.rs` | legacy Vidmoly code + status |
+| `subtitles.json` | `subtitles.rs` | WebVTT tracks per stream |
+| **D1 `tenbit`** | `d1.rs` | **the Worker's source of truth** — movies/versions/tracks/shows/provider rows + `movies_fts` |
+| KV `manifest` | CLI | cache (the Worker's fallback) |
+| KV `vidara` / `contentst` / `vidmoly` | CLI publish | provider maps (KV fallback) |
 | `~/.tenbit/logs/serve.log` | launchd | admin panel logs |
 | `apps/tenbit-cli/.probe-cache.json` (if present) | scanner | ffprobe cache to skip re-probing |
 
-### State redundancy (the three copies)
+## State redundancy (the copies)
 
-The catalog *definition* — `manifest.json`, `overrides.json`, `vidmoly.json` —
-kept in three places (`state_backup.rs`):
+The catalog *definition* — the six state files — is kept in **three places**
+(`state_backup.rs`):
 
-1. **Local disk** (CLI working dir on the machine that synced last)
-2. **The HF bucket** — `pull_state_from_bucket` runs before each sync (so a
-   stale machine picks up the freshest overrides/vidmoly state and can't
-   clobber newer edits), `push_state_to_bucket` runs after every sync and
-   every admin publish
-3. **Git** (`<repo>/state/`) — `git_backup` commits + pushes the three files
-   after each sync/publish when `TENBIT_GIT_BACKUP_DIR` is set. Both machines
-   back up: the Mac (via `run-mac.sh`, repo + credentials) and the VPS
-   (`/opt/tenbit-backup` clone, write deploy key). `git_backup` rebases onto
-   the remote first so the two machines' commits never collide
+1. **Local disk** (the working directory of whichever machine synced last:
+   `/opt/tenbit` on the VPS, `apps/tenbit-cli/` on the Mac).
+2. **The HF bucket** — `pull_state_from_bucket` runs before each sync (so a stale
+   machine picks up the freshest state and cannot clobber newer edits);
+   `push_state_to_bucket` runs after every sync and every admin publish.
+3. **Git** (`<repo>/state/`) — `git_backup` commits + pushes the files after
+   each sync/publish when `TENBIT_GIT_BACKUP_DIR` is set. Both machines back
+   up: the Mac (repo + GitHub credentials) and the VPS
+   (`/opt/tenbit-backup`, write deploy key). `git_backup` rebases onto the
+   remote first, so the two machines never collide.
 
-Everything else (D1, KV, the live Worker) is *derived* and rebuildable from
-these three files with one `tenbit sync`.
+**D1 + KV are derived** from those files: any machine runs `tenbit sync` (or
+`tenbit vidara publish` / `tenbit contentst publish`) and both are back.
+
+## Version labels & merging
+
+Version labels (`1080p HDR`, `4K SDR`, …) are recomputed **width-first** from
+the probed resolution on every sync: a 1920×1038 1.85:1 rip is `1080p` (not
+`720p`), a 3840×1608 ultrawide is `4K`. Manual label overrides still win.
+
+Merging: movies merge into one entry when they share a TMDb id **or** the same
+title + year; `noMerge` always wins; two same-titled movies matched to different
+TMDb entries stay separate. `POST /api/publish` (or any admin save) runs the
+same merge pipeline, so a re-match merges without a full sync.
