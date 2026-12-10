@@ -29,7 +29,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-11-22 | performance | Lighthouse pass: compact catalog, edge assets, CSS motion |
 | 2026-12-08 | simplification | Byse removed, content.st added, site published on FreeMilk, player/API/deploy repair |
 | 2026-12-09 | docs | the docs rewritten against the code, with a history |
-| 2026-12-10 | content.st statuses | 12 stale `processing` statuses refreshed; Server 2 was hidden for those movies |
+| 2026-12-10 | content.st statuses | 12 stale statuses refreshed; the other 18 movies queued |
 
 ## 1. The start (2026-08-15)
 
@@ -242,7 +242,19 @@ had finished; only the state was stale.
 `failed`; a `403 Unable to download webpage` import (Premam, Pulp Fiction) is a
 dead duplicate — the films have a working encode — and the host has **no delete
 API**, so those (and a duplicate 1.25 GB Inception and two `sample-5s` test
-files) stay until they are removed in the content.st dashboard.
+files) stay until they are removed in the content.st dashboard. They were
+removed by hand the same day.
+
+**Doing the rest of the catalog:** 18 movies had no content.st encode at all
+(Sarvam Maya, Terrifier 1–3, The Avengers, The Dark Knight, The Dictator, The
+Godfather, The Matrix, The Prestige, The Shawshank Redemption, The Social
+Network, The Terminator, The Truman Show, The Wolf of Wall Street, Thor:
+Ragnarok, Top Gun: Maverick, Vikram). `tenbit contentst queue --limit 10` (run
+twice) queued all 18 — smallest version, ≤15 GB, **0 failed** — the state went
+to 50 ready + 18 uploading and content.st pulled the files. A detached
+10-minute refresher (`/tmp/contentst-refresh.sh` on the VPS) runs
+`contentst sync` until nothing is in flight, then republishes the six state
+files via `/api/publish` so the bucket/FreeMilk see them too.
 
 ## What was removed, and why
 
