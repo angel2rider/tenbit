@@ -290,6 +290,7 @@ files via `/api/publish` so the bucket/FreeMilk see them too.
 | panel asked to log in repeatedly | Google OAuth cookie scoped to the public domain | bearer token locally, Google OAuth on the public host |
 | content.st upload button dead with no message | `CONTENTST_API_KEY` missing on the VPS | the provider summary reports `configured: false`, and the button names the missing key |
 | the content.st panel says `VIDARA_API_KEY unset` while Vidara is configured | `ContentstView` copied Vidara's `envKeyName` | it now says `CONTENTST_API_KEY` |
+| content.st statuses stopped refreshing after the 18 new imports | `file/info` was asked for all 68 codes; content.st caps a batch at 50 and answered `403` (silently ignored) | `sync` now reads statuses from `file/list` first and chunks `file/info` by 50, warning on failure |
 
 ## Known leftovers (a cleanup pass, not a feature)
 

@@ -193,6 +193,10 @@ Rules for all three:
   (`per_page=100`), `GET /api/file/info` (param `file_code`, not `file`),
   `GET /api/upload/url?url=`. `file/delete`, `file/rename`, `upload/sub`
   answer `{"status":404,"msg":"Unknown endpoint"}` — nothing else exists.
+- **`file/info` takes at most 50 codes per call.** A larger batch answers
+  `403 Forbidden`, and repeated failures block the API for a few minutes —
+  `contentst sync` reads statuses from `file/list` first (one call) and only
+  asks `file/info` for codes outside the list, in chunks of 50.
 - Re-importing the same URL answers `{"status":400,"msg":"That link is already
   being imported."}` — wait for the first import, don't queue it twice.
 - The embed's play button opens a pop-under ad (like Vidara's), so the player

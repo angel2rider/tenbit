@@ -317,7 +317,9 @@ impl ContentstClient {
     /// File info in batches of 100 (the API max per call).
     pub async fn file_info(&self, file_codes: &[String]) -> Result<Vec<RawFileItem>> {
         let mut out = Vec::new();
-        for chunk in file_codes.chunks(100) {
+        // content.st accepts at most 50 codes per call; a larger batch answers
+        // `403 Forbidden` and repeated failures block the API for a few minutes.
+        for chunk in file_codes.chunks(50) {
             let joined = chunk.join(",");
             let resp: RawFileInfoResponse = self
                 .get_json("/file/info", &[("file_code", joined.as_str())])
@@ -415,27 +417,55 @@ pub async fn sync(force: bool) -> Result<String> {
         println!("  pruned {} dead/failed content.st entr(y/ies)", pruned_dead);
     }
 
-    // Refresh the status of every tracked entry (processing → ready).
+    // Refresh the status of every tracked entry (uploading/processing → ready).
+    // `file/list` already carries each file's status, so use that first (one
+    // call) and only ask `file/info` for codes outside the list (page 2+).
+    // `file/info` accepts at most 50 codes per call: a larger batch answers
+    // `403 Forbidden`, and repeated failures block the API for a few minutes
+    // — the old 100-code chunks were silently ignored, so statuses went stale.
     let mut refreshed = 0;
-    let tracked_codes: Vec<String> = state.entries.values().map(|e| e.file_code.clone()).collect();
-    for chunk in tracked_codes.chunks(100) {
-        if let Ok(items) = client.file_info(chunk).await {
-            for item in items {
-                let Some(code) = item.file_code.as_deref() else { continue };
-                for entry in state.entries.values_mut() {
-                    if entry.file_code != code {
-                        continue;
-                    }
-                    let new_status = item.status.clone().unwrap_or_else(|| entry.status.clone());
-                    let new_canplay = new_status == status::READY;
-                    if entry.status != new_status || entry.canplay != new_canplay {
-                        entry.status = new_status;
-                        entry.canplay = new_canplay;
-                        entry.checked_at = Some(Utc::now().to_rfc3339());
-                        refreshed += 1;
+    for entry in state.entries.values_mut() {
+        let Some(file) = files_by_code.get(entry.file_code.as_str()) else { continue };
+        let new_status = file.status.clone().unwrap_or_else(|| entry.status.clone());
+        let new_canplay = canplay_for(file);
+        if entry.status != new_status || entry.canplay != new_canplay {
+            entry.status = new_status;
+            entry.canplay = new_canplay;
+            entry.checked_at = Some(Utc::now().to_rfc3339());
+            refreshed += 1;
+        }
+    }
+    let unlisted_codes: Vec<String> = state
+        .entries
+        .values()
+        .filter(|e| !files_by_code.contains_key(e.file_code.as_str()))
+        .map(|e| e.file_code.clone())
+        .collect();
+    for chunk in unlisted_codes.chunks(50) {
+        match client.file_info(chunk).await {
+            Ok(items) => {
+                for item in items {
+                    let Some(code) = item.file_code.as_deref() else { continue };
+                    for entry in state.entries.values_mut() {
+                        if entry.file_code != code {
+                            continue;
+                        }
+                        let new_status = item.status.clone().unwrap_or_else(|| entry.status.clone());
+                        let new_canplay = new_status == status::READY;
+                        if entry.status != new_status || entry.canplay != new_canplay {
+                            entry.status = new_status;
+                            entry.canplay = new_canplay;
+                            entry.checked_at = Some(Utc::now().to_rfc3339());
+                            refreshed += 1;
+                        }
                     }
                 }
             }
+            Err(e) => println!(
+                "  ~ content.st file/info skipped for {} code(s): {}",
+                chunk.len(),
+                e
+            ),
         }
     }
     if refreshed > 0 {
