@@ -1075,7 +1075,7 @@ export function ContentstView() {
     host: 'content.st',
     tagline: '15 GB encodes, fast CDN',
     description: 'In-browser encodes — content.st fetches videos from your worker, transcodes them, and serves a /e/ embed. 15 GB per file, no storage limit.',
-    envKeyName: 'VIDARA_API_KEY',
+    envKeyName: 'CONTENTST_API_KEY',
     accentBadgeColor: 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300',
     api: {
       overview: api.contentst,

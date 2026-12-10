@@ -31,7 +31,6 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-09 | docs | the docs rewritten against the code, with a history |
 | 2026-12-10 | content.st statuses | 12 stale `processing` statuses refreshed; Server 2 was hidden for those movies |
 
-
 ## 1. The start (2026-08-15)
 
 Commit `048d602 Initial commit: TenBit personal movie library stack` set the
@@ -278,6 +277,7 @@ files) stay until they are removed in the content.st dashboard.
 | "Open in VLC" opened a broken path | the browser re-parses `vlc://http://…` as `vlc://http//…` | percent-encode the URL; `setup-vlc-scheme.sh` decodes it (re-run after changes) |
 | panel asked to log in repeatedly | Google OAuth cookie scoped to the public domain | bearer token locally, Google OAuth on the public host |
 | content.st upload button dead with no message | `CONTENTST_API_KEY` missing on the VPS | the provider summary reports `configured: false`, and the button names the missing key |
+| the content.st panel says `VIDARA_API_KEY unset` while Vidara is configured | `ContentstView` copied Vidara's `envKeyName` | it now says `CONTENTST_API_KEY` |
 
 ## Known leftovers (a cleanup pass, not a feature)
 
@@ -292,6 +292,14 @@ it for part of the design:
 - In GitHub: the `BYSE_API_KEY` secret; in `/opt/tenbit/.env`, any Byse key.
 
 None of it is read by the code any more. Remove it when convenient.
+
+**Known gap:** a provider action (`contentst upload` / `link` / `sync`, or the
+panel's 30-min Vidara sync) publishes to KV + D1 but **not to the bucket** — the
+six files reach the bucket only on a full `tenbit sync` or `POST /api/publish`.
+A FreeMilk/local site can therefore lag a provider action until the next publish
+(the VPS site reads its own files and is current). On 2026-12-10 the bucket's
+`contentst.json` still held 1 entry while the VPS had 50 — push the file after a
+provider action, or use the Dashboard's **Republish site**.
 
 ## Where the docs themselves came from
 
