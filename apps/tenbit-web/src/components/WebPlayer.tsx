@@ -369,6 +369,18 @@ export default function WebPlayer({
             className="w-full h-full border-0 relative z-10"
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             allowFullScreen
+            // Ads: content.st's player gates the stream behind 4 smartlink
+            // pop-unders and injects a social bar. A sandbox without
+            // allow-popups / allow-top-navigation blocks those windows and
+            // redirects while the player itself (scripts, same-origin, forms,
+            // presentation) still runs. Only content.st: Vidara's player
+            // answers its 404 page inside a sandbox, so it stays unsandboxed.
+            sandbox={
+              activeSource === 'contentst'
+                ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+                : undefined
+            }
+            referrerPolicy="no-referrer"
             title={title}
           />
         ) : currentStreamUrl && sources.length === 0 ? (

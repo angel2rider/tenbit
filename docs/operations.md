@@ -199,6 +199,23 @@ Rules for all three:
   asks `file/info` for codes outside the list, in chunks of 50.
 - Re-importing the same URL answers `{"status":400,"msg":"That link is already
   being imported."}` — wait for the first import, don't queue it twice.
+- **The embed is an ad gate, not a player.** `contentst`'s page holds no stream
+  address (`pcfg.src: null`, `needCheck: true`): the poster with a play button is
+  a **4-click gate**, each click opening a smartlink pop-under, then `plan.after`
+  injects a social bar. The site's player sandboxes **only** the content.st
+  iframe (`allow-scripts allow-same-origin allow-forms allow-presentation`, no
+  `allow-popups`/`allow-top-navigation`), so the pop-unders and redirects are
+  blocked while the gate still advances (it counts every click whether
+  `window.open` works or not). The in-page social bar/overlay may remain.
+  Vidara's player shows its 404 page inside a sandbox, so it stays unsandboxed.
+- **The gate is bypassable at the API level.** `POST /x/k/<code>` with a clean
+  ad-block result — `{"bc":""}` — answers `{"ok":true,"src":"https://cdn.content.st/_t/<token>/s/<code>/<code>.m3u8"}`;
+  the plan proof (`pd/pk/pe`) isn't required. That m3u8 needs
+  `Referer: https://content.st/` (403 without) and its CORS allows only
+  `https://content.st`, and the `.ts` segments need the same referer — so the
+  direct URL can't be played from the site's origin without a VPS proxy.
+  Logging in to content.st as the uploader (TheGT) is the clean path: the
+  embed then has no ad plan and hands the `src` in the page.
 - The embed's play button opens a pop-under ad (like Vidara's), so the player
   offers it as a second server, never as the only one.
 

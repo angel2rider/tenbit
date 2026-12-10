@@ -30,6 +30,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-08 | simplification | Byse removed, content.st added, site published on FreeMilk, player/API/deploy repair |
 | 2026-12-09 | docs | the docs rewritten against the code, with a history |
 | 2026-12-10 | content.st statuses | 12 stale statuses refreshed; the other 18 movies queued |
+| 2026-12-10 | content.st ads | the embed's 4-click pop-under gate; the player sandboxes content.st only |
 
 ## 1. The start (2026-08-15)
 
@@ -305,6 +306,16 @@ it for part of the design:
 - In GitHub: the `BYSE_API_KEY` secret; in `/opt/tenbit/.env`, any Byse key.
 
 None of it is read by the code any more. Remove it when convenient.
+
+**content.st ads (2026-12-10):** the embed has no stream URL in the page — it is
+a 4-click smartlink gate (`plan.gate.clicks: 4`) plus a social bar, and the
+player's `window.open` pop-unders are what make it unusable. `POST /x/k/<code>`
+with `{"bc":""}` returns the direct m3u8, but it needs `Referer:
+https://content.st/` and allows CORS only for content.st (the `.ts` segments
+too), so a clean player needs a VPS proxy or the uploader's content.st login.
+The player now sandboxes only the content.st iframe (Vidara's player 404s in a
+sandbox) to block the pop-unders/redirects; the gate still advances because it
+counts clicks whether `window.open` works or not.
 
 **Known gap:** a provider action (`contentst upload` / `link` / `sync`, or the
 panel's 30-min Vidara sync) publishes to KV + D1 but **not to the bucket** — the
