@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-11-07T05:55:26.843395042+00:00",
+  "generated_at": "2026-12-10T18:47:30.157350617+00:00",
   "total_movies": 68,
   "total_shows": 9,
   "total_episodes": 682,
@@ -435,6 +435,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/5oaMV2q0qzxkIW2ukU3lldLu5q2.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -607,7 +608,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -759,8 +760,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -1149,6 +1150,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/kIBK5SKwgqIIuRKhhWrJn3XkbPq.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HDR10",
@@ -1238,7 +1240,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -1318,8 +1320,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -1457,8 +1459,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         },
         {
@@ -1626,9 +1628,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "IMAX",
-            "HDR10"
+            "IMAX"
           ]
         },
         {
@@ -2029,6 +2031,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/gNdLJU9TxrpGx4dkZidjys3fyy0.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -2101,9 +2104,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "TrueHD",
-            "HDR10"
+            "TrueHD"
           ]
         },
         {
@@ -2160,7 +2163,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -2852,6 +2855,7 @@
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/gPBldHTnqpgsrnDnSrAlFwE6Q1t.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/uqcM9eRqUyZCJCGDkLozP9TGAHn.jpg",
       "badges": [
+        "1080p",
         "720p",
         "H264"
       ],
@@ -2896,7 +2900,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -3055,6 +3059,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/2C6yyoCStz7jcwjINdJTF5zAbi4.jpg",
       "contentRating": "12",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HEVC"
@@ -3275,7 +3280,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -3337,6 +3342,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/enwc2Acl38mvX33QffmTzDSV89D.jpg",
       "contentRating": "NR",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HEVC"
@@ -3382,7 +3388,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -3563,8 +3569,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -3686,8 +3692,8 @@
           "badges": [
             "4K",
             "Atmos",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -4000,6 +4006,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/aC6wW62V6b0csr5iUnbOjYAqfhg.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "720p",
         "HDR10",
         "HEVC"
@@ -4297,9 +4304,9 @@
             }
           ],
           "badges": [
-            "720p",
-            "HEVC",
-            "HDR10"
+            "1080p",
+            "HDR10",
+            "HEVC"
           ]
         },
         {
@@ -4461,9 +4468,9 @@
             }
           ],
           "badges": [
-            "720p",
-            "HEVC",
-            "HDR10"
+            "1080p",
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -4555,6 +4562,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/c6OLXfKAk5BKeR6broC8pYiCquX.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "720p",
         "DTS",
         "H264"
@@ -4632,7 +4640,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "DTS",
             "H264"
           ]
@@ -4702,6 +4710,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/2vq5GTJOahE03mNYZGxIynlHcWr.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "720p",
         "HEVC"
       ],
@@ -4753,7 +4762,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -4919,6 +4928,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/zuYEvft5fuzBDOeq4ClYpiu9LlO.jpg",
       "contentRating": "PG",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "DTS",
@@ -4965,7 +4975,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -5127,6 +5137,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/5i2QAYnbN5vOZUUolLPYHTb9spe.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "DTS",
@@ -5174,7 +5185,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -5308,6 +5319,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/eKUk4oN4ucwnLJml7wRnjuB9AQH.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -5368,7 +5380,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -5557,6 +5569,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/cClWTo3ftVXvV1sF8vlLuWfnlph.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "DTS",
@@ -5604,7 +5617,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -5782,6 +5795,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/mITJS77BV4TSqdFB5FPGBc7JKXj.jpg",
       "contentRating": "PG",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -5828,7 +5842,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -6059,6 +6073,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/9svsJni0pNROt53QBEj9JqZMuEK.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "DTS",
@@ -6113,7 +6128,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -6254,6 +6269,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/lvOLivVeX3DVVcwfVkxKf0R22D8.jpg",
       "contentRating": "PG",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HEVC"
@@ -6299,7 +6315,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -6509,6 +6525,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/htmYEfH7TQgzsXHCnNXxmoYKQtL.jpg",
       "contentRating": "PG",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HEVC"
@@ -6561,7 +6578,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -6709,6 +6726,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HDR10",
@@ -6756,8 +6774,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         },
         {
@@ -6816,7 +6834,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -7016,9 +7034,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "IMAX",
-            "HDR10"
+            "IMAX"
           ]
         }
       ]
@@ -7252,6 +7270,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/7I6VUdPj6tQECNHdviJkUHD2u89.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HEVC"
@@ -7371,7 +7390,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -7433,6 +7452,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/4i1ofsSpfTuswHXcgPtXbZrSnoe.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "720p",
         "H264"
       ],
@@ -7476,7 +7496,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -7706,6 +7726,7 @@
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/jIsKmkxMzdCZ0Ux1GVSnu8m6Na6.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/kXElm7wt2kAXEVwJqW4cFhP43nW.jpg",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -7752,7 +7773,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -7932,6 +7953,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/w57nxiBIODAYHLRs1xmrCY9zEFe.jpg",
       "contentRating": "NR",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HEVC"
@@ -8028,7 +8050,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -8836,9 +8858,9 @@
           "badges": [
             "4K",
             "Atmos",
-            "HEVC",
+            "Dolby Vision",
             "HDR10",
-            "Dolby Vision"
+            "HEVC"
           ]
         },
         {
@@ -8952,6 +8974,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/a6RkQIOZ6wThQOEDv6lHsfH53hD.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "720p",
         "H264"
       ],
@@ -8980,7 +9003,7 @@
           ],
           "subtitleTracks": [],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -9325,6 +9348,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/61MrK5U4w4MVL1vfwoG12zYPJ8B.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HDR10",
@@ -9514,7 +9538,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -9581,9 +9605,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "TrueHD",
-            "HDR10"
+            "TrueHD"
           ]
         }
       ]
@@ -9717,8 +9741,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         },
         {
@@ -10622,6 +10646,7 @@
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/wfMgsfDrtouYOM6MbrkHtU96Xij.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/d8FBRbCNsAU25YScpKCT3dp46gD.jpg",
       "badges": [
+        "1080p",
         "720p",
         "H264"
       ],
@@ -10665,7 +10690,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -10740,6 +10765,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/suaEOtk1N1sgg2MTM7oZd2cfVp3.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "720p",
         "H264"
       ],
@@ -10797,7 +10823,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -11236,6 +11262,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/naNXYdBzTEb1KwOdi1RbBkM9Zv1.jpg",
       "contentRating": "NR",
       "badges": [
+        "1080p",
         "720p",
         "H264"
       ],
@@ -11294,7 +11321,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -11514,6 +11541,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/bHfGHipZ32Oec94FDJO4mWs3aZ5.jpg",
       "contentRating": "NR",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HDR10",
@@ -11603,8 +11631,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         },
         {
@@ -11654,7 +11682,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -11760,8 +11788,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -11915,9 +11943,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "IMAX",
-            "HDR10"
+            "IMAX"
           ]
         },
         {
@@ -12050,6 +12078,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/jWq20KNbg5txb28tLxJl0yLYuxp.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "720p",
         "DTS",
         "H264"
@@ -12109,7 +12138,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "DTS",
             "H264"
           ]
@@ -12245,8 +12274,8 @@
           ],
           "badges": [
             "1080p",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -12653,6 +12682,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HDR10",
@@ -13047,8 +13077,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         },
         {
@@ -13105,7 +13135,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -13181,6 +13211,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/yaExZh6qE2cfyK3o4kAMEq0mkgy.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "DTS",
@@ -13300,7 +13331,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         }
@@ -13410,6 +13441,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/pNjh59JSxChQktamG3LMp9ZoQzp.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -13506,7 +13538,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         },
@@ -13600,8 +13632,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -13996,6 +14028,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/1PXwh3nJzgRkkYnqfWInJNypeL4.jpg",
       "contentRating": "PG-13",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "H264",
@@ -14381,9 +14414,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "TrueHD",
-            "HDR10"
+            "TrueHD"
           ]
         },
         {
@@ -14426,7 +14459,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "H264"
           ]
         }
@@ -14496,6 +14529,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/ffdqHMWkh1h9MABwIfbfRJhgFW6.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "HDR10",
@@ -14550,7 +14584,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -14827,8 +14861,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -15003,6 +15037,7 @@
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/7Nwnmyzrtd0FkcRyPqmdzTPppQa.jpg",
       "contentRating": "R",
       "badges": [
+        "1080p",
         "4K",
         "720p",
         "DTS",
@@ -15074,7 +15109,7 @@
             }
           ],
           "badges": [
-            "720p",
+            "1080p",
             "HEVC"
           ]
         },
@@ -15164,8 +15199,8 @@
             "4K",
             "DTS",
             "DTS-HD",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -15389,8 +15424,8 @@
           ],
           "badges": [
             "4K",
-            "HEVC",
-            "HDR10"
+            "HDR10",
+            "HEVC"
           ]
         }
       ]
@@ -15943,9 +15978,9 @@
           ],
           "badges": [
             "4K",
+            "HDR10",
             "HEVC",
-            "IMAX",
-            "HDR10"
+            "IMAX"
           ]
         }
       ]
