@@ -550,7 +550,8 @@ guesser with optional Gemini AI). See [admin-panel.md](admin-panel.md).
 | The whole panel dies during a bulk upload | old `pick_upload_stream` recursion (`3e9a253`, fixed in `00abf67`) → deploy the current binary |
 | content.st files sit at 0 bytes | content.st's importer can wedge (or is queued ~25 min). A 3-hour 0-byte import is marked `failed` by `contentst sync`; `contentst remove-failed` then re-queue |
 | content.st titles are `Import from …` / a hash | content.st names imports itself and has no rename API → link/queue by stream path; renamed dashboard files auto-link, others need `contentst link <movie> <code>` |
-| content.st has no player on a movie | the movie has no content.st encode, or `/api/contentst` is missing on the site → `tenbit contentst status`, then check `https://tenbit.thegt.dpdns.org/api/movies/<id>` |
+| A content.st movie has no Server 2 in the player, but the host says `ready` | its status in `contentst.json` is still `processing` (the panel syncs Vidara, not content.st) → `sudo bash -c "cd /opt/tenbit && set -a && . ./.env && set +a && ./tenbit contentst sync"` on the VPS |
+| content.st shows `failed` imports (HTTP 403) | dead duplicate imports — the film has a working encode | ignore them; remove them in the content.st dashboard (no delete API) |
 | Vidara/content.st says "That link is already being imported" | the same source URL is queued twice → wait for it, or `link` the existing code |
 | Vidara upload fails `File too large` | the version is over 15 GB → queue picks the smallest version; `contentst queue --max-size 10` lowers it |
 | `FS: Not video file` on a provider | the filename has `#` or the URL has no extension (slug) → rename in the bucket / use `/api/dl/<real filename>` |

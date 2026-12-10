@@ -58,7 +58,7 @@
 ## 7. Documentation Discipline
 - **Docs change in the same commit as the code.** A new route, env var, provider, workflow or state file is not done until the matching doc says so.
 - Where: `docs/architecture.md` (files, routes, data flow), `docs/operations.md` (commands, troubleshooting), `docs/credentials-and-env.md` (keys, ports, VPS), `docs/admin-panel.md` (panel API), `docs/history.md` (what changed and why), `docs/README.md` (index + golden rules), root `README.md` (the overview).
-- Never let the docs describe a retired shape (the Worker as the live site, three state files, Vidmoly as the only provider, `/api/library` missing): the docs were rewritten on 2026-12-08 to match the code — keep them that way.
+- Never let the docs describe a retired shape (the Worker as the live site, three state files, Vidmoly as the only provider, `/api/library` missing): the docs were rewritten on 2026-12-09 to match the code — keep them that way.
 
 ## 8. The Public Site & FreeMilk
 - The live site is `apps/tenbit-web/server.js` on the VPS (`tenbit-web.service`, port 8787 behind the tunnel), **not** the Cloudflare Worker (legacy, manual deploy).

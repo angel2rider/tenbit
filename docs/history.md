@@ -28,6 +28,9 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-11-06 → 11-07 | ingest robustness | 65 GB runner disk, skip duplicates, permission + provider-URL fixes |
 | 2026-11-22 | performance | Lighthouse pass: compact catalog, edge assets, CSS motion |
 | 2026-12-08 | simplification | Byse removed, content.st added, site published on FreeMilk, player/API/deploy repair |
+| 2026-12-09 | docs | the docs rewritten against the code, with a history |
+| 2026-12-10 | content.st statuses | 12 stale `processing` statuses refreshed; Server 2 was hidden for those movies |
+
 
 ## 1. The start (2026-08-15)
 
@@ -226,6 +229,22 @@ The last day so far, in order:
    marking a still-healthy import stalled before 3 hours, and `35abfad` capped a
    content.st batch at 10 imports.
 
+## 12. content.st statuses catch up (2026-12-10)
+
+The site listed 12 movies with a `processing` content.st entry — including RRR,
+Premalu, KGF 2, Manjummel Boys and Marco — so the player hid **Server 2** for
+them, while the host had every one of those files `ready` (some for a day). The
+state's statuses only change on `tenbit contentst sync`; the panel's background
+sync is **Vidara-only**, and nothing else refreshes them. One `contentst sync`
+(2 API calls) flipped all 12 and the site went to **50/50 playable** — the files
+had finished; only the state was stale.
+
+`contentst sync` also prunes an entry whose file disappeared and any entry left
+`failed`; a `403 Unable to download webpage` import (Premam, Pulp Fiction) is a
+dead duplicate — the films have a working encode — and the host has **no delete
+API**, so those (and a duplicate 1.25 GB Inception and two `sample-5s` test
+files) stay until they are removed in the content.st dashboard.
+
 ## What was removed, and why
 
 | Thing | When | Why |
@@ -276,7 +295,7 @@ None of it is read by the code any more. Remove it when convenient.
 
 ## Where the docs themselves came from
 
-The docs were rewritten on 2026-12-08, after content.st and the Byse removal, to
+The docs were rewritten on 2026-12-09, after content.st and the Byse removal, to
 match the code rather than the code of October: six state files (not three), the
 site as a Node server (not the Worker), `/api/library` on both servers, D1 as the
 Worker's source of truth and the JSON files as the VPS site's, and providers as
