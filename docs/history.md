@@ -29,7 +29,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-11-22 | performance | Lighthouse pass: compact catalog, edge assets, CSS motion |
 | 2026-12-08 | simplification | Byse removed, content.st added, site published on FreeMilk, player/API/deploy repair |
 | 2026-12-09 | docs | the docs rewritten against the code, with a history |
-| 2026-12-10 | content.st statuses | 12 stale statuses refreshed; the other 18 movies queued |
+| 2026-12-10 | content.st statuses | 12 stale statuses refreshed; the other 18 movies queued and finished (68/68) |
 | 2026-12-10 | content.st ads | the embed's 4-click pop-under gate; the player sandboxes content.st only |
 | 2026-12-10 | design sweep | real variable Inter, light mode made legible, badge plates, dead CSS classes |
 
@@ -254,9 +254,12 @@ Network, The Terminator, The Truman Show, The Wolf of Wall Street, Thor:
 Ragnarok, Top Gun: Maverick, Vikram). `tenbit contentst queue --limit 10` (run
 twice) queued all 18 — smallest version, ≤15 GB, **0 failed** — the state went
 to 50 ready + 18 uploading and content.st pulled the files. A detached
-10-minute refresher (`/tmp/contentst-refresh.sh` on the VPS) runs
-`contentst sync` until nothing is in flight, then republishes the six state
-files via `/api/publish` so the bucket/FreeMilk see them too.
+10-minute refresher (`/tmp/contentst-refresh.sh` on the VPS) ran
+`contentst sync` until nothing was in flight, then republished the six state
+files via `/api/publish` so the bucket/FreeMilk saw them too. By 21:32 UTC
+**all 18 were ready — 68 of 68 movies playable on content.st, 0 encoding,
+0 uploading, 0 failed** — and the live site, the bucket and the player (The
+Matrix, one of the last ten) agreed.
 
 ## 13. The design sweep (2026-12-10)
 
