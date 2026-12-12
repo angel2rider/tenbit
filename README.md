@@ -83,6 +83,9 @@ ports, commands, and hard-won gotchas:
 - **Stream redirect** — `/api/dl/...` answers a 302 to a presigned Hugging Face
   CDN URL, so media never flows through the VPS; works in VLC / IINA via copied
   URLs or one click (the `vlc://` / `iina://` scheme handlers).
+- **Direct HF web stream** — "Watch in Browser" plays a clean MP4 from the
+  bucket (content.st's rendition, downloaded on a GitHub runner): no content.st
+  ad gate, pop-unders or social bar; provider embeds stay as fallbacks.
 - **In-browser encodes** — optional Vidara and content.st encodes per version
   (the player picks a server), plus subtitle tracks extracted from Vidara.
 - **Speed test & suitability** — measure the line from the browser and see
@@ -95,7 +98,7 @@ ports, commands, and hard-won gotchas:
   and get a quality guess: resolution, codec, HDR, audio, source, estimated
   bitrate and a quality grade. Rule-based, optionally refined by Gemini AI
   (`GEMINI_API_KEY`).
-- **State you cannot lose** — six JSON state files in three places (disk, the
+- **State you cannot lose** — seven JSON state files in three places (disk, the
   HF bucket, git) plus D1 (source of truth for the Worker site) and KV.
 
 ## License

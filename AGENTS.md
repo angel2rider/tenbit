@@ -49,8 +49,8 @@
 - The updated `subtitles.json` is automatically synced back to `/opt/tenbit/` on the VPS and backed up to the `state-backups` branch.
 - The site serves the tracks at `/api/subtitles/...`; a new subtitle pipeline must keep that route and the state file in sync.
 
-## 6. Four Programs, Six State Files
-- The catalog's definition is **six JSON files**: `manifest.json`, `overrides.json`, `vidara.json`, `contentst.json`, `vidmoly.json`, `subtitles.json`.
+## 6. Four Programs, Seven State Files
+- The catalog's definition is **seven JSON files**: `manifest.json`, `overrides.json`, `vidara.json`, `contentst.json`, `webstreams.json`, `vidmoly.json`, `subtitles.json`.
 - `manifest.json` + `overrides.json` always win; manual corrections survive every sync. Never edit D1, KV or `manifest.json` by hand — change `overrides.json` (or the admin panel) and sync/publish.
 - The files live in three places (local disk, the HF bucket, git `state/`); D1 + KV are derived and rebuilt by `tenbit sync` or `tenbit publish`.
 - The **VPS site** (`server.js`) reads the files; the **Worker** reads D1. Both must keep serving the same catalog — publish to both on every change.
@@ -63,7 +63,7 @@
 ## 8. The Public Site & FreeMilk
 - The live site is `apps/tenbit-web/server.js` on the VPS (`tenbit-web.service`, port 8787 behind the tunnel), **not** the Cloudflare Worker (legacy, manual deploy).
 - The site API is read-only (`GET`/`HEAD`; `POST` → `405`), `no-store` on the admin side, strict CSP/no-referrer, and `/api/dl` must stay a **302** to a presigned HF CDN URL — never proxy media through the VPS.
-- FreeMilk publishes the same site as a server app (root `Dockerfile` + `scripts/serve-web.mjs`); the image carries no state, so the six files are pulled from the bucket at boot. `HF_TOKEN` and `STREAM_SIGNING_SECRET` are registered API keys — never bake them into the image.
+- FreeMilk publishes the same site as a server app (root `Dockerfile` + `scripts/serve-web.mjs`); the image carries no state, so the seven files are pulled from the bucket at boot. `HF_TOKEN` and `STREAM_SIGNING_SECRET` are registered API keys — never bake them into the image.
 - If `STREAM_SIGNING_SECRET` rotates, update `wrangler.toml`, the VPS `.env`, `run-mac.sh` and the FreeMilk key in the same change.
 
 ## 9. Tests & Verification

@@ -104,7 +104,9 @@ export default function MovieDetail() {
   const [trailerNonce, setTrailerNonce] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'contentst' | 'vidmoly' | null>(null);
+  const [webPlayerSource, setWebPlayerSource] = useState<'direct' | 'vidara' | 'contentst' | 'vidmoly' | null>(null);
+  // Signed /api/dl URL of the clean HF web stream (the ad-free MP4).
+  const [webStreamUrl, setWebStreamUrl] = useState<string | null>(null);
   // Signed /api/dl URLs keyed by version ID (copy/open/playlist).
   const [signedStreamUrls, setSignedStreamUrls] = useState<Record<string, string>>({});
   const trailerRef = useRef<HTMLVideoElement>(null);
@@ -206,6 +208,27 @@ export default function MovieDetail() {
       if (!cancelled && url) {
         setSignedStreamUrls((prev) => ({ ...prev, [vId]: url }));
       }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [movie, selectedVersionId, refreshTick]);
+
+  // Resolve the clean HF web stream's signed URL whenever the movie or the
+  // selected version changes. The player then defaults to it (no provider ads).
+  useEffect(() => {
+    if (!movie) return;
+    const version = (selectedVersionId && movie.versions?.find((v) => v.id === selectedVersionId))
+      || (movie.versions && movie.versions[0])
+      || null;
+    const path = version?.webStream?.path || movie.webStream?.path || null;
+    if (!path) {
+      setWebStreamUrl(null);
+      return;
+    }
+    let cancelled = false;
+    fetchSignedStreamUrl(movie.id, version?.id, path).then((url) => {
+      if (!cancelled) setWebStreamUrl(url || null);
     });
     return () => {
       cancelled = true;
@@ -849,9 +872,19 @@ export default function MovieDetail() {
                 const vidaraEmbed = currentVer?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null;
                 const contentstEmbed = currentVer?.contentst?.embed_url ?? movie.contentst?.embed_url ?? null;
                 const vidmolyEmbed = currentVer?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null;
-                const firstSource = vidaraEmbed ? 'vidara' : contentstEmbed ? 'contentst' : vidmolyEmbed ? 'vidmoly' : null;
+                const firstSource = webStreamUrl
+                  ? 'direct'
+                  : vidaraEmbed
+                  ? 'vidara'
+                  : contentstEmbed
+                  ? 'contentst'
+                  : vidmolyEmbed
+                  ? 'vidmoly'
+                  : null;
                 if (!firstSource) return null;
-                const sourceLabel = vidaraEmbed
+                const sourceLabel = webStreamUrl
+                  ? 'Direct HF · no ads'
+                  : vidaraEmbed
                   ? 'Vidara Preview'
                   : contentstEmbed
                   ? 'content.st Preview'
@@ -1196,6 +1229,7 @@ export default function MovieDetail() {
           vidmolyEmbedUrl={selectedVersion?.vidmoly?.embed_url ?? movie.vidmoly?.embed_url ?? null}
           contentstEmbedUrl={selectedVersion?.contentst?.embed_url ?? movie.contentst?.embed_url ?? null}
           vidaraEmbedUrl={selectedVersion?.vidara?.embed_url ?? movie.vidara?.embed_url ?? null}
+          webStreamUrl={webStreamUrl}
           streamUrl={currentSignedUrl}
           posterUrl={backdropUrl || undefined}
           initialSource={webPlayerSource}

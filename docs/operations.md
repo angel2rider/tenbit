@@ -236,6 +236,50 @@ Rules for all three:
 - Browser playback is Vidmoly's embed only; its files are still uploaded by the
   provider (the old `/api/dl/<real filename>` scheme).
 
+## Web streams (content.st → Hugging Face)
+
+content.st transcodes every import into an HLS rendition — the same file its
+ad-gated player streams. `scripts/web_streams.py` downloads that rendition with
+ffmpeg and stores a clean, faststart MP4 in the bucket under
+`web/<stream>.mp4`; the site then plays it straight from Hugging Face with no
+content.st player, no 4-click gate and no pop-unders. `webstreams.json` maps
+each stream to its clean file (size, duration, resolution).
+
+**Run it on GitHub Actions only** — never on the Mac or the VPS: each rendition
+is ~2–3 GB and the whole catalog is ~200 GB, which needs a runner's disk and
+bandwidth. `.github/workflows/web-streams.yml`:
+
+```bash
+gh workflow run web-streams.yml -f limit=1 -f only='RRR'   # one movie (a test)
+gh workflow run web-streams.yml -f limit=10                # a first batch
+gh workflow run web-streams.yml                           # the rest (0 = all)
+gh workflow run web-streams.yml -f force=true             # redo ready entries
+```
+
+- The workflow fetches `contentst.json` + `manifest.json` + `webstreams.json`
+  from the VPS, converts/upload, then scp's `webstreams.json` back, publishes
+  all seven state files (`/api/publish`) and backs the state up to
+  `state-backups`.
+- It resumes: an entry marked `ready` is skipped; a `failed` one is retried only
+  with `--force`. One rendition at a time; the temp MP4 is deleted after upload;
+  `--limit N` stops after N successes (the runner's 6-hour timeout is the cap).
+- The stream address is not in the player page (`pcfg.src: null`): the script
+  calls `POST /x/k/<file_code>` with a clean ad-block result (`{"bc": ""}`) and
+  receives the direct m3u8. The m3u8 and its `.ts` segments require
+  `Referer: https://content.st/` (403 without), which ffmpeg sends.
+- **Quality:** it is content.st's transcode (usually 1080p, ~1.5–2.5 Mbps,
+  ~2–3 GB) — not the 4K original; that is exactly the copy that streams
+  smoothly on HF's ~2.1 MB/s CDN, and much smaller than the originals.
+- **Storage:** ~200 GB extra in the bucket (which is already ~2.6 TB); HF
+  public storage has no per-file limit, and the clean files are ordinary
+  bucket objects.
+- The site's **Watch in Browser** defaults to **Direct HF · no ads** when a
+  clean MP4 exists; the server switcher keeps Vidara/content.st/Vidmoly as
+  fallbacks. The `<video>` follows `/api/dl`'s 302 to the HF CDN, so the CSP
+  `media-src` allows `https://*.hf.co`; nothing streams through the VPS.
+- The legacy Cloudflare Worker reads the map from KV (`webstreams`) and serves
+  the same direct source; the VPS site reads `webstreams.json`.
+
 ## Subtitles
 
 Vidara's auto-generated WebVTT tracks are extracted by `subtitles.rs`, uploaded
@@ -312,6 +356,7 @@ files**:
 | `overrides.json` | **every manual correction** — titles, TMDb ids, badges, hidden flags, version edits, trailer assignments |
 | `vidara.json` | stream path → Vidara file code + encode status |
 | `contentst.json` | stream path → content.st file code + encode status |
+| `webstreams.json` | stream path → clean HF MP4 (`web/<stream>.mp4`) + size/duration |
 | `vidmoly.json` | stream path → legacy Vidmoly code + status |
 | `subtitles.json` | stream path → WebVTT tracks in the bucket |
 
@@ -327,7 +372,7 @@ These are kept in **three places** so losing any one of them loses nothing
    from the freshest shared state, so it can never silently overwrite newer
    edits from the other machine.
 3. **Private git** — after every sync and every admin publish, the CLI commits
-   the six files into `<repo>/state/` and pushes (`TENBIT_GIT_BACKUP_DIR` env
+   the seven files into `<repo>/state/` and pushes (`TENBIT_GIT_BACKUP_DIR` env
    var). Enabled on **both** machines: `run-mac.sh` sets it on the Mac (repo +
    GitHub credentials already there), and the VPS has a clone at
    `/opt/tenbit-backup` (`TENBIT_GIT_BACKUP_DIR=/opt/tenbit-backup` in
@@ -339,7 +384,7 @@ These are kept in **three places** so losing any one of them loses nothing
    rollback history. `.github/workflows/nightly-sync.yml` (03:00 UTC) and
    `subtitles-sync.yml` also snapshot state to the `state-backups` branch.
 
-**Recovery chain:** bucket/git has the six state files → any machine runs
+**Recovery chain:** bucket/git has the seven state files → any machine runs
 `tenbit sync` → D1 + KV republished → live site and admin panel back, with
 every manual correction intact.
 
@@ -395,7 +440,7 @@ npm run deploy       # vite build && wrangler deploy  (deploys the LEGACY Worker
 ```
 
 **The live site is the Node server on the VPS**, not the Worker: `server.js`
-serves the built SPA and the API from the six state files in `/opt/tenbit`, and
+serves the built SPA and the API from the seven state files in `/opt/tenbit`, and
 the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
 
 | Route | Purpose |
@@ -429,7 +474,7 @@ moved on.
 
 The site is a plain Node app, so it publishes as a FreeMilk **server app**: the
 root `Dockerfile` builds `dist/` and `scripts/serve-web.mjs` starts
-`apps/tenbit-web/server.js` (it also pulls the six state files from the bucket
+`apps/tenbit-web/server.js` (it also pulls the seven state files from the bucket
 first — the image carries no state).
 
 - **API keys** (Project Details → API keys): `HF_TOKEN` (required — the bucket
@@ -438,7 +483,7 @@ first — the image carries no state).
 - `PORT` (8080) and `DATA_DIR` (`/app/data`) come from the Dockerfile;
   `STATE_REFRESH_SECONDS` (default 300) sets how often the catalog is refreshed
   — `0` pins it to the moment the container started.
-- The CLI pushes the six state files to the bucket after every sync **and** every
+- The CLI pushes the seven state files to the bucket after every sync **and** every
   admin publish, so edits reach a published site within `STATE_REFRESH_SECONDS`,
   with no redeploy.
 - The app's **Run** uses `.freemilk/launch.json` → `npm run start:web` (build,

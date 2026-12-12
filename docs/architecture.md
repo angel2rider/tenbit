@@ -20,7 +20,7 @@ tenbit/
 │   │   │   ├── vidmoly.rs       # legacy Vidmoly provider + resolution_tier
 │   │   │   ├── matcher.rs       # shared provider matching (tokens, tiers, pick_upload_stream)
 │   │   │   ├── d1.rs            # publish manifest + provider rows + FTS to D1 (by fingerprint)
-│   │   │   ├── state_backup.rs   # six state files: bucket pull/push + git backup
+│   │   │   ├── state_backup.rs   # seven state files: bucket pull/push + git backup
 │   │   │   ├── probe.rs         # ffprobe over HTTP ranges, width-first resolution_tier
 │   │   │   ├── subtitles.rs     # Vidara WebVTT → bucket, subtitles.json
 │   │   │   ├── trailer.rs       # yt-dlp + hf CLI trailer fetch (1080p mp4)
@@ -42,9 +42,11 @@ tenbit/
 │   ├── serve-web.mjs            # FreeMilk entrypoint: pull state, run server.js, refresh on a timer
 │   ├── remote_ingest.py         # aria2c + streaming unzip ingest (GitHub runner)
 │   ├── subtitles_extract.py     # embedded subtitle extraction (ingest runner)
+│   ├── web_streams.py          # content.st rendition -> clean HF MP4 (`web/`)
 │   ├── remux_stream.py          # ffmpeg remux (repair corrupted audio)
 │   ├── benchmark_runner.py      # runner bandwidth benchmark
 │   └── benchmark_summary.py     # benchmark leaderboard
+├── .github/workflows/           # … + web-streams.yml (renditions -> HF)
 │
 ├── .github/workflows/           # deploy, remote-ingest, subtitles-sync, remux-media,
 │                                # fetch-trailer, nightly-sync, runner-benchmark
@@ -114,6 +116,7 @@ catalog is the files, reloaded every 30 s (`loadCatalog` cache).
 | `GET /api/shows`, `/api/shows/:id`, `/api/shows/:id/season/:n` | TV shows, seasons, episodes |
 | `GET /api/search?q=` | title/genre search (in-memory filter on the VPS) |
 | `GET /api/vidmoly`, `/api/vidara`, `/api/contentst` | per-movie provider state (files) |
+| `GET /api/webstreams` | clean HF MP4 map (`web/<stream>.mp4`) |
 | `GET /api/stream-url?movie=&version=` (`?episode=`, `?stream=`) | mint a signed `/api/dl` URL |
 | `GET /api/stream/:slug`, `/api/dl/:slug` | **302** to a presigned HF CDN URL (`us.aws.cdn.hf.co`) — media never touches the VPS |
 | `GET /api/poster/*`, `/api/backdrop/*` | image relay (bucket, or a 302 for TMDb paths) |
@@ -128,13 +131,13 @@ excluded). `/api/dl` requires the HMAC signature when `STREAM_SIGNING_SECRET` is
 set (`expires` + `sig`, HMAC-SHA256 over `<path>:<expires>`); `/api/stream-url`
 is the mint (a signed link can be shared, expires, and cannot be repurposed).
 
-**Publish is observable in 30 s.** The CLI pushes the six state files to the
+**Publish is observable in 30 s.** The CLI pushes the seven state files to the
 bucket after every sync and every admin publish, and the site's `loadCatalog`
 cache expires after 30 s, so an admin edit appears on the VPS site within half a
 minute without a redeploy.
 
 **FreeMilk is a second front door**: the root `Dockerfile` builds `dist/` and
-`scripts/serve-web.mjs` pulls the six files from the bucket at boot and every
+`scripts/serve-web.mjs` pulls the seven files from the bucket at boot and every
 `STATE_REFRESH_SECONDS` (default 300; `0` pins the catalog to boot), then starts
 `server.js`. The container carries no state.
 
@@ -214,6 +217,19 @@ Rules that apply to all three (details in [operations.md](operations.md)):
 - **Status comes from local state**, never from the API per request; a sync
   refreshes statuses to respect quotas.
 
+## Web streams (content.st → HF)
+
+The player's first source is **Direct HF**: `scripts/web_streams.py` downloads
+content.st's HLS rendition of each ready import with ffmpeg (the `/x/k` clean
+m3u8 + `Referer: https://content.st/`), stores `web/<stream>.mp4` in the
+bucket, and records it in `webstreams.json`. The site's `server.js`/Worker
+merge the map into `movie.webStream` / `version.webStream` /
+`episode.webStream`; `WebPlayer` renders a native `<video>` on
+`/api/dl/<web path>` (302 to the HF CDN, CSP `media-src https://*.hf.co`)
+and defaults to it; the provider embeds remain fallbacks. The capture runs in
+`.github/workflows/web-streams.yml` on a runner only (each file ~2–3 GB,
+~200 GB for the catalog; the pipeline resumes from the state file).
+
 ## Filename analyzer (`analyze.rs`)
 
 A quality guesser for any video filename — the admin **Analyze** tab and
@@ -252,6 +268,7 @@ A quality guesser for any video filename — the admin **Analyze** tab and
 | `overrides.json` | CLI / admin panel | manual corrections, always win |
 | `vidara.json` | `vidara.rs` | Vidara file code + status per stream |
 | `contentst.json` | `contentst.rs` | content.st file code + status per stream |
+| `webstreams.json` | `scripts/web_streams.py` | clean HF MP4 (`web/<stream>.mp4`) + size/duration |
 | `vidmoly.json` | `vidmoly.rs` | legacy Vidmoly code + status |
 | `subtitles.json` | `subtitles.rs` | WebVTT tracks per stream |
 | **D1 `tenbit`** | `d1.rs` | **the Worker's source of truth** — movies/versions/tracks/shows/provider rows + `movies_fts` |
@@ -262,7 +279,7 @@ A quality guesser for any video filename — the admin **Analyze** tab and
 
 ## State redundancy (the copies)
 
-The catalog *definition* — the six state files — is kept in **three places**
+The catalog *definition* — the seven state files — is kept in **three places**
 (`state_backup.rs`):
 
 1. **Local disk** (the working directory of whichever machine synced last:

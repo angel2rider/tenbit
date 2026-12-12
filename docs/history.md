@@ -3,7 +3,7 @@
 Tenbit started (2026-08-15) as one Rust CLI that turned a Hugging Face bucket
 into a movie manifest with a Cloudflare Worker in front of it. Three and a half
 months later it is four programs (CLI, admin panel, public site, legacy Worker)
-around six JSON state files, a D1 database, seven GitHub Actions workflows and
+around seven JSON state files, a D1 database, seven GitHub Actions workflows and
 three video hosts (Vidara, content.st, legacy Vidmoly). This page is the record
 of **what changed, why, and what was removed** — so a bug fixed once is not
 re-learned, and so "why is this like that?" has an answer.
@@ -31,6 +31,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-09 | docs | the docs rewritten against the code, with a history |
 | 2026-12-10 | content.st statuses | 12 stale statuses refreshed; the other 18 movies queued and finished (68/68) |
 | 2026-12-10 | content.st ads | the embed's 4-click pop-under gate; the player sandboxes content.st only |
+| 2026-12-12 | web streams | content.st renditions -> clean HF MP4s; the player defaults to Direct HF |
 | 2026-12-10 | design sweep | real variable Inter, light mode made legible, badge plates, dead CSS classes |
 
 ## 1. The start (2026-08-15)
@@ -217,7 +218,7 @@ The last day so far, in order:
 
 1. `8ad70ab` — the site is publishable on **FreeMilk** as a server app (root
    `Dockerfile` + `scripts/serve-web.mjs`): the image carries no state, the
-   entrypoint pulls the six state files at boot and refreshes them on a timer.
+   entrypoint pulls the seven state files at boot and refreshes them on a timer.
 2. `00a9308` — repaired the player (`sources` selection, `videojs` crash), made
    `/api/library` real on the VPS server, and fixed the site deploy step.
 3. `3e9a253` — **Byse removed**.
@@ -299,6 +300,19 @@ theme's early days:
 
 The palette is untouched: obsidian plates, 24K gold, the ivory light theme.
 
+## 13. Web streams (2026-12-12)
+
+The content.st embed has no stream address in its page and gates play behind four
+pop-unders; its dashboard Download is owner-only. The way out: content.st's
+processed HLS rendition can be fetched with ffmpeg (the `/x/k` clean m3u8 + a
+`Referer: https://content.st/`), remuxed to a faststart MP4 and stored in the
+bucket as `web/<stream>.mp4`. `scripts/web_streams.py` does that on a GitHub
+runner (`.github/workflows/web-streams.yml`), records `webstreams.json` and
+publishes it; the site's player then defaults to **Direct HF** — a native
+`<video>` from the HF CDN, no content.st player, no ads. The renditions are
+content.st's ~1080p transcodes (~2–3 GB, ~1.5–2.5 Mbps), which stream
+smoothly on HF's ~2.1 MB/s CDN; the provider embeds stay as fallbacks.
+
 ## What was removed, and why
 
 | Thing | When | Why |
@@ -376,7 +390,7 @@ provider action, or use the Dashboard's **Republish site**.
 ## Where the docs themselves came from
 
 The docs were rewritten on 2026-12-09, after content.st and the Byse removal, to
-match the code rather than the code of October: six state files (not three), the
+match the code rather than the code of October: seven state files (not three), the
 site as a Node server (not the Worker), `/api/library` on both servers, D1 as the
 Worker's source of truth and the JSON files as the VPS site's, and providers as
 Vidara + content.st + legacy Vidmoly (not Vidmoly alone).

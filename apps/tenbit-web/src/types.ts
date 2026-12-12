@@ -11,6 +11,21 @@ export interface VidmolyInfo {
 export type VidaraInfo = VidmolyInfo;
 export type ContentstInfo = VidmolyInfo;
 
+/** A clean MP4 of the movie, downloaded from content.st's rendition and stored
+ *  in the HF bucket (`web/<stream>.mp4`). The site plays it directly. */
+export interface WebStreamInfo {
+  path: string;
+  file_code?: string;
+  status: 'ready' | 'failed' | string;
+  size?: number;
+  duration?: number;
+  width?: number;
+  height?: number;
+  codec?: string;
+  bitrate?: number;
+  checked_at?: string;
+}
+
 export interface Movie {
   id: string;
   title: string;
@@ -43,6 +58,7 @@ export interface Movie {
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
   contentst?: ContentstInfo | null;
+  webStream?: WebStreamInfo | null;
 }
 
 /**
@@ -84,6 +100,7 @@ export interface MovieVersion {
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
   contentst?: ContentstInfo | null;
+  webStream?: WebStreamInfo | null;
 }
 
 export interface AudioTrack {
@@ -158,6 +175,7 @@ export interface TvEpisode {
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
   contentst?: ContentstInfo | null;
+  webStream?: WebStreamInfo | null;
 }
 
 export interface EpisodeVersion {
@@ -178,4 +196,5 @@ export interface EpisodeVersion {
   vidmoly?: VidmolyInfo | null;
   vidara?: VidaraInfo | null;
   contentst?: ContentstInfo | null;
+  webStream?: WebStreamInfo | null;
 }

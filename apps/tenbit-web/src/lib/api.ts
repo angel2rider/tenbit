@@ -180,6 +180,15 @@ export async function fetchSignedStreamUrl(
   return null;
 }
 
+/** A signed `/api/dl/...` URL for any bucket path — the clean web MP4
+ *  (`web/<stream>.mp4`) or an episode file. */
+export async function fetchSignedWebStreamUrl(
+  streamPath: string
+): Promise<string | null> {
+  if (!streamPath) return null;
+  return fetchSignedStreamUrl('', null, streamPath);
+}
+
 export async function fetchSignedEpisodeStreamUrl(
   episodeId: string,
   versionId?: string | null

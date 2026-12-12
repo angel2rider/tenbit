@@ -28,10 +28,12 @@ interface WebPlayerProps {
   vidaraEmbedUrl?: string | null;
   contentstEmbedUrl?: string | null;
   vidmolyEmbedUrl?: string | null;
+  /** A signed `/api/dl/...` URL of the clean MP4 in the HF bucket. */
+  webStreamUrl?: string | null;
   streamUrl?: string | null;
   posterUrl?: string | null;
   tvShow?: TvShowPlayerContext | null;
-  initialSource?: 'vidara' | 'contentst' | 'vidmoly' | null;
+  initialSource?: 'direct' | 'vidara' | 'contentst' | 'vidmoly' | null;
 }
 
 export default function WebPlayer({
@@ -41,6 +43,7 @@ export default function WebPlayer({
   vidaraEmbedUrl,
   contentstEmbedUrl,
   vidmolyEmbedUrl,
+  webStreamUrl,
   streamUrl,
   posterUrl,
   tvShow,
@@ -48,7 +51,7 @@ export default function WebPlayer({
 }: WebPlayerProps) {
   const [showEpisodeDrawer, setShowEpisodeDrawer] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [selectedSource, setSelectedSource] = useState<'vidara' | 'contentst' | 'vidmoly' | null>(initialSource ?? null);
+  const [selectedSource, setSelectedSource] = useState<'direct' | 'vidara' | 'contentst' | 'vidmoly' | null>(initialSource ?? null);
   const [resumeToast, setResumeToast] = useState<string | null>(null);
   const [hasRestoredProgress, setHasRestoredProgress] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -76,15 +79,21 @@ export default function WebPlayer({
     movie?.contentst?.embed_url ??
     null;
 
-  const sources: Array<{ id: 'vidara' | 'contentst' | 'vidmoly'; label: string; url: string }> = [];
+  // The clean HF stream is the default: it plays straight from Hugging Face
+  // with no content.st gate, pop-unders or social bar. The provider embeds stay
+  // as fallbacks when a clean MP4 has not been converted.
+  const sources: Array<{ id: 'direct' | 'vidara' | 'contentst' | 'vidmoly'; label: string; url: string }> = [];
+  if (webStreamUrl) {
+    sources.push({ id: 'direct', label: 'Direct HF', url: webStreamUrl });
+  }
   if (vidaraUrl) {
-    sources.push({ id: 'vidara', label: 'Server 1 (Vidara)', url: vidaraUrl });
+    sources.push({ id: 'vidara', label: 'Vidara', url: vidaraUrl });
   }
   if (contentstUrl) {
-    sources.push({ id: 'contentst', label: 'Server 2 (content.st)', url: contentstUrl });
+    sources.push({ id: 'contentst', label: 'content.st', url: contentstUrl });
   }
   if (vidmolyUrl) {
-    sources.push({ id: 'vidmoly', label: sources.length === 0 ? 'Server 1 (Vidmoly)' : 'Server 2 (Vidmoly)', url: vidmolyUrl });
+    sources.push({ id: 'vidmoly', label: 'Vidmoly', url: vidmolyUrl });
   }
 
   // If initialSource updates from props, sync state
@@ -102,7 +111,10 @@ export default function WebPlayer({
     ? selectedSource
     : (sources.length === 1 ? sources[0]?.id ?? null : null);
 
-  const activeEmbedUrl = sources.find((s) => s.id === activeSource)?.url ?? null;
+  const activeEntry = sources.find((s) => s.id === activeSource) ?? null;
+  const isDirect = activeSource === 'direct' && !!activeEntry?.url;
+  const activeEmbedUrl = isDirect ? null : activeEntry?.url ?? null;
+  const directUrl = isDirect ? activeEntry?.url ?? null : null;
 
   const currentStreamUrl = streamUrl || (version ? `/api/dl/${encodeURIComponent(version.stream)}` : null);
 
@@ -289,7 +301,7 @@ export default function WebPlayer({
 
             {sources.length > 1 && (
               <div className="flex items-center bg-[#0e0d0a] border border-[#d4af37]/30 rounded-xl p-1 gap-1">
-                {sources.map((s) => (
+                {sources.map((s, index) => (
                   <button
                     key={s.id}
                     onClick={() => setSelectedSource(s.id)}
@@ -300,7 +312,7 @@ export default function WebPlayer({
                     }`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${activeSource === s.id ? 'bg-black' : (s.id === 'vidara' ? 'bg-amber-400' : 'bg-cyan-400')}`} />
-                    <span>{s.id === 'vidara' ? 'Server 1 (Vidara)' : s.id === 'contentst' ? 'Server 2 (content.st)' : 'Server 3 (Vidmoly)'}</span>
+                    <span>Server {index + 1} ({s.label})</span>
                   </button>
                 ))}
                 </div>
@@ -383,10 +395,10 @@ export default function WebPlayer({
             referrerPolicy="no-referrer"
             title={title}
           />
-        ) : currentStreamUrl && sources.length === 0 ? (
+        ) : (directUrl || (currentStreamUrl && sources.length === 0)) ? (
           <video
             ref={videoRef}
-            src={currentStreamUrl}
+            src={directUrl || currentStreamUrl || undefined}
             poster={posterUrl || undefined}
             controls
             autoPlay

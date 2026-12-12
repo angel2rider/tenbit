@@ -4,7 +4,7 @@
  *
  * apps/tenbit-web/server.js serves the built SPA and answers the catalog API from
  * JSON files in DATA_DIR. In a published container those files are not in the
- * image (state/*.json is gitignored), so this pulls the six files the CLI keeps in
+ * image (state/*.json is gitignored), so this pulls the seven files the CLI keeps in
  * the HF bucket — it pushes them there after every sync and every admin publish —
  * starts the server, then keeps pulling on a timer so the published site follows
  * the live catalog without a redeploy.
@@ -27,6 +27,7 @@ const STATE_FILES = [
   'overrides.json',
   'vidara.json',
   'contentst.json',
+  'webstreams.json',
   'vidmoly.json',
   'subtitles.json',
 ];

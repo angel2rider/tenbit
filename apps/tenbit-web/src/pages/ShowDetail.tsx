@@ -4,6 +4,7 @@ import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
   fetchShow,
   fetchSignedEpisodeStreamUrl,
+  fetchSignedWebStreamUrl,
   getDirectEpisodeStreamUrl,
   getPosterUrl,
   getBackdropUrl,
@@ -32,8 +33,9 @@ export default function ShowDetail() {
   const [activeEpisode, setActiveEpisode] = useState<TvEpisode | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [showWebPlayer, setShowWebPlayer] = useState(false);
-  const [webPlayerSource, setWebPlayerSource] = useState<'vidara' | 'contentst' | 'vidmoly' | null>(null);
+  const [webPlayerSource, setWebPlayerSource] = useState<'direct' | 'vidara' | 'contentst' | 'vidmoly' | null>(null);
   const [signedStreamUrl, setSignedStreamUrl] = useState<string | null>(null);
+  const [webStreamUrl, setWebStreamUrl] = useState<string | null>(null);
   const [copiedEpId, setCopiedEpId] = useState<string | null>(null);
 
   // Trailer states
@@ -185,6 +187,29 @@ export default function ShowDetail() {
     });
   }, [activeEpisode, selectedVersionId]);
 
+  // The clean HF web stream of the active episode (see MovieDetail).
+  useEffect(() => {
+    if (!activeEpisode) {
+      setWebStreamUrl(null);
+      return;
+    }
+    const version = selectedVersionId
+      ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)
+      : activeEpisode.versions?.[0];
+    const path = version?.webStream?.path || activeEpisode.webStream?.path || null;
+    if (!path) {
+      setWebStreamUrl(null);
+      return;
+    }
+    let cancelled = false;
+    fetchSignedWebStreamUrl(path).then((url) => {
+      if (!cancelled) setWebStreamUrl(url || null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEpisode, selectedVersionId]);
+
   if (loading) {
     return <FeaturedFilmSkeleton />;
   }
@@ -243,8 +268,17 @@ export default function ShowDetail() {
 
     setActiveEpisode(ep);
     setSelectedVersionId(targetVerId);
+    const hasWebStream = !!(ver?.webStream?.path || ep.webStream?.path);
     setWebPlayerSource(
-      vidaraEmbed ? 'vidara' : contentstEmbed ? 'contentst' : vidmolyEmbed ? 'vidmoly' : null
+      hasWebStream
+        ? 'direct'
+        : vidaraEmbed
+        ? 'vidara'
+        : contentstEmbed
+        ? 'contentst'
+        : vidmolyEmbed
+        ? 'vidmoly'
+        : null
     );
     setShowWebPlayer(true);
   };
@@ -805,6 +839,7 @@ export default function ShowDetail() {
       {showWebPlayer && activeEpisode && (
         <WebPlayer
           streamUrl={signedStreamUrl}
+          webStreamUrl={webStreamUrl}
           vidmolyEmbedUrl={
             (selectedVersionId
               ? activeEpisode.versions?.find((v) => v.id === selectedVersionId)?.vidmoly?.embed_url

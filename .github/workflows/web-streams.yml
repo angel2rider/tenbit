@@ -1,0 +1,145 @@
+name: Web Streams (content.st → Hugging Face)
+
+# Downloads content.st's processed HLS rendition of every ready import and
+# stores a clean, faststart MP4 in the HF bucket (`web/<stream>.mp4`). The site
+# then plays it straight from HF — no content.st player, no ad gate.
+#
+# Run it here, never on the Mac or the VPS: a rendition is ~2–3 GB and the
+# catalog is ~200 GB, which needs a runner's disk and bandwidth. The pipeline
+# resumes from `webstreams.json` wherever it stopped.
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only streams/titles containing this text (leave blank for all)'
+        required: false
+        type: string
+      limit:
+        description: 'How many movies to convert this run (0 = all)'
+        required: false
+        default: '0'
+        type: string
+      force:
+        description: 'Redo movies already marked ready'
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: 'Resolve the stream and download nothing'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: web-streams
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  web-streams:
+    name: Convert content.st renditions (${{ inputs.limit || '0' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free Runner Disk Space
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/.ghcup \
+            /usr/local/share/boost \
+            /usr/share/swift \
+            /opt/hostedtoolcache \
+            /usr/local/share/powershell \
+            /usr/lib/jvm \
+            /usr/share/ri 2>/dev/null || true
+          df -h /
+
+      - name: Install ffmpeg & Hugging Face CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          python3 -m pip install --quiet --upgrade "huggingface_hub[cli]" hf-xet requests
+          ffmpeg -version | head -1
+
+      - name: Fetch State from VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/contentst.json" . || true
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/manifest.json" .
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/webstreams.json" . || true
+          ls -lh contentst.json manifest.json webstreams.json 2>/dev/null || true
+
+      - name: Convert & Upload to the Bucket
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          ONLY: ${{ inputs.only }}
+          LIMIT: ${{ inputs.limit || '0' }}
+          FORCE: ${{ inputs.force }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          ARGS=(--limit "${LIMIT:-0}")
+          [ -n "$ONLY" ] && ARGS+=(--only "$ONLY")
+          [ "$FORCE" = "true" ] && ARGS+=(--force)
+          [ "$DRY_RUN" = "true" ] && ARGS+=(--dry-run)
+          python3 scripts/web_streams.py "${ARGS[@]}"
+
+      - name: Publish the State to the VPS
+        if: ${{ !inputs.dry_run }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          scp -i ~/.ssh/id_rsa webstreams.json "$VPS_USER@$VPS_HOST:/opt/tenbit/webstreams.json"
+          ssh -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST" \
+            'sudo bash -lc "cd /opt/tenbit && set -a && . ./.env && set +a && curl -s -X POST -H \"Authorization: Bearer \$TENBIT_ADMIN_TOKEN\" http://127.0.0.1:8788/api/publish"'
+
+      - name: Backup the State to Git
+        if: ${{ !inputs.dry_run }}
+        run: |
+          mkdir -p state
+          cp webstreams.json state/ 2>/dev/null || true
+          git config user.name "tenbit-webstream-bot"
+          git config user.email "bot@tenbit.local"
+          git add -f state/webstreams.json
+          if git diff --cached --quiet; then
+            echo "ℹ️ No state changes to commit."
+          else
+            git commit -m "chore(webstreams): automated web stream state [skip ci]"
+            git push origin HEAD:state-backups --force || true
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, collections
+          try:
+              d = json.load(open("webstreams.json"))
+          except Exception:
+              print("no webstreams.json"); raise SystemExit
+          e = d.get("entries", {})
+          print(f"web streams: {len(e)} mapped, {dict(collections.Counter(v.get('status') for v in e.values()))}")
+          for stream, v in sorted(e.items(), key=lambda kv: kv[1].get("checked_at", ""))[-5:]:
+              print(f"  {v.get('status')}: {stream[:80]} -> {v.get('path')}")
+          PY

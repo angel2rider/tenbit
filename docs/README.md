@@ -45,7 +45,7 @@ why things are the way they are.
       │  sync · doctor · analyze     │             browser · VLC · IINA
       │  serve :8788 (admin panel)   │             (Vidara / content.st
       └───┬──────────────┬───────────┘              embed plays in-browser)
-          │              │ six state files
+          │              │ seven state files
           │              ▼
           │      manifest.json · overrides.json
           │      vidara.json · contentst.json
@@ -67,7 +67,7 @@ why things are the way they are.
 **Key insight:** the CLI is the "ingest" side (scans the bucket, probes media
 with ffprobe over HTTP range requests, enriches with TMDb, writes the six state
 files, publishes to D1 + KV). The **site `server.js`** is the "serve" side on the
-VPS: it reads those six files and answers the catalog API, and it answers
+VPS: it reads those seven files and answers the catalog API, and it answers
 `/api/dl/...` with a 302 to a presigned HF CDN URL, so only a tiny redirect
 touches the VPS. The **Worker** is the same API as an older edge deployment
 (it reads D1 and proxies media itself); it no longer serves the live site. The
@@ -75,7 +75,7 @@ touches the VPS. The **Worker** is the same API as an older edge deployment
 manual corrections in `overrides.json`, dispatches the GitHub Actions media
 pipelines, and offers the filename analyzer (rules + optional Gemini AI).
 
-## The six state files
+## The seven state files
 
 | File | Owner | Contents |
 |---|---|---|
@@ -83,6 +83,7 @@ pipelines, and offers the filename analyzer (rules + optional Gemini AI).
 | `overrides.json` | CLI / admin panel | **every manual correction** — always wins |
 | `vidara.json` | `vidara.rs` | stream path → Vidara file code + status |
 | `contentst.json` | `contentst.rs` | stream path → content.st file code + status |
+| `webstreams.json` | `scripts/web_streams.py` | stream path → clean HF MP4 (`web/<stream>.mp4`) |
 | `vidmoly.json` | `vidmoly.rs` | legacy Vidmoly file code + status |
 | `subtitles.json` | `subtitles.rs` | stream path → WebVTT tracks in the bucket |
 

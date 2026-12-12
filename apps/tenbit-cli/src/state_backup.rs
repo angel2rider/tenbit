@@ -34,12 +34,13 @@ use std::process::Stdio;
 use crate::hf::HfClient;
 
 /// The three state files that define the catalog. Kept in lockstep.
-pub const STATE_FILES: [&str; 6] = [
+pub const STATE_FILES: [&str; 7] = [
     "manifest.json",
     "overrides.json",
     "vidmoly.json",
     "vidara.json",
     "contentst.json",
+    "webstreams.json",
     "subtitles.json",
 ];
 

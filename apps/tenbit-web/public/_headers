@@ -3,7 +3,7 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-kvRSfuK2re7aQpf1DGtuDbCleWiSdrATMAoyJJ3XqHs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://content.st https://*.content.st; font-src 'self'; media-src 'self' blob:; frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me https://vidmoly.biz https://*.vidmoly.biz blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-kvRSfuK2re7aQpf1DGtuDbCleWiSdrATMAoyJJ3XqHs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://content.st https://*.content.st; font-src 'self'; media-src 'self' blob: https://*.hf.co; frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me https://vidmoly.biz https://*.vidmoly.biz blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate
 
 /assets/*

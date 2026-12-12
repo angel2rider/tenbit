@@ -161,6 +161,40 @@ function mergeContentst(movies, contentst) {
   for (const movie of movies) mergeProvider(movie, contentst, 'contentst');
 }
 
+/**
+ * Attach the clean HF web stream (`web/<stream>.mp4`) to a movie or episode.
+ *
+ * `webStreams` is `webstreams.json`: stream path -> { path, status, ... }. The
+ * player maps `web/<stream>.mp4` and the site signs `/api/dl/<path>`; a failed
+ * or missing conversion simply leaves the movie on the provider servers.
+ */
+function mergeWebStreamProvider(item, map) {
+  const readyFor = (stream) => {
+    const entry = getEncodeEntry(map, stream);
+    return entry?.status === 'ready' && entry?.path ? entry : undefined;
+  };
+  let best = null;
+  for (const version of item.versions || []) {
+    const entry = readyFor(version?.stream);
+    if (!entry) continue;
+    version.webStream = entry;
+    if (!best) best = entry;
+  }
+  item.webStream = readyFor(item.stream) || best || null;
+}
+
+function mergeWebStreams(movies, webstreams) {
+  for (const movie of movies) mergeWebStreamProvider(movie, webstreams);
+}
+
+function mergeWebStreamShows(shows, webstreams) {
+  for (const show of shows) {
+    for (const season of show.seasons || []) {
+      for (const ep of season.episodes || []) mergeWebStreamProvider(ep, webstreams);
+    }
+  }
+}
+
 function mergeVidmolyShows(shows, vidmoly) {
   for (const show of shows) {
     for (const season of show.seasons || []) {
@@ -242,6 +276,17 @@ function loadCatalog(force = false) {
       }
     }
 
+    let webstreamEntries = {};
+    const webstreamsPath = path.join(DATA_DIR, 'webstreams.json');
+    if (fs.existsSync(webstreamsPath)) {
+      try {
+        const w = JSON.parse(fs.readFileSync(webstreamsPath, 'utf8'));
+        webstreamEntries = w.entries || w;
+      } catch (e) {
+        console.warn(`[WARN] Failed to load webstreams.json:`, e.message);
+      }
+    }
+
     // Deep clone movies and shows for merging
     const mergedMovies = JSON.parse(JSON.stringify(sanitizedManifest.movies || []));
     const mergedShows = JSON.parse(JSON.stringify(sanitizedManifest.shows || []));
@@ -249,21 +294,24 @@ function loadCatalog(force = false) {
     mergeVidmoly(mergedMovies, vidmolyEntries);
     mergeVidara(mergedMovies, vidaraEntries);
     mergeContentst(mergedMovies, contentstEntries);
+    mergeWebStreams(mergedMovies, webstreamEntries);
 
     mergeVidmolyShows(mergedShows, vidmolyEntries);
     mergeVidaraShows(mergedShows, vidaraEntries);
     mergeContentstShows(mergedShows, contentstEntries);
+    mergeWebStreamShows(mergedShows, webstreamEntries);
 
     catalogCache = {
       manifest: sanitizedManifest,
       vidmoly: vidmolyEntries,
       vidara: vidaraEntries,
       contentst: contentstEntries,
+      webstreams: webstreamEntries,
       movies: mergedMovies,
       shows: mergedShows,
     };
     lastCatalogLoad = now;
-    console.log(`[CATALOG] Loaded ${mergedMovies.length} movies, ${mergedShows.length} shows, ${Object.keys(vidmolyEntries).length} Vidmoly, ${Object.keys(vidaraEntries).length} Vidara, ${Object.keys(contentstEntries).length} content.st entries`);
+    console.log(`[CATALOG] Loaded ${mergedMovies.length} movies, ${mergedShows.length} shows, ${Object.keys(vidmolyEntries).length} Vidmoly, ${Object.keys(vidaraEntries).length} Vidara, ${Object.keys(contentstEntries).length} content.st, ${Object.keys(webstreamEntries).length} web stream(s)`);
     return catalogCache;
   } catch (err) {
     console.error(`[ERROR] Failed to load catalog:`, err);
@@ -404,7 +452,7 @@ const SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "media-src 'self' blob: https:",
+    "media-src 'self' blob: https: https://*.hf.co",
     "frame-src 'self' https://vidara.to https://*.vidara.to https://content.st https://*.content.st https://vidmoly.me https://*.vidmoly.me https://vidmoly.biz https://*.vidmoly.biz blob:",
     "connect-src 'self' https:",
     "object-src 'none'",
@@ -670,6 +718,12 @@ const server = http.createServer(async (req, res) => {
     // GET /api/contentst — the content.st encode map
     if (pathname === '/api/contentst') {
       sendJson(res, { success: true, data: catalog.contentst });
+      return;
+    }
+
+    // GET /api/webstreams — the clean HF web stream map
+    if (pathname === '/api/webstreams') {
+      sendJson(res, { success: true, data: catalog.webstreams || {} });
       return;
     }
 

@@ -109,7 +109,7 @@ VIDARA_API_KEY=...            # Vidara provider
 CONTENTST_API_KEY=...         # content.st provider
 VIDMOLY_API_KEY=...          # legacy Vidmoly provider
 CF_API_TOKEN / CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID / CF_D1_DATABASE_ID  # publish (KV cache + D1)
-TENBIT_GIT_BACKUP_DIR=...     # git backup of the six state files (a clone of this repo)
+TENBIT_GIT_BACKUP_DIR=...     # git backup of the seven state files (a clone of this repo)
 TENBIT_DIST_DIR=...           # serve — read the admin UI from a dev build instead of the embedded copy
 GEMINI_API_KEY=...            # analyze — enables the AI pass (optional)
 GEMINI_MODEL=...              # analyze — default gemini-3.6-flash
@@ -130,6 +130,7 @@ time); use `TENBIT_DIST_DIR` for a dev build.
 ├── overrides.json        # manual corrections
 ├── vidara.json           # Vidara encode state
 ├── contentst.json        # content.st encode state
+├── webstreams.json       # clean HF web stream map
 ├── vidmoly.json          # legacy Vidmoly encode state
 ├── subtitles.json        # subtitle tracks
 ├── subtitles/            # WebVTT files served by the site
