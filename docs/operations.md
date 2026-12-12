@@ -208,6 +208,16 @@ Rules for all three:
   blocked while the gate still advances (it counts every click whether
   `window.open` works or not). The in-page social bar/overlay may remain.
   Vidara's player shows its 404 page inside a sandbox, so it stays unsandboxed.
+- **Downloads are owner-only by default.** The watch page's `pcfg` has
+  `dl: false` for viewers (the uploader did not enable downloads), a `dlPage`
+  (`/d/<code>`) and an empty `dlOwner`; `/d/<code>` answers `404 Not available
+  — This video cannot be downloaded`. The owner/admin gets `dlOwner` — a direct
+  download, one click, no ads (`lib/download.js`: "the owner gets the file at
+  once"), which is the Download in the content.st dashboard. Enabling downloads
+  on content.st makes `dl` true and sends viewers to `/d/<id>` (ad steps +
+  ad-block check). There is **no download endpoint in the API**
+  (`/api/file/download` and `/api/file/url` answer `Unknown endpoint`), so the
+  CLI and the site cannot mint it without the owner's content.st session.
 - **The gate is bypassable at the API level.** `POST /x/k/<code>` with a clean
   ad-block result — `{"bc":""}` — answers `{"ok":true,"src":"https://cdn.content.st/_t/<token>/s/<code>/<code>.m3u8"}`;
   the plan proof (`pd/pk/pe`) isn't required. That m3u8 needs

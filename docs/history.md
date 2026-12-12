@@ -349,6 +349,12 @@ it for part of the design:
 
 None of it is read by the code any more. Remove it when convenient.
 
+**content.st downloads (2026-12-12):** the dashboard's Download is real, but
+owner-only: the watch page hands `dlOwner` to the uploader/an admin (one click,
+no ads, the file at once) while viewers get `dl: false` and `/d/<code>` answers
+"this video cannot be downloaded"; the API has no download endpoint. Enabling
+downloads on content.st switches viewers to the ad-gated `/d/<id>` page.
+
 **content.st ads (2026-12-10):** the embed has no stream URL in the page — it is
 a 4-click smartlink gate (`plan.gate.clicks: 4`) plus a social bar, and the
 player's `window.open` pop-unders are what make it unusable. `POST /x/k/<code>`
