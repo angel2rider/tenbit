@@ -35,7 +35,7 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
             <img
               src={posterUrl}
               alt={movie.title}
-              className={isLandscape ? 'w-full h-full object-cover transition-all duration-800 group-hover:scale-105' : 'poster-img'}
+              className={isLandscape ? 'w-full h-full object-cover transition-all duration-700 group-hover:scale-105' : 'poster-img'}
               loading="lazy"
               decoding="async"
             />
@@ -134,7 +134,7 @@ export default function MovieCard({ movie, index = 0, variant = 'default' }: Mov
 
         {/* Title & info */}
         <div className="mt-3 px-0.5">
-          <h3
+            <h3
             className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 group-hover:text-[#d4af37]"
             style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 92%, transparent)' }}
           >

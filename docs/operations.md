@@ -637,10 +637,14 @@ public-facing surface. What is done and what remains:
 - **Off the name-bearing URL** — the Worker's `workers.dev` subdomain (which
   carried the owner's real name) is disabled (`workers_dev = false`), and the
   live site is the VPS Node server on `tenbit.thegt.dpdns.org`.
-- **Self-hosted fonts** — Inter + Playfair Display woff2 files live in
-  `apps/tenbit-web/public/fonts/` (`@font-face` in `src/index.css`). No Google
-  Fonts request per visitor (previously every page load sent the site's URL to
-  Google as a Referer).
+- **Self-hosted fonts** — the site ships one file,
+  `apps/tenbit-web/public/fonts/Inter-latin-wght.woff2` (the official variable
+  Inter, weights 100–900, declared as `font-weight: 100 900`; preloaded from
+  `index.html`). No Google Fonts request per visitor (previously every page
+  load sent the site's URL to Google as a Referer). The old per-weight files
+  were all the same 25 KB regular cut, so every heading was rendered
+  faux-bold; the variable build fixed that on 2026-12-10. (The admin panel
+  keeps its own static Inter + Playfair Display files.)
 - **No-referrer everywhere** — `<meta name="referrer" content="no-referrer">`
   in `index.html`, plus `Referrer-Policy: no-referrer` + `X-Content-Type-Options:
   nosniff` headers on every response (API JSON, SPA HTML, assets), in

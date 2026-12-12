@@ -460,7 +460,7 @@ export default function MovieDetail() {
       initial="initial"
       animate="animate"
       exit="exit"
-      className="min-h-screen"
+      className="min-h-screen stage-dark"
     >
       {/* === FIXED CINEMATIC TRAILER BACKGROUND — stays put while content scrolls over it === */}
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none details-backdrop">
@@ -670,7 +670,7 @@ export default function MovieDetail() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35, duration: 0.6 }}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 40%, transparent)' }}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}
             >
               {movie.year > 0 && <span className="font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>{movie.year}</span>}
               {movie.duration > 0 && <><span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>/</span><span>{formatDuration(movie.duration)}</span></>}
@@ -697,11 +697,11 @@ export default function MovieDetail() {
                 className="mb-6"
               >
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-[10px] tracking-[0.15em] uppercase font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 25%, transparent)' }}>
+                  <span className="text-[10px] tracking-[0.15em] uppercase font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>
                     Versions
                   </span>
                   {selectedVersion && (
-                    <span className="text-[10px] font-mono ml-auto" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>
+                    <span className="text-[10px] font-mono ml-auto" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}>
                       {movie.versions.findIndex(v => v.id === selectedVersionId) + 1} / {movie.versions.length}
                     </span>
                   )}
@@ -883,7 +883,7 @@ export default function MovieDetail() {
 
               {/* Desktop players — full quality in VLC / IINA, or a playlist */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-[10px] tracking-[0.15em] uppercase font-bold text-white/35 mr-1 font-mono">
+                <span className="text-[10px] tracking-[0.15em] uppercase font-bold text-white/60 mr-1 font-mono">
                   Open In
                 </span>
 
@@ -948,7 +948,7 @@ export default function MovieDetail() {
                 boxShadow: '0 0 60px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(254, 240, 199, 0.05)',
               }}
             >
-              <h3 className="text-sm font-semibold mb-8 tracking-tight flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)' }}>
+              <h3 className="text-sm font-semibold mb-8 tracking-tight flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 80%, transparent)' }}>
                 <motion.div
                   className="w-5 h-[2px] rounded-full"
                   style={{ background: 'linear-gradient(90deg, var(--theme-accent, #d4af37) 0%, transparent 100%)' }}
@@ -960,7 +960,7 @@ export default function MovieDetail() {
                 <span className="text-gold-metallic">Technical Specifications</span>
                 <div className="h-[1px] flex-1" style={{ background: 'linear-gradient(90deg, rgba(212, 175, 55, 0.15) 0%, transparent 100%)' }} />
                 {selectedVersion && movie.versions.length > 1 && (
-                  <span className="text-[10px] font-mono font-normal ml-auto" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 12%, transparent)' }}>
+                  <span className="text-[10px] font-mono font-normal ml-auto" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 50%, transparent)' }}>
                     v{movie.versions.findIndex(x => x.id === selectedVersionId) + 1}/{movie.versions.length}
                   </span>
                 )}
@@ -1014,14 +1014,14 @@ export default function MovieDetail() {
                     {/* Gradient background */}
                     <div className={`absolute inset-0 bg-gradient-to-br ${spec.gradient} opacity-50`} />
                     <div className="relative z-10">
-                      <div className="text-[10px] font-medium tracking-wider uppercase mb-2" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}>
+                      <div className="text-[10px] font-medium tracking-wider uppercase mb-2" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)' }}>
                         {spec.label}
                       </div>
-                      <div className="text-lg font-bold tracking-tight" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 85%, transparent)' }}>
+                      <div className="text-lg font-bold tracking-tight" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 95%, transparent)' }}>
                         {spec.value}
                       </div>
                       {spec.sub && (
-                        <div className="text-[11px] font-mono mt-1" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 15%, transparent)' }}>
+                        <div className="text-[11px] font-mono mt-1" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>
                           {spec.sub}
                         </div>
                       )}
@@ -1043,9 +1043,9 @@ export default function MovieDetail() {
               {/* === AUDIO TRACKS — waveform visualization === */}
               {specs.audioTracks.length > 0 && (
                 <div className="mb-8">
-                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase mb-5 flex items-center gap-2" style={{ color: 'rgba(212, 175, 55, 0.35)' }}>
+                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase mb-5 flex items-center gap-2" style={{ color: 'rgba(212, 175, 55, 0.85)' }}>
                     <span>Audio Tracks</span>
-                    <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)' }}>({specs.audioTracks.length})</span>
+                    <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>({specs.audioTracks.length})</span>
                     <span className="ml-auto flex gap-1.5">
                       {uniqueAudioCodecs.slice(0, 4).map(c => (
                         <span key={c} className="text-[9px] font-mono px-1.5 py-0.5 rounded" style={{
@@ -1105,7 +1105,7 @@ export default function MovieDetail() {
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>
+                            <span className="text-sm font-semibold" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 90%, transparent)' }}>
                               {track.codec.replace(/_.*/, '')}
                             </span>
                             {track.isDefault && (
@@ -1114,7 +1114,7 @@ export default function MovieDetail() {
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-2 text-[10px] font-mono mt-0.5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 18%, transparent)' }}>
+                          <div className="flex items-center gap-2 text-[10px] font-mono mt-0.5" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 60%, transparent)' }}>
                             <span>{track.language.toUpperCase()}</span>
                             <span>•</span>
                             <span>{track.channels}ch</span>
@@ -1140,8 +1140,8 @@ export default function MovieDetail() {
               {/* === SUBTITLES === */}
               {specs.subtitleTracks.length > 0 && (
                 <div>
-                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase mb-4" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 18%, transparent)' }}>
-                    Subtitles <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 8%, transparent)' }}>({specs.subtitleTracks.length})</span>
+                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase mb-4" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>
+                    Subtitles <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>({specs.subtitleTracks.length})</span>
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {specs.subtitleTracks.map((track, si) => (
@@ -1160,8 +1160,8 @@ export default function MovieDetail() {
                           </svg>
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 45%, transparent)' }}>{track.language.toUpperCase()}</span>
-                          <span className="text-[8px] font-mono" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 12%, transparent)' }}>{track.codec}</span>
+                          <span className="text-xs font-medium" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 85%, transparent)' }}>{track.language.toUpperCase()}</span>
+                          <span className="text-[9px] font-mono" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 55%, transparent)' }}>{track.codec}</span>
                         </div>
                         {track.forced && (
                           <span className="text-[7px] font-bold px-1 py-0.5 rounded" style={{

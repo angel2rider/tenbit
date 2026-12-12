@@ -411,11 +411,11 @@ export default function Home() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-2 h-2 rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37] animate-pulse" />
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-white/90">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight text-ink/90">
                   Continue Watching
                 </h2>
               </div>
-              <span className="text-xs text-white/70 font-mono">
+              <span className="text-xs text-ink/70 font-mono">
                 {continueWatching.length} in progress
               </span>
             </div>
@@ -592,7 +592,7 @@ export default function Home() {
                       className={`px-3 py-1.5 rounded-xl text-[11px] font-medium tracking-wide transition-all ${
                         isActive
                           ? 'bg-[#d4af37]/25 text-[#d4af37] border border-[#d4af37]/50 font-semibold shadow-[0_0_12px_rgba(212,175,55,0.25)]'
-                          : 'bg-white/[0.03] text-white/60 hover:text-white/90 border border-white/[0.06] hover:bg-white/[0.06]'
+                          : 'bg-ink/[0.04] text-ink/70 hover:text-ink border border-ink/[0.08] hover:bg-ink/[0.07]'
                       }`}
                     >
                       {chip.label}
@@ -608,12 +608,12 @@ export default function Home() {
             (activeTab === 'movies' && processedMovies.length === 0) ||
             (activeTab === 'shows' && processedShows.length === 0)) && (
             <div className="py-20 text-center">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white/30 mb-3">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-ink/[0.05] border border-ink/10 flex items-center justify-center text-ink/40 mb-3">
                 <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                 </svg>
               </div>
-              <p className="text-white/60 font-medium">No titles match the selected filter</p>
+              <p className="text-ink/70 font-medium">No titles match the selected filter</p>
               <button
                 onClick={() => setFilterSort('all')}
                 className="mt-3 text-xs text-[#d4af37] hover:underline"
@@ -633,7 +633,7 @@ export default function Home() {
                       <span className="text-xs font-bold uppercase tracking-widest text-gold-metallic">
                         Series & Shows ({processedShows.length})
                       </span>
-                      <div className="h-[1px] flex-1 bg-white/10" />
+                      <div className="h-px flex-1 bg-ink/10" />
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
                       {visibleShows.map((show, i) => (
@@ -641,10 +641,10 @@ export default function Home() {
                       ))}
                     </div>
                     <div className="flex items-center gap-2 mt-10 mb-4">
-                      <span className="text-xs font-bold uppercase tracking-widest text-white/70">
+                      <span className="text-xs font-bold uppercase tracking-widest text-ink/70">
                         Films & Cinema ({processedMovies.length})
                       </span>
-                      <div className="h-[1px] flex-1 bg-white/10" />
+                      <div className="h-px flex-1 bg-ink/10" />
                     </div>
                   </div>
                 )}

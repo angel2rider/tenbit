@@ -3,35 +3,14 @@
 @tailwind utilities;
 
 /* Self-hosted Inter (no Google Fonts request per visitor — keeps the site's
-   URL away from third parties). It's a variable font, so every weight maps to
-   the same preloaded woff2. Unused Playfair faces were removed. */
+   URL away from third parties). This is the official variable build, so
+   every weight from 100 to 900 is real: headings are cut, not faux-bolded. */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/Inter-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/Inter-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/Inter-normal-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/fonts/Inter-normal-400.woff2') format('woff2');
+  src: url('/fonts/Inter-latin-wght.woff2') format('woff2');
 }
 /* === Theme palette — registered as animatable custom properties === */
 @property --theme-bg {
@@ -88,6 +67,13 @@
   --theme-accent-dark: #5e3704;
   --theme-text: #f7f5f0;
   --theme-vignette: 0%;
+  /* "ink" is the page's foreground as RGB channels, so Tailwind's opacity
+     modifiers work (text-ink/70). It is white on obsidian and the warm
+     charcoal of the text on ivory. Dark plates keep text-white. */
+  --ink: 255 255 255;
+  /* Gold lettering: bright specular stops on obsidian. The ivory theme and
+     the dark-stage scope override it (see below). */
+  --gold-text: linear-gradient(135deg, #fff4cf 0%, #e8b948 20%, #c48d24 40%, #fff8e7 55%, #8f5e12 75%, #dfa732 100%);
   --gold-metallic-gradient: linear-gradient(150deg, #fae29c 0%, #dea42b 20%, #b37916 42%, #5e3704 65%, #ba8220 85%, #ebb742 100%);
   --gold-specular-gradient: linear-gradient(150deg, #ffffff 0%, #fae29c 22%, #c78c22 46%, #5a3404 70%, #b8801e 86%, #ffefa6 100%);
 }
@@ -206,6 +192,22 @@
   --theme-accent-light: #b98344;
   --theme-text: #1c1813;
   --theme-vignette: 0%;
+  --ink: 28 24 19;
+  /* Gold lettering on ivory: the bright specular stops vanish on a light
+     page, so the light theme uses the bronze half of the gradient. */
+  --gold-text: linear-gradient(135deg, #6b4515 0%, #a8742a 28%, #8c5f1d 52%, #b98344 76%, #6b4515 100%);
+}
+
+/* A dark surface inside the light theme (the detail pages, the speed lab,
+   the search overlay). Re-pins the dark tokens so theme-aware text, gold
+   lettering and plates read correctly on the dark backdrop. */
+.stage-dark {
+  --theme-bg: #070605;
+  --theme-surface: #110f0b;
+  --theme-text: #f7f5f0;
+  --ink: 255 255 255;
+  --gold-text: linear-gradient(135deg, #fff4cf 0%, #e8b948 20%, #c48d24 40%, #fff8e7 55%, #8f5e12 75%, #dfa732 100%);
+  color: var(--theme-text);
 }
 
 [data-theme="light"] ::-webkit-scrollbar-thumb {
@@ -544,15 +546,7 @@
 
   /* === 24K Real Metallic Gold Text Utility with Living Specular Glint === */
   .text-gold-metallic {
-    background: linear-gradient(
-      135deg,
-      #fff4cf 0%,
-      #e8b948 20%,
-      #c48d24 40%,
-      #fff8e7 55%,
-      #8f5e12 75%,
-      #dfa732 100%
-    );
+    background: var(--gold-text);
     background-size: 200% auto;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -724,91 +718,77 @@
       border-color 0.9s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
+  /* Each badge is a solid obsidian plate with a tinted hairline and a
+     tinted label. Solid plates keep them legible on posters and the hero. */
   .badge-4k {
-    background: rgba(99, 102, 241, 0.1);
+    background: #0f0e1c;
     color: #a5b4fc;
-    border: 1px solid rgba(99, 102, 241, 0.12);
+    border: 1px solid rgba(129, 140, 248, 0.45);
   }
 
   .badge-hdr {
-    background: rgba(245, 158, 11, 0.1);
+    background: #1a1206;
     color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.45);
   }
 
   .badge-dv {
-    background: rgba(168, 85, 247, 0.1);
-    color: #c084fc;
-    border: 1px solid rgba(168, 85, 247, 0.12);
+    background: #150d1e;
+    color: #d8b4fe;
+    border: 1px solid rgba(192, 132, 252, 0.45);
   }
 
   .badge-atmos {
-    background: rgba(129, 140, 248, 0.1);
-    color: #a5b4fc;
-    border: 1px solid rgba(129, 140, 248, 0.12);
+    background: #0f0f1c;
+    color: #c7d2fe;
+    border: 1px solid rgba(165, 180, 252, 0.45);
   }
 
   .badge-imax {
-    background: rgba(251, 191, 36, 0.08);
+    background: #1a1506;
     color: #fde68a;
-    border: 1px solid rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(253, 230, 138, 0.45);
   }
 
   .badge-codec {
-    background: rgba(52, 211, 153, 0.08);
+    background: #071a14;
     color: #6ee7b7;
-    border: 1px solid rgba(52, 211, 153, 0.1);
+    border: 1px solid rgba(110, 231, 183, 0.4);
   }
 
   .badge-audio {
-    background: rgba(6, 182, 212, 0.08);
+    background: #061a1e;
     color: #67e8f9;
-    border: 1px solid rgba(6, 182, 212, 0.1);
+    border: 1px solid rgba(103, 232, 249, 0.4);
   }
 
-  /* Darker badge variants for light mode (bright pastels are unreadable on ivory) */
-  [data-theme="light"] .badge-4k {
-    background: rgba(67, 56, 202, 0.08);
-    color: #4338ca;
-    border: 1px solid rgba(67, 56, 202, 0.12);
-  }
-  [data-theme="light"] .badge-hdr {
-    background: rgba(180, 83, 9, 0.08);
-    color: #b45309;
-    border: 1px solid rgba(180, 83, 9, 0.12);
-  }
-  [data-theme="light"] .badge-dv {
-    background: rgba(124, 58, 237, 0.08);
-    color: #7c3aed;
-    border: 1px solid rgba(124, 58, 237, 0.12);
-  }
-  [data-theme="light"] .badge-atmos {
-    background: rgba(67, 56, 202, 0.08);
-    color: #4338ca;
-    border: 1px solid rgba(67, 56, 202, 0.12);
-  }
-  [data-theme="light"] .badge-imax {
-    background: rgba(161, 98, 7, 0.08);
-    color: #a16207;
-    border: 1px solid rgba(161, 98, 7, 0.12);
-  }
-  [data-theme="light"] .badge-codec {
-    background: rgba(4, 120, 87, 0.08);
-    color: #047857;
-    border: 1px solid rgba(4, 120, 87, 0.12);
-  }
-  [data-theme="light"] .badge-audio {
-    background: rgba(14, 116, 144, 0.08);
-    color: #0e7490;
-    border: 1px solid rgba(14, 116, 144, 0.12);
-  }
+  /* Secondary tags (resolution, codec, audio and container). The same
+     solid-plate treatment, one hue per family. */
+  .badge-1080p { background: #071226; color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.4); }
+  .badge-1440p { background: #0d0f24; color: #a5b4fc; border: 1px solid rgba(165, 180, 252, 0.4); }
+  .badge-720p { background: #061a1e; color: #67e8f9; border: 1px solid rgba(103, 232, 249, 0.4); }
+  .badge-h264 { background: #071a24; color: #7dd3fc; border: 1px solid rgba(125, 211, 252, 0.4); }
+  .badge-dts { background: #1f0d07; color: #fdba74; border: 1px solid rgba(253, 186, 116, 0.4); }
+  .badge-truehd { background: #1f0a14; color: #f9a8d4; border: 1px solid rgba(249, 168, 212, 0.4); }
+  .badge-aac { background: #111a06; color: #bef264; border: 1px solid rgba(190, 242, 100, 0.4); }
+  .badge-flac { background: #071a0e; color: #86efac; border: 1px solid rgba(134, 239, 172, 0.4); }
+  .badge-opus { background: #061a18; color: #5eead4; border: 1px solid rgba(94, 234, 212, 0.4); }
+  .badge-mp3 { background: #1a1806; color: #fde047; border: 1px solid rgba(253, 224, 71, 0.4); }
+  .badge-container { background: #17150f; color: #d6d3d1; border: 1px solid rgba(214, 211, 209, 0.3); }
+  .badge-10bit { background: #071226; color: #bfdbfe; border: 1px solid rgba(191, 219, 254, 0.35); }
+  .badge-remux { background: #1f1505; color: #fcd34d; border: 1px solid rgba(252, 211, 77, 0.45); }
+  .badge-webdl { background: #061a1e; color: #a5f3fc; border: 1px solid rgba(165, 243, 252, 0.35); }
+  .badge-fallback { background: #17150f; color: #d6d3d1; border: 1px solid rgba(214, 211, 209, 0.25); }
+
+
+  /* Light theme uses the same solid plates; only the page behind changes. */
 
   /* === Section titles === */
   .section-title {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 1.85rem;
     font-weight: 800;
-    color: #ffffff;
+    color: var(--theme-text, #ffffff);
     letter-spacing: -0.035em;
     line-height: 1.1;
   }
@@ -928,11 +908,13 @@
     filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.25));
   }
 
-  .scrollbar-hide {
+  .scrollbar-hide,
+  .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
-  .scrollbar-hide::-webkit-scrollbar {
+  .scrollbar-hide::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
 }

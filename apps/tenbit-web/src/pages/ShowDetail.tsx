@@ -352,7 +352,7 @@ export default function ShowDetail() {
       initial="initial"
       animate="animate"
       exit="exit"
-      className="min-h-screen text-[#f0ede8]"
+      className="min-h-screen stage-dark"
     >
       {/* === FIXED CINEMATIC TRAILER BACKGROUND — stays put while content scrolls over it === */}
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none details-backdrop">

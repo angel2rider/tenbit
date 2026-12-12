@@ -17,7 +17,7 @@ export default function SpeedTest() {
       initial="initial"
       animate="animate"
       exit="exit"
-      className="min-h-screen pt-24 sm:pt-32 pb-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-[#f0ede8]"
+      className="stage-dark min-h-screen pt-24 sm:pt-32 pb-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto"
     >
       {/* Breadcrumb back to Library */}
       <div className="mb-6">

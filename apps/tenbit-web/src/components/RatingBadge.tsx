@@ -76,7 +76,7 @@ function getRatingConfig(rawRating: string) {
   return {
     label: rawRating.trim(),
     description,
-    style: 'bg-white/5 border-white/20 text-white/75',
+    style: 'bg-white/5 border-white/20 text-ink/80',
   };
 }
 

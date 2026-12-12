@@ -35,7 +35,7 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
             <img
               src={posterUrl}
               alt={show.title}
-              className={isLandscape ? 'w-full h-full object-cover transition-all duration-800 group-hover:scale-105' : 'poster-img'}
+              className={isLandscape ? 'w-full h-full object-cover transition-all duration-700 group-hover:scale-105' : 'poster-img'}
               loading="lazy"
               decoding="async"
             />
@@ -120,12 +120,14 @@ export default function ShowCard({ show, index = 0, variant = 'default' }: ShowC
         {/* Title & info */}
         <div className="mt-3 px-0.5">
           <h3
-            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 text-white/90 group-hover:text-[#d4af37]"
+            className="text-sm sm:text-base font-semibold leading-snug truncate transition-colors duration-200 group-hover:text-[#d4af37]"
+            style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 92%, transparent)' }}
           >
             {show.title}
           </h3>
           <div
-            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1 whitespace-nowrap overflow-hidden text-ellipsis text-white/70 transition-colors duration-200"
+            className="flex items-center gap-1.5 sm:gap-2 text-xs mt-1 whitespace-nowrap overflow-hidden text-ellipsis transition-colors duration-200"
+            style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}
           >
             <span className="shrink-0">{show.firstAirYear || ''}</span>
             {show.genres && show.genres.length > 0 && (

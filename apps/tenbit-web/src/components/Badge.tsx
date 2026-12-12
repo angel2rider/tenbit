@@ -12,9 +12,9 @@ const badgeStyles: Record<string, BadgeStyle> = {
   // Resolution
   '4K': { className: 'badge-4k', icon: '4K' },
   '2160p': { className: 'badge-4k', icon: '4K' },
-  '1080p': { className: 'bg-blue-500/8 border-blue-500/15 text-blue-300/80', icon: '1080p' },
-  '1440p': { className: 'bg-indigo-500/8 border-indigo-500/15 text-indigo-300/80', icon: '1440p' },
-  '720p': { className: 'bg-cyan-500/8 border-cyan-500/15 text-cyan-300/80', icon: '720p' },
+  '1080p': { className: 'badge-1080p', icon: '1080p' },
+  '1440p': { className: 'badge-1440p', icon: '1440p' },
+  '720p': { className: 'badge-720p', icon: '720p' },
 
   // HDR
   HDR: { className: 'badge-hdr', icon: 'HDR' },
@@ -26,7 +26,7 @@ const badgeStyles: Record<string, BadgeStyle> = {
   // Video codecs
   HEVC: { className: 'badge-codec', icon: 'HEVC' },
   H265: { className: 'badge-codec', icon: 'H.265' },
-  H264: { className: 'bg-sky-500/8 border-sky-500/15 text-sky-300/80', icon: 'H.264' },
+  H264: { className: 'badge-h264', icon: 'H.264' },
   AV1: { className: 'badge-codec', icon: 'AV1' },
   VP9: { className: 'badge-codec', icon: 'VP9' },
   x265: { className: 'badge-codec', icon: 'x265' },
@@ -34,34 +34,34 @@ const badgeStyles: Record<string, BadgeStyle> = {
   // Audio
   Atmos: { className: 'badge-atmos', icon: 'Atmos' },
   'Dolby Atmos': { className: 'badge-atmos', icon: 'Atmos' },
-  'DTS-HD': { className: 'bg-rose-500/8 border-rose-500/15 text-rose-300/80', icon: 'DTS-HD' },
-  'DTS-HD MA': { className: 'bg-rose-500/8 border-rose-500/15 text-rose-300/80', icon: 'DTS-HD MA' },
-  'DTS:X': { className: 'bg-rose-500/10 border-rose-500/20 text-rose-300', icon: 'DTS:X' },
-  TrueHD: { className: 'bg-pink-500/8 border-pink-500/15 text-pink-300/80', icon: 'TrueHD' },
-  'Dolby TrueHD': { className: 'bg-pink-500/8 border-pink-500/15 text-pink-300/80', icon: 'TrueHD' },
+  'DTS-HD': { className: 'badge-dts', icon: 'DTS-HD' },
+  'DTS-HD MA': { className: 'badge-dts', icon: 'DTS-HD MA' },
+  'DTS:X': { className: 'badge-dts', icon: 'DTS:X' },
+  TrueHD: { className: 'badge-truehd', icon: 'TrueHD' },
+  'Dolby TrueHD': { className: 'badge-truehd', icon: 'TrueHD' },
   EAC3: { className: 'badge-audio', icon: 'E-AC3' },
   AC3: { className: 'badge-audio', icon: 'AC3' },
-  DTS: { className: 'bg-orange-500/8 border-orange-500/15 text-orange-300/80', icon: 'DTS' },
-  AAC: { className: 'bg-lime-500/8 border-lime-500/15 text-lime-300/80', icon: 'AAC' },
-  FLAC: { className: 'bg-green-500/8 border-green-500/15 text-green-300/80', icon: 'FLAC' },
-  Opus: { className: 'bg-teal-500/8 border-teal-500/15 text-teal-300/80', icon: 'Opus' },
-  MP3: { className: 'bg-yellow-500/8 border-yellow-500/15 text-yellow-300/80', icon: 'MP3' },
+  DTS: { className: 'badge-dts', icon: 'DTS' },
+  AAC: { className: 'badge-aac', icon: 'AAC' },
+  FLAC: { className: 'badge-flac', icon: 'FLAC' },
+  Opus: { className: 'badge-opus', icon: 'Opus' },
+  MP3: { className: 'badge-mp3', icon: 'MP3' },
 
   // Containers
-  matroska: { className: 'bg-white/5 border-white/10 text-white/50', icon: 'MKV' },
-  mkv: { className: 'bg-white/5 border-white/10 text-white/50', icon: 'MKV' },
-  mp4: { className: 'bg-white/5 border-white/10 text-white/50', icon: 'MP4' },
-  webm: { className: 'bg-white/5 border-white/10 text-white/50', icon: 'WebM' },
+  matroska: { className: 'badge-container', icon: 'MKV' },
+  mkv: { className: 'badge-container', icon: 'MKV' },
+  mp4: { className: 'badge-container', icon: 'MP4' },
+  webm: { className: 'badge-container', icon: 'WebM' },
 
   // IMAX
   IMAX: { className: 'badge-imax', icon: 'IMAX' },
 
   // General
-  '10-bit': { className: 'bg-blue-500/8 border-blue-500/15 text-blue-300/70', icon: '10-bit' },
-  '10bit': { className: 'bg-blue-500/8 border-blue-500/15 text-blue-300/70', icon: '10-bit' },
-  REMUX: { className: 'bg-amber-500/8 border-amber-500/15 text-amber-300/80', icon: 'REMUX' },
-  'WEB-DL': { className: 'bg-cyan-500/8 border-cyan-500/15 text-cyan-300/70', icon: 'WEB-DL' },
-  BluRay: { className: 'bg-blue-500/8 border-blue-500/15 text-blue-300/70', icon: 'BluRay' },
+  '10-bit': { className: 'badge-10bit', icon: '10-bit' },
+  '10bit': { className: 'badge-10bit', icon: '10-bit' },
+  REMUX: { className: 'badge-remux', icon: 'REMUX' },
+  'WEB-DL': { className: 'badge-webdl', icon: 'WEB-DL' },
+  BluRay: { className: 'badge-10bit', icon: 'BluRay' },
 };
 
 const sizeClasses = {
@@ -79,7 +79,7 @@ function getBadgeStyle(type: string): BadgeStyle {
   }
 
   return {
-    className: 'bg-white/3 border-white/6 text-white/50',
+    className: 'badge-fallback',
     icon: type,
   };
 }

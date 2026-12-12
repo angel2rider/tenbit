@@ -118,7 +118,7 @@ export default function Layout({ children }: LayoutProps) {
                   <span style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 20%, transparent)' }}>/</span>
                   <Link
                     to="/"
-                    className="apple-glass-capsule text-[11px] uppercase tracking-wider transition-all duration-300 hover:scale-105"
+                    className="apple-glass-capsule text-[11px] uppercase tracking-wider text-white/80 transition-all duration-300 hover:scale-105"
                   >
                     <span>←</span>
                     <span>Library</span>
@@ -139,7 +139,7 @@ export default function Layout({ children }: LayoutProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <span className="text-[11px] font-medium tracking-wider hidden sm:inline">Search</span>
-                <kbd className="text-[9px] font-mono px-1.5 py-0.2 rounded hidden sm:inline bg-white/10 opacity-70">⌘K</kbd>
+                <kbd className="text-[9px] font-mono px-1.5 py-px rounded hidden sm:inline bg-white/10 opacity-70">⌘K</kbd>
               </button>
 
               {/* Speed Diagnostic Trigger */}
@@ -227,29 +227,28 @@ export default function Layout({ children }: LayoutProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
           <div className="flex flex-col items-center gap-6">
             <div className="flex items-center gap-4">
-              <span className="text-[10px] tracking-[0.35em] uppercase font-bold text-gold-metallic">
+              <span className="text-[11px] tracking-[0.35em] uppercase font-bold text-gold-metallic">
                 Tenbit
               </span>
-              <span className="w-1 h-1 rounded-full bg-[#d4af37]/40" />
-              <span className="text-[10px] tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>
+              <span className="w-1 h-1 rounded-full bg-[#d4af37]/60" />
+              <span className="text-xs tracking-wide text-ink/70">
                 Personal cinema archive
               </span>
             </div>
-            <div className="flex items-center gap-3" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 6%, transparent)' }}>
-              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(212, 175, 55, 0.8)' }}>Curated with care</span>
-              <span className="w-px h-3" style={{ background: 'rgba(212, 175, 55, 0.1)' }} />
+            <div className="flex items-center gap-3 text-xs text-ink/60">
+              <span className="text-gold-metallic font-semibold">Curated with care</span>
+              <span className="w-px h-3 bg-ink/15" />
               <Link
                 to="/speedtest"
-                className="text-[10px] uppercase font-mono tracking-wider transition-colors hover:text-[#d4af37] inline-flex items-center gap-1.5"
-                style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#d4af37]"
               >
-                <svg className="w-3 h-3 text-[#d4af37]/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3 h-3 text-[#d4af37]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
                 <span>Speed Test</span>
               </Link>
-              <span className="w-px h-3" style={{ background: 'rgba(212, 175, 55, 0.1)' }} />
-              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'color-mix(in srgb, var(--theme-text, #f0ede8) 70%, transparent)' }}>v1.0</span>
+              <span className="w-px h-3 bg-ink/15" />
+              <span className="font-mono">v1.0</span>
             </div>
           </div>
         </div>

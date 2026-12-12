@@ -32,6 +32,9 @@ export default {
           subtle: '#f5f3ef40',
           faint: '#f5f3ef15',
         },
+        // Foreground that follows the theme (white on obsidian, charcoal on
+        // ivory). See --ink in index.css.
+        ink: 'rgb(var(--ink) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],

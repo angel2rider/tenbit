@@ -31,6 +31,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-09 | docs | the docs rewritten against the code, with a history |
 | 2026-12-10 | content.st statuses | 12 stale statuses refreshed; the other 18 movies queued |
 | 2026-12-10 | content.st ads | the embed's 4-click pop-under gate; the player sandboxes content.st only |
+| 2026-12-10 | design sweep | real variable Inter, light mode made legible, badge plates, dead CSS classes |
 
 ## 1. The start (2026-08-15)
 
@@ -256,6 +257,44 @@ to 50 ready + 18 uploading and content.st pulled the files. A detached
 10-minute refresher (`/tmp/contentst-refresh.sh` on the VPS) runs
 `contentst sync` until nothing is in flight, then republishes the six state
 files via `/api/publish` so the bucket/FreeMilk see them too.
+
+## 13. The design sweep (2026-12-10)
+
+A pass over the site's look found four systemic problems, none of them new —
+each had been true since the privacy font move (2026-08-16) and the gold
+theme's early days:
+
+1. **Every heading was faux-bold.** The privacy hardening replaced Google
+   Fonts with self-hosted files, but the web app got a single 25 KB
+   `Inter-normal-400` file declared at four weights — one regular cut, so
+   `font-black` and `font-bold` headings were synthesized (smeared, uneven)
+   and a measured width test proved every weight identical. The fix is the
+   official **variable Inter** (`Inter-latin-wght.woff2`, 47 KB, weights
+   100–900, OFL): real cuts everywhere, one file, still self-hosted. The
+   `index.html` preload follows the new name.
+2. **Light mode was mostly invisible.** ~150 hard-coded `text-white/*`
+   classes sat on theme-coloured surfaces, so on ivory the card titles,
+   filter chips, section labels and footer vanished, and the detail pages
+   mixed dark stage text with ivory theme text. The fix is a theme-aware
+   foreground: the **`ink` token** (`--ink` RGB channels, white on obsidian,
+   charcoal on ivory) for text on the page background, plus a **`.stage-dark`**
+   scope that re-pins the dark tokens for the detail pages, the speed lab and
+   the search overlay (which stay dark in both themes). Text on dark plates
+   and photos stays `text-white/*` by design.
+3. **Half the badges had no style at all.** `bg-blue-500/8`,
+   `border-white/6`, `bg-white/3` and friends are not in Tailwind's opacity
+   scale, so those badge classes never generated CSS — resolution, codec,
+   audio and container badges rendered as bare text. They are now solid
+   obsidian plates with a tinted hairline and label (one hue per family),
+   which also makes them legible on posters in both themes.
+4. **Dead classes and faint labels.** `scrollbar-none` was used three times
+   and never defined (scrollbars showed); `duration-800` and `py-0.2` are not
+   real steps; the spec/audio/subtitle labels sat at 7–20% opacity. All
+   lifted to real steps and readable opacities, gold text got a bronze
+   variant for ivory (`--gold-text`), and the footer's fragmentary 9–10px
+   labels were rebuilt at a proper scale.
+
+The palette is untouched: obsidian plates, 24K gold, the ivory light theme.
 
 ## What was removed, and why
 

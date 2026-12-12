@@ -115,6 +115,13 @@ redundancy".
    repositories and screenshots.
 8. **Docs change in the same commit as the code.** A route, env var, state
    file or provider that the docs do not know is a bug waiting to happen.
+9. **The site is gold-on-obsidian with a light mode that actually works.**
+   The palette lives in `index.css` (`:root` dark, `[data-theme="light"]`
+   ivory, `.stage-dark` for the dark detail/lab pages). Text on a
+   theme-coloured surface uses the `ink` token (`text-ink/70`), text on a
+   dark plate or photo uses `text-white/*` — never a bare `text-white` on
+   the page background, or light mode loses it. Every weight is the real
+   variable Inter; don't re-add per-weight `@font-face` stubs.
 
 ## Where to change what
 
