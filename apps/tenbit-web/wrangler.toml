@@ -1,25 +1,13 @@
 name = "tenbit-web"
-main = "worker/index.ts"
 compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Burner Cloudflare account (separated from the personal account).
-# Deployed on the account's workers.dev subdomain — the tenbit.dpdns.org
-# zone still lives on the old account; re-add the [[routes]] block below
-# once the zone is moved over.
-workers_dev = true
-
-# Static assets configuration
-[assets]
-directory = "./dist"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-# Serve JS/CSS/fonts straight from the edge (no Worker invocation, no cold
-# starts). Only the HTML shell runs through the Worker, so it can inject the
-# hero-image <link rel=preload> — that starts the LCP request during HTML parse
-# instead of waiting for React to fetch the catalog. Security headers are in
-# public/_headers (copied to dist/ by Vite) and mirrored in the Worker.
-run_worker_first = ["/", "/index.html", "/api/*"]
+# Cloudflare Pages on the burner account: dist/ is the static output and
+# functions/ holds the API (catch-all + root middleware). Deploy with
+# `npm run build && npx wrangler pages deploy dist --project-name tenbit-web`.
+# The tenbit.dpdns.org zone still lives on the old account — attach it under
+# Pages > Custom domains once the zone is moved over.
+pages_build_output_dir = "./dist"
 
 # KV Namespace for manifest storage (kept as a cache during the D1 transition)
 # Create the namespace: wrangler kv:namespace create "MANIFEST"
@@ -38,9 +26,9 @@ migrations_dir = "migrations"
 
 # Environment variables
 [vars]
-# HF_TOKEN is a Worker secret on the burner account (set with
-# `npx wrangler secret put HF_TOKEN`); the bucket reads below tolerate
-# its absence because the mirror bucket is public.
+# HF_TOKEN is a Pages secret on the burner account (set with
+# `npx wrangler pages secret put HF_TOKEN --project-name tenbit-web`);
+# the bucket reads below tolerate its absence because the mirror is public.
 HF_BUCKET = "sacreblue/tenbit-bkp"
 TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
 # HMAC secret for signed stream URLs (/api/dl & /api/stream). When set, every
@@ -48,9 +36,5 @@ TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
 # CLI for vidmoly uploads). Keep in sync with the CLI env on the VPS/Mac.
 STREAM_SIGNING_SECRET = "639a31569a694d977bc2e785e2a25b012e32924f19f1b636ba8738619c72af8e"
 
-# Custom domain — re-add once the tenbit.dpdns.org zone is moved to the
-# burner account (delegation change at DigitalPlat), then set
-# workers_dev = false again:
-# [[routes]]
-# pattern = "tenbit.dpdns.org/*"
-# zone_name = "tenbit.dpdns.org"
+# Custom domain: attach tenbit.dpdns.org under Pages > Custom domains after
+# moving that zone to the burner account (delegation change at DigitalPlat).

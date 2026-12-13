@@ -10,7 +10,7 @@
     "preview": "concurrently -n api,fe -c yellow,cyan \"wrangler dev --port 8787 --local\" \"vite preview\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",
-    "deploy": "vite build && wrangler deploy",
+    "deploy": "vite build && wrangler pages deploy dist --project-name tenbit-web --branch main",
     "dev:worker": "wrangler dev --port 8787 --local"
   },
   "dependencies": {

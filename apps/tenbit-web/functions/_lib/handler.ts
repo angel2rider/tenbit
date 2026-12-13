@@ -1,11 +1,13 @@
 // ============================================================
-// Tenbit Cloudflare Worker
-// Serves React SPA + catalog API. Media is never proxied: /api/dl and
-// /api/stream answer 302 to the Hugging Face CDN (see handleStream).
+// Tenbit Cloudflare Pages Functions library (functions/api/[[path]].ts)
+// Serves the catalog API. The SPA itself is static Pages output; the root
+// middleware only injects the hero preload/catalog bootstrap into '/'.
+// Media is never proxied: /api/dl and /api/stream answer 302 to the
+// Hugging Face CDN (see handleStream).
 // ============================================================
 
 interface Env {
-  ASSETS: any;
+  ASSETS?: any; // absent under Pages — context.next() serves assets instead
   MANIFEST: any;
   DB?: any;
   // Optional: the mirror bucket is public, so reads work without it.
@@ -91,17 +93,14 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join("; "),
 };
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+/// Pages Function entry (see functions/api/[[path]].ts). Handles every
+/// /api/* route; returns null for anything else so the caller can fall
+/// through to static assets. There is no Worker fetch anymore — hosting
+/// is Cloudflare Pages, and this file is its functions library.
+export async function handleApiRequest(request: Request, env: Env): Promise<Response | null> {
     const url = new URL(request.url);
     const path = url.pathname;
-
-    // HTML shell: inject a preload for the first hero backdrop. Without this
-    // the LCP image is discovered only after React downloads, parses ~40 KB
-    // of catalog JSON and renders — a full extra network waterfall.
-    if (path === "/" || path === "/index.html") {
-      return handleDocument(request, env);
-    }
+    if (!path.startsWith("/api/")) return null;
 
     // Light per-IP throttle on API endpoints (enumeration protection).
     // Stream endpoints are EXCLUDED — they get their own generous limiter
@@ -352,25 +351,15 @@ export default {
       return handleSubtitle(subPath, env, request);
     }
 
-    // --- Fallback: Serve static assets (React SPA) ---
-    // Only reached for paths with no matching asset (client-side routes).
-    const assetResponse = await env.ASSETS.fetch(request);
-    const headers = new Headers(assetResponse.headers);
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
-      headers.set(name, value);
-    }
-    return new Response(assetResponse.body, {
-      status: assetResponse.status,
-      statusText: assetResponse.statusText,
-      headers,
-    });
-  },
-};
+    // Unmatched /api/* path — the Pages wrapper answers a JSON 404.
+    return null;
+}
 
 /// Serve index.html with the first hero image preloaded so its request starts
 /// during HTML parsing instead of after the JS bundle + catalog fetch.
-async function handleDocument(request: Request, env: Env): Promise<Response> {
-  const assetResponse = await env.ASSETS.fetch(request);
+/// Used by functions/_middleware.ts for '/' (fetchAsset = context.next()).
+export async function handleDocument(_request: Request, env: Env, fetchAsset: () => Promise<Response>): Promise<Response> {
+  const assetResponse = await fetchAsset();
   if (!assetResponse.ok) return assetResponse;
 
   let preload = "";

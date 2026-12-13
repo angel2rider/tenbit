@@ -432,35 +432,39 @@ every manual correction intact.
 
 ```bash
 cd apps/tenbit-web
-npm run dev          # Vite (5173) + wrangler dev --local (8787) — legacy Worker API
+npm run dev          # Vite (5173) + wrangler dev --local (8787) — Pages Functions API
 npm run typecheck    # tsc --noEmit
 npm run build        # vite build → dist/
 npm run start        # node server.js — the live server (:8787; set DATA_DIR, e.g. .tenbit-web-data)
-npm run deploy       # vite build && wrangler deploy  (burner-account Worker, see below)
+npm run deploy       # vite build && wrangler pages deploy  (burner-account Pages, see below)
 ```
 
 **The live site is the Node server on the VPS**: `server.js`
 serves the built SPA and the API from the seven state files in `/opt/tenbit`, and
 the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
 
-**Burner-account Worker deployment (2026-12-13).** `npm run deploy` also
-publishes `worker/index.ts` + `dist/` to a separate burner Cloudflare account
-(`npx wrangler login` OAuth — no API token; verify with `npx wrangler whoami`).
-The Worker runs at the account's `workers.dev` URL; `tenbit.dpdns.org` still
-resolves through the old account/VPS. Its KV namespace is seeded by hand from
-`state/` (`manifest`, `vidmoly`, `vidara`), the bucket's `contentst.json` and
+**Burner-account Pages deployment (2026-12-13).** `npm run deploy` publishes
+`dist/` + `functions/` to a separate burner Cloudflare account as a **Pages**
+project (`tenbit-web`, at `tenbit-web.pages.dev`; `npx wrangler login` OAuth —
+no API token; verify with `npx wrangler whoami`). The API is Pages Functions:
+`functions/api/[[path]].ts` delegates to `functions/_lib/handler.ts`, and
+`functions/_middleware.ts` only injects the hero preload/catalog bootstrap into
+`/`. There is no Worker deployment. `tenbit.dpdns.org` still resolves through
+the old account/VPS. Its KV namespace is seeded by hand from `state/`
+(`manifest`, `vidmoly`, `vidara`), the bucket's `contentst.json` and
 `.tenbit-web-data/webstreams.json` — always pass `--remote` (Wrangler 4 `kv key
-put` defaults to local storage). `HF_TOKEN` is a Worker secret
-(`npx wrangler secret put HF_TOKEN`). **Video is never proxied through
-Cloudflare**: `/api/dl` and `/api/stream` return `302` to the HF CDN URL
-(content-length 0), on this deployment and the VPS alike.
+put` defaults to local storage). `HF_TOKEN` is a Pages secret
+(`npx wrangler pages secret put HF_TOKEN --project-name tenbit-web`).
+**Video is never proxied through Cloudflare**: `/api/dl` and `/api/stream`
+return `302` to the HF CDN URL (content-length 0), on this deployment and
+the VPS alike.
 
 | Route | Purpose |
 |---|---|
 | `/api/library` | compact catalog for the first paint (`/api/movies` + `/api/shows` fallback) |
 | `/api/movies` / `/api/movies/:id` | movies list / detail |
 | `/api/shows` / `/api/shows/:id` / `/api/shows/:id/season/:n` | shows, seasons, episodes |
-| `/api/search?q=` | title/genre search (in-memory on the VPS, FTS5 on the Worker) |
+| `/api/search?q=` | title/genre search (in-memory on the VPS; FTS5 when D1 is populated) |
 | `/api/manifest` | the whole manifest |
 | `/api/vidara` / `/api/contentst` / `/api/vidmoly` | provider state maps |
 | `/api/stream-url` | mint a signed `/api/dl` URL (`?movie=`, `?version=`, `?episode=`, `?stream=`) |

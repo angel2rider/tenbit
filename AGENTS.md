@@ -61,8 +61,8 @@
 - Never let the docs describe a retired shape (the Worker as the live site, three state files, Vidmoly as the only provider, `/api/library` missing): the docs were rewritten on 2026-12-09 to match the code — keep them that way.
 
 ## 8. The Public Site & FreeMilk
-- The live site is `apps/tenbit-web/server.js` on the VPS (`tenbit-web.service`, port 8787 behind the tunnel). The same Worker also runs on a **burner Cloudflare account** at its workers.dev URL (`npm run deploy`, Wrangler OAuth — no API token; KV seeded via `wrangler kv key put --remote`); the custom-domain zone still lives on the old account.
-- The site API is read-only (`GET`/`HEAD`; `POST` → `405`), `no-store` on the admin side, strict CSP/no-referrer, and `/api/dl` + `/api/stream` must stay a **302** to a presigned HF CDN URL on **every** deployment (VPS and Cloudflare Worker) — never proxy media through the VPS or Cloudflare (CF suspended the domain for video proxying once).
+- The live site is `apps/tenbit-web/server.js` on the VPS (`tenbit-web.service`, port 8787 behind the tunnel). The same site also runs on a **burner Cloudflare account as Pages** (project `tenbit-web` at `tenbit-web.pages.dev`, `npm run deploy` = pages deploy, Wrangler OAuth — no API token; KV seeded via `wrangler kv key put --remote`); there is no Worker deployment, and the custom-domain zone still lives on the old account.
+- The site API is read-only (`GET`/`HEAD`; `POST` → `405`), `no-store` on the admin side, strict CSP/no-referrer, and `/api/dl` + `/api/stream` must stay a **302** to a presigned HF CDN URL on **every** deployment (VPS and Cloudflare Pages) — never proxy media through the VPS or Cloudflare (CF suspended the domain for video proxying once).
 - FreeMilk publishes the same site as a server app (root `Dockerfile` + `scripts/serve-web.mjs`); the image carries no state, so the seven files are pulled from the bucket at boot. `HF_TOKEN` and `STREAM_SIGNING_SECRET` are registered API keys — never bake them into the image.
 - If `STREAM_SIGNING_SECRET` rotates, update `wrangler.toml`, the VPS `.env`, `run-mac.sh` and the FreeMilk key in the same change.
 
