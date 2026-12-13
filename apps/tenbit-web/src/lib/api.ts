@@ -1,6 +1,21 @@
 import type { Movie, TvShow, CompactMovie, CompactShow } from '../types';
 
-const API_BASE = '/api';
+// API base. On the VPS and on Cloudflare Pages the API is same-origin
+// ('/api'). When the SPA is uploaded as static files to a plain host (the
+// FTP trial), build with VITE_API_BASE=https://tenbit-web.pages.dev so the
+// app calls the Pages Functions API instead of the static host, which has
+// no backend.
+const RAW_API_BASE = (import.meta.env?.VITE_API_BASE ?? '').replace(/\/+$/, '');
+const API_BASE = `${RAW_API_BASE}/api`;
+
+/** Absolute URL for an API-relative path. Uses the API origin when the SPA
+ *  runs on a static host, so desktop-player links and copied links survive
+ *  (window.location.origin alone would point at the static host). */
+export function absoluteApiUrl(path: string): string {
+  if (/^https?:/i.test(path)) return path;
+  if (RAW_API_BASE) return `${RAW_API_BASE}${path}`;
+  return `${window.location.origin}${path}`;
+}
 
 interface Library {
   movies: CompactMovie[];

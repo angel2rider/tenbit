@@ -12,6 +12,7 @@ import {
   getTmdbPosterUrl,
   getTrailerUrl,
   resolveTrailerUrl,
+  absoluteApiUrl,
 } from '../lib/api';
 import { formatDuration, formatFileSize, copyToClipboard } from '../lib/storage';
 import type { TvShow, TvEpisode } from '../types';
@@ -325,7 +326,7 @@ export default function ShowDetail() {
     const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
     fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then(async (url) => {
       const target = url || getDirectEpisodeStreamUrl(vStream || ep.stream);
-      const fullUrl = target.startsWith('http') ? target : `${window.location.origin}${target}`;
+      const fullUrl = absoluteApiUrl(target);
       const ok = await copyToClipboard(fullUrl);
       if (ok) {
         setCopiedEpId(ep.id);
@@ -338,7 +339,7 @@ export default function ShowDetail() {
     const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
     fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then((url) => {
       const target = url || getDirectEpisodeStreamUrl(vStream || ep.stream);
-      const fullUrl = target.startsWith('http') ? target : `${window.location.origin}${target}`;
+      const fullUrl = absoluteApiUrl(target);
       // A custom scheme carrying a raw URL is re-parsed by the browser
       // (`vlc://http://host` → `vlc://http//host`), so the whole URL is
       // percent-encoded and setup-vlc-scheme.sh decodes it again.
@@ -353,7 +354,7 @@ export default function ShowDetail() {
     const vStream = selectedVersionId && ep.versions?.find((v) => v.id === selectedVersionId)?.stream;
     fetchSignedEpisodeStreamUrl(ep.id, selectedVersionId).then((url) => {
       const target = url || getDirectEpisodeStreamUrl(vStream || ep.stream);
-      const fullUrl = target.startsWith('http') ? target : `${window.location.origin}${target}`;
+      const fullUrl = absoluteApiUrl(target);
       const m3uContent = `#EXTM3U\n#EXTINF:-1,${show.title} - S${String(ep.seasonNumber).padStart(2, '0')}E${String(ep.episodeNumber).padStart(2, '0')} - ${ep.title}\n${fullUrl}\n`;
       const blob = new Blob([m3uContent], { type: 'application/x-mpegurl' });
       const dlUrl = URL.createObjectURL(blob);

@@ -12,6 +12,7 @@ import {
   getTrailerUrl,
   resolveTrailerUrl,
   slugifyTitle,
+  absoluteApiUrl,
 } from '../lib/api';
 import { formatDuration, formatFileSize, formatBitrate, copyToClipboard } from '../lib/storage';
 import type { Movie, MovieVersion } from '../types';
@@ -343,7 +344,7 @@ export default function MovieDetail() {
     ? `/api/dl/${encodeURIComponent(streamTarget)}`
     : getDirectStreamUrl(movie?.id ?? '');
   const launcherPath = currentSignedUrl ?? fallbackPath;
-  const launcherStreamUrl = `${window.location.origin}${launcherPath}`;
+  const launcherStreamUrl = absoluteApiUrl(launcherPath);
 
   const resolveCurrentStreamUrl = async (): Promise<string> => {
     const version = selectedVersion ?? (movie?.versions && movie.versions[0]);
@@ -358,7 +359,7 @@ export default function MovieDetail() {
       }
     }
     const target = url || (vStream ? `/api/dl/${encodeURIComponent(vStream)}` : getDirectStreamUrl(movie?.id ?? ''));
-    return target.startsWith('http') ? target : `${window.location.origin}${target}`;
+    return absoluteApiUrl(target);
   };
 
   const handleLaunchVlc = async () => {
