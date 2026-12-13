@@ -43,6 +43,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from http import cookiejar
 from urllib import error, request
 from urllib.parse import urljoin
@@ -383,7 +384,96 @@ def vidara_ffmpeg_inputs(master_url: str) -> list[str]:
     return [urljoin(master_url, variants[0][1])] + audios
 
 
+VIDARA_SEGMENT_WORKERS = 16  # parallel segment downloads (aria2c-style)
+
+
+def _playlist_segments(playlist_url: str) -> list[str]:
+    req = request.Request(
+        playlist_url,
+        headers={"User-Agent": USER_AGENT, "Referer": f"{VIDARA_ORIGIN}/"},
+    )
+    with request.urlopen(req, timeout=45) as resp:
+        text = resp.read().decode("utf-8", "replace")
+    urls: list[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("#EXT-X-MAP"):
+            m = re.search(r'URI="([^"]+)"', line)
+            if m:
+                urls.append(urljoin(playlist_url, m.group(1)))
+        elif not line.startswith("#"):
+            urls.append(urljoin(playlist_url, line))
+    return urls
+
+
+def _fetch_segment(url: str, path: Path) -> Path:
+    last: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            req = request.Request(
+                url,
+                headers={"User-Agent": USER_AGENT, "Referer": f"{VIDARA_ORIGIN}/"},
+            )
+            with request.urlopen(req, timeout=120) as resp:
+                path.write_bytes(resp.read())
+            return path
+        except Exception as exc:
+            last = exc
+            if attempt < 3:
+                time.sleep(2 * attempt)
+    raise RuntimeError(f"segment download failed {url.rsplit('/', 1)[-1]}: {last}")
+
+
+def _download_playlist(playlist_url: str, workdir: Path, name: str) -> Path:
+    urls = _playlist_segments(playlist_url)
+    if not urls:
+        raise RuntimeError(f"no segments in playlist {playlist_url}")
+    segdir = workdir / name
+    segdir.mkdir(parents=True, exist_ok=True)
+    parts = [segdir / f"{i:06d}.ts" for i in range(len(urls))]
+    with ThreadPoolExecutor(max_workers=VIDARA_SEGMENT_WORKERS) as pool:
+        list(pool.map(lambda pair: _fetch_segment(pair[0], pair[1]), zip(urls, parts)))
+    out = workdir / f"{name}.ts"
+    with out.open("wb") as fh:
+        for part in parts:
+            with part.open("rb") as src_fh:
+                shutil.copyfileobj(src_fh, fh, length=1024 * 1024)
+    return out
+
+
+def _ffmpeg_download_vidara_parallel(master_url: str, dest: Path) -> None:
+    """Download renditions with 16 parallel segment connections (the way
+    aria2c would), concatenate each rendition's TS in order, and remux
+    locally. Sequential ffmpeg HLS fetching is bound by Vidara's CDN."""
+    inputs = vidara_ffmpeg_inputs(master_url)
+    if len(inputs) == 1 and inputs[0] == master_url:
+        raise RuntimeError("could not parse Vidara master playlist into renditions")
+    names = ["video"] + [f"audio{n}" for n in range(1, len(inputs))]
+    with tempfile.TemporaryDirectory(prefix="tenbit-vidara-segs-") as td:
+        workdir = Path(td)
+        local = [_download_playlist(u, workdir, names[i]) for i, u in enumerate(inputs)]
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+        for p in local:
+            cmd += ["-i", str(p)]
+        cmd += ["-map", "0:v:0"]
+        for n in range(1, len(local)):
+            cmd += ["-map", f"{n}:a:0"]
+        cmd += ["-c", "copy", "-movflags", "+faststart", str(dest)]
+        log(f"  ffmpeg (remux) -> {dest.name}")
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        if proc.returncode != 0:
+            tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-3:]
+            raise RuntimeError("ffmpeg remux failed: " + " | ".join(tail))
+
 def ffmpeg_download(src: str, dest: Path, source: str = "contentst") -> None:
+    if source == "vidara":
+        try:
+            _ffmpeg_download_vidara_parallel(src, dest)
+            return
+        except Exception as exc:
+            log(f"  parallel segment download failed ({exc}); falling back to ffmpeg HLS")
     inputs = vidara_ffmpeg_inputs(src) if source == "vidara" else [src]
     referer = f"Referer: {VIDARA_ORIGIN}/\r\n" if source == "vidara" else "Referer: https://content.st/\r\n"
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]

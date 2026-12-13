@@ -246,8 +246,10 @@ arithmetic captcha image (`3 - 2 = ?`); `scripts/captcha_exemplars.json`
 (template glyphs from labeled samples, kNN with shift-tolerant bitset
 matching) plus a Tesseract fallback solve it, `/api/dl/verify` returns the
 master (~8h token), and ffmpeg downloads the highest-bandwidth variant plus
-every audio rendition as separate inputs (Vidara serves TS segments as `.js`
-files, so `-allowed_segment_extensions …js -extension_picky 0` is required).
+every audio rendition as separate inputs (segments are downloaded with 16 parallel connections and concatenated
+locally, then remuxed — Vidara's CDN throttles sequential fetching;
+ffmpeg's own HLS path with `-allowed_segment_extensions …js
+-extension_picky 0` remains as fallback, since Vidara serves TS as `.js`).
 Captcha/verify calls retry with backoff on 403/429, and a wrong solve simply
 fetches a fresh captcha. content.st remains available with `--source contentst`.
 `scripts/web_streams.py` downloads that rendition with
