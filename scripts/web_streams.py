@@ -288,7 +288,12 @@ def stream_source_vidara(file_code: str) -> str:
     page_url = f"{VIDARA_ORIGIN}/d/{file_code}"
 
     def fetch(url: str, payload: dict | None = None, referer: str | None = None) -> bytes:
-        headers = {"User-Agent": USER_AGENT, "Referer": referer or f"{VIDARA_ORIGIN}/e/{file_code}" }
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json, text/html;q=0.9, */*",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Referer": referer or f"{VIDARA_ORIGIN}/e/{file_code}",
+        }
         data = None
         method = "GET"
         if payload is not None:
@@ -297,6 +302,7 @@ def stream_source_vidara(file_code: str) -> str:
             headers["Origin"] = VIDARA_ORIGIN
             method = "POST"
         last: Exception | None = None
+        nonlocal opener
         for attempt in range(1, 4):
             try:
                 req = request.Request(url, data=data, headers=headers, method=method)
@@ -305,6 +311,11 @@ def stream_source_vidara(file_code: str) -> str:
             except error.HTTPError as exc:
                 last = exc
                 if exc.code in (403, 429) and attempt < 3:
+                    # fresh cookie jar: a flagged DDoS-Guard session can
+                    # poison every retry on the same opener
+                    opener = request.build_opener(
+                        request.HTTPCookieProcessor(cookiejar.CookieJar())
+                    )
                     time.sleep(5 * attempt * 3)
                     continue
                 raise
