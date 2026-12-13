@@ -3,8 +3,11 @@ main = "worker/index.ts"
 compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Serve ONLY at tenbit.dpdns.org — the name-bearing workers.dev URL is off.
-workers_dev = false
+# Burner Cloudflare account (separated from the personal account).
+# Deployed on the account's workers.dev subdomain — the tenbit.dpdns.org
+# zone still lives on the old account; re-add the [[routes]] block below
+# once the zone is moved over.
+workers_dev = true
 
 # Static assets configuration
 [assets]
@@ -23,19 +26,21 @@ run_worker_first = ["/", "/index.html", "/api/*"]
 # For local dev, wrangler creates a local KV automatically with --local flag
 [[kv_namespaces]]
 binding = "MANIFEST"
-id = "5014c9be679146ce8e0d333eb2feb61a"
+id = "d51c7f09ee2a44c790c525907b62a7b4"
 
 # D1 database — source of truth for the catalog (movies/versions/tracks/vidmoly)
 # Create/migrate: npx wrangler d1 migrations apply tenbit --remote
 [[d1_databases]]
 binding = "DB"
 database_name = "tenbit"
-database_id = "a1b495ba-380f-42d7-8ddf-4808d76cdb34"
+database_id = "c6890343-5542-43a2-a0ff-8f92619b694f"
 migrations_dir = "migrations"
 
 # Environment variables
 [vars]
-HF_TOKEN = ""
+# HF_TOKEN is a Worker secret on the burner account (set with
+# `npx wrangler secret put HF_TOKEN`); the bucket reads below tolerate
+# its absence because the mirror bucket is public.
 HF_BUCKET = "sacreblue/tenbit-bkp"
 TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
 # HMAC secret for signed stream URLs (/api/dl & /api/stream). When set, every
@@ -43,8 +48,9 @@ TMDB_API_KEY = "d67b9d3c45a34b9aee9a231b6b87a8db"
 # CLI for vidmoly uploads). Keep in sync with the CLI env on the VPS/Mac.
 STREAM_SIGNING_SECRET = "639a31569a694d977bc2e785e2a25b012e32924f19f1b636ba8738619c72af8e"
 
-# Custom domain — the public site lives at tenbit.dpdns.org (a Cloudflare
-# zone on this account). workers_dev is flipped to false once this is live.
-[[routes]]
-pattern = "tenbit.dpdns.org/*"
-zone_name = "tenbit.dpdns.org"
+# Custom domain — re-add once the tenbit.dpdns.org zone is moved to the
+# burner account (delegation change at DigitalPlat), then set
+# workers_dev = false again:
+# [[routes]]
+# pattern = "tenbit.dpdns.org/*"
+# zone_name = "tenbit.dpdns.org"

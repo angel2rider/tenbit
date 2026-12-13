@@ -1,13 +1,16 @@
 // ============================================================
 // Tenbit Cloudflare Worker
-// Serves React SPA + proxies Hugging Face bucket content
+// Serves React SPA + catalog API. Media is never proxied: /api/dl and
+// /api/stream answer 302 to the Hugging Face CDN (see handleStream).
 // ============================================================
 
 interface Env {
   ASSETS: any;
   MANIFEST: any;
   DB?: any;
-  HF_TOKEN: string;
+  // Optional: the mirror bucket is public, so reads work without it.
+  // Set as a Worker secret (`wrangler secret put HF_TOKEN`) when present.
+  HF_TOKEN?: string;
   HF_BUCKET: string;
   TMDB_API_KEY?: string;
   // When set, /api/dl and /api/stream require a per-path HMAC signature
@@ -211,7 +214,10 @@ export default {
       return handleStreamUrl(url, env);
     }
 
-    // GET /api/stream/:id or /api/dl/:id - Proxy media stream with Range support
+    // GET /api/stream/:id or /api/dl/:id - 302 redirect to the HF CDN URL.
+    // Media bytes are NEVER proxied through the Worker (Cloudflare
+    // suspended this domain for video proxying once); the client follows
+    // the redirect and streams/ranges straight from Hugging Face.
     // Both accept a movie ID, a URL-safe title slug, or fall back to legacy
     // file-path mode. A `?version=<id>` picks a specific version.
     //
@@ -580,6 +586,13 @@ function rateLimited(
 // Handler Functions
 // ============================================================
 
+/// HF reads are anonymous-safe when no token is configured (the mirror
+/// bucket is public); only send the header when a token exists, so an
+/// unset secret never turns into a bogus `Bearer ` that HF rejects.
+function hfAuthHeaders(env: Env): Record<string, string> {
+  return env.HF_TOKEN ? { Authorization: `Bearer ${env.HF_TOKEN}` } : {};
+}
+
 function bucketUrl(bucket: string, filePath: string): string {
   // `filePath` is the ACTUAL bucket filename (callers already URL-decode once
   // from the request pathname). Encode each path segment so special characters
@@ -632,7 +645,7 @@ async function fetchManifestData(env: Env): Promise<unknown> {
   const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
   const url = bucketUrl(bucket, "manifest.json");
   const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+    headers: hfAuthHeaders(env),
   });
   if (!response.ok) {
     throw new Error(`Manifest not found in bucket: ${response.status}`);
@@ -1021,7 +1034,7 @@ async function resolveCdnUrl(
   try {
     const resolveResponse = await fetch(resolveUrl, {
       method: "HEAD",
-      headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+      headers: hfAuthHeaders(env),
       redirect: "manual",
     });
     if (resolveResponse.status === 302 || resolveResponse.status === 301) {
@@ -1040,119 +1053,31 @@ async function resolveCdnUrl(
   return null;
 }
 
-function streamUnavailable(): Response {
-  return new Response(JSON.stringify({ error: "Stream unavailable" }), {
-    status: 502,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
+/// Redirect-only media delivery — NEVER proxy video bytes through the
+/// Worker. Cloudflare suspended this domain once for exactly that, so
+/// /api/dl and /api/stream answer 302 to the Hugging Face CDN URL
+/// (resolved server-side and cached for 15 minutes); the client then
+/// streams and ranges straight from Hugging Face. HEAD probes (VLC,
+/// aria2, encode hosts) get the same cheap redirect. The Worker only
+/// ever sends the tiny redirect response — no media byte transits CF.
 async function handleStream(
   filePath: string,
-  request: Request,
+  _request: Request,
   env: Env
 ): Promise<Response> {
   const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
   const resolveUrl = bucketUrl(bucket, filePath);
 
-  const range = request.headers.get("Range");
-  const ifRange = request.headers.get("If-Range");
-  const ifNoneMatch = request.headers.get("If-None-Match");
-  const ifModifiedSince = request.headers.get("If-Modified-Since");
-
-  const cdnHeaders: Record<string, string> = {};
-  if (range) cdnHeaders["Range"] = range;
-  if (ifRange) cdnHeaders["If-Range"] = ifRange;
-  if (ifNoneMatch) cdnHeaders["If-None-Match"] = ifNoneMatch;
-  if (ifModifiedSince) cdnHeaders["If-Modified-Since"] = ifModifiedSince;
-
-  // An incoming HEAD should return headers only — a full-body fetch of a
-  // multi-GB file would hang the prober (VLC, aria2, vidmoly all HEAD first).
-  const isHead = request.method === "HEAD";
-
-  const fetchOpts = (headers: Record<string, string>) => ({
-    method: isHead ? "HEAD" : "GET",
-    headers,
-  });
-
-  // 1. Check in-memory CDN URL cache (0ms latency for byte-range requests)
-  const cached = cdnUrlCache.get(resolveUrl);
-  if (cached && cached.expiresAt > Date.now()) {
-    try {
-      const response = await fetch(cached.url, fetchOpts(cdnHeaders));
-      if (response.ok || response.status === 206 || response.status === 304) {
-        return buildStreamResponse(response, filePath, isHead);
-      }
-      // Stale/invalid CDN URL, evict cache
-      cdnUrlCache.delete(resolveUrl);
-    } catch {
-      cdnUrlCache.delete(resolveUrl);
-    }
-  }
-
-  // 2. Resolve fresh CDN URL via HEAD request
   const cdnUrl = await resolveCdnUrl(resolveUrl, env);
-  if (cdnUrl) {
-    try {
-      const response = await fetch(cdnUrl, fetchOpts(cdnHeaders));
-      if (response.ok || response.status === 206 || response.status === 304) {
-        return buildStreamResponse(response, filePath, isHead);
-      }
-    } catch (err) {
-      // Fall through to direct proxy
-    }
-  }
-
-  // 3. Fallback: Direct proxy with auto-follow redirects
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${env.HF_TOKEN}`,
-    ...cdnHeaders,
-  };
-  try {
-    const response = await fetch(resolveUrl, fetchOpts(headers));
-    if (response.ok || response.status === 206 || response.status === 304) {
-      return buildStreamResponse(response, filePath, isHead);
-    }
-  } catch (err) {
-    // ignore
-  }
-
-  return streamUnavailable();
-}
-
-function buildStreamResponse(
-  response: Response,
-  filePath: string,
-  isHead = false
-): Response {
-  // Trailers get re-uploaded with the same filename, so the browser must
-  // revalidate every time (no-cache -> ETag/If-None-Match round-trip) — a
-  // replaced trailer is reflected instantly. Movie files are effectively
-  // immutable -> cache for a year.
-  const isTrailer = filePath.toLowerCase().includes("trailers/");
-  const cacheControl = isTrailer
-    ? "no-cache"
-    : "public, max-age=31536000, immutable";
-
-  const responseHeaders: Record<string, string> = {
-    "Content-Type": getContentType(filePath),
-    "Accept-Ranges": "bytes",
-    "Cache-Control": cacheControl,
-  };
-
-  // For revalidation (304), only ETag matters; skip body headers.
-  if (response.status !== 304) {
-    const cl = response.headers.get("Content-Length");
-    if (cl) responseHeaders["Content-Length"] = cl;
-    const cr = response.headers.get("Content-Range");
-    if (cr) responseHeaders["Content-Range"] = cr;
-  }
-  const etag = response.headers.get("ETag");
-  if (etag) responseHeaders["ETag"] = etag;
-
-  return new Response(isHead ? null : response.body, {
-    status: response.status,
-    headers: responseHeaders,
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: cdnUrl || resolveUrl,
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-cache",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 }
 
@@ -1213,7 +1138,7 @@ async function handleImage(rawPath: string, env: Env, request?: Request): Promis
 
     return await cachedPublicImage(
       request,
-      () => fetch(url, { headers: { Authorization: `Bearer ${env.HF_TOKEN}` } }),
+      () => fetch(url, { headers: hfAuthHeaders(env) }),
       // Artwork paths are content-addressed in practice (renames get a new
       // path, and the admin app cache-busts with the manifest timestamp).
       "public, max-age=31536000, immutable"
@@ -1240,14 +1165,14 @@ async function handleSubtitle(rawPath: string, env: Env, request?: Request): Pro
     const fullPath = subPath.startsWith("subtitles/") ? subPath : `subtitles/${subPath}`;
 
     let response = await fetch(bucketUrl(bucket, fullPath), {
-      headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+      headers: hfAuthHeaders(env),
     });
 
     // If SRT was requested and not directly stored, fetch the VTT and convert
     if (!response.ok && isSrt) {
       const vttPath = fullPath.replace(/\.srt$/i, ".vtt");
       response = await fetch(bucketUrl(bucket, vttPath), {
-        headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+        headers: hfAuthHeaders(env),
       });
       if (response.ok) {
         const vttText = await response.text();
@@ -1679,7 +1604,7 @@ async function listTrailerFiles(env: Env): Promise<string[]> {
   const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
   const url = `${HF_API_BASE}/api/buckets/${bucket}/tree/trailers?recursive=true`;
   const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+    headers: hfAuthHeaders(env),
   });
   if (!response.ok) {
     // Serve stale cache if we have one — better than failing the request
@@ -1755,27 +1680,6 @@ async function handleTrailerResolve(slug: string, env: Env): Promise<Response> {
   } catch (e) {
     return jsonResponse({ found: false, url: null, error: String(e) });
   }
-}
-
-function getContentType(filePath: string): string {
-  const ext = filePath.split(".").pop()?.toLowerCase();
-  const mimeTypes: Record<string, string> = {
-    mkv: "video/x-matroska",
-    mp4: "video/mp4",
-    webm: "video/webm",
-    avi: "video/x-msvideo",
-    mov: "video/quicktime",
-    vtt: "text/vtt; charset=utf-8",
-    srt: "text/plain; charset=utf-8",
-    ass: "text/plain; charset=utf-8",
-    sub: "text/plain; charset=utf-8",
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    png: "image/png",
-    webp: "image/webp",
-    json: "application/json",
-  };
-  return mimeTypes[ext || ""] || "application/octet-stream";
 }
 
 function handleSpeedtest(url: URL): Response {

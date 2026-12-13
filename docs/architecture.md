@@ -27,7 +27,7 @@ tenbit/
 │   │   │   ├── remover.rs       # delete a movie/show: bucket files, state, D1
 │   │   │   ├── log.rs           # live console log (seq-numbered lines for /api/logs)
 │   │   │   └── utils.rs         # small shared helpers
-│   ├── tenbit-web/              # the public site: React SPA + Node server + legacy Worker
+│   ├── tenbit-web/              # the public site: React SPA + Node server + Worker (burner-account deploy)
 │   │   ├── server.js            # the LIVE site (zero deps, Node, :8787)
 │   │   ├── worker/index.ts      # legacy Cloudflare Worker (same API, D1 + KV)
 │   │   ├── src/                 # React SPA (home, movie, show, speedtest)
@@ -141,11 +141,16 @@ minute without a redeploy.
 `STATE_REFRESH_SECONDS` (default 300; `0` pins the catalog to boot), then starts
 `server.js`. The container carries no state.
 
-**The Cloudflare Worker is legacy.** `worker/index.ts` carries the same API
-(plus an HTML shell with the compact catalog embedded, and D1/KV reads) and is
-deployed manually (`npm run deploy`). It is **not** the live site and it does not
-proxy media for the live site; it still proxies `/api/dl` with Range for its own
-host when it is used. Nothing in the deploy pipeline ships it.
+**The Cloudflare Worker also runs again** — deployed manually (`npm run deploy`,
+Wrangler OAuth login, no API token) to a separate **burner Cloudflare account**
+at its `workers.dev` URL; the custom-domain zone still lives on the old account,
+so `tenbit.dpdns.org` keeps serving from the VPS. The Worker carries the same
+API (KV manifest first, bucket fallback; D1 exists but search falls back to the
+in-memory filter until CLI publishing is retargeted to the burner account).
+**Media is redirect-only on the Worker too**: `/api/dl` and `/api/stream`
+answer `302` to the presigned HF CDN URL and no video byte ever transits
+Cloudflare — the domain was suspended once for proxying video, so this is a
+hard rule on every deployment, VPS and Worker alike.
 
 ## Data flow: the admin panel (`tenbit serve`, :8788)
 

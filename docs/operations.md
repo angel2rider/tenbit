@@ -436,12 +436,24 @@ npm run dev          # Vite (5173) + wrangler dev --local (8787) — legacy Work
 npm run typecheck    # tsc --noEmit
 npm run build        # vite build → dist/
 npm run start        # node server.js — the live server (:8787; set DATA_DIR, e.g. .tenbit-web-data)
-npm run deploy       # vite build && wrangler deploy  (deploys the LEGACY Worker only)
+npm run deploy       # vite build && wrangler deploy  (burner-account Worker, see below)
 ```
 
-**The live site is the Node server on the VPS**, not the Worker: `server.js`
+**The live site is the Node server on the VPS**: `server.js`
 serves the built SPA and the API from the seven state files in `/opt/tenbit`, and
 the cloudflared tunnel exposes it at `tenbit.thegt.dpdns.org` (port 8787).
+
+**Burner-account Worker deployment (2026-12-13).** `npm run deploy` also
+publishes `worker/index.ts` + `dist/` to a separate burner Cloudflare account
+(`npx wrangler login` OAuth — no API token; verify with `npx wrangler whoami`).
+The Worker runs at the account's `workers.dev` URL; `tenbit.dpdns.org` still
+resolves through the old account/VPS. Its KV namespace is seeded by hand from
+`state/` (`manifest`, `vidmoly`, `vidara`), the bucket's `contentst.json` and
+`.tenbit-web-data/webstreams.json` — always pass `--remote` (Wrangler 4 `kv key
+put` defaults to local storage). `HF_TOKEN` is a Worker secret
+(`npx wrangler secret put HF_TOKEN`). **Video is never proxied through
+Cloudflare**: `/api/dl` and `/api/stream` return `302` to the HF CDN URL
+(content-length 0), on this deployment and the VPS alike.
 
 | Route | Purpose |
 |---|---|

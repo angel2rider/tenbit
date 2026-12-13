@@ -33,6 +33,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-10 | content.st ads | the embed's 4-click pop-under gate; the player sandboxes content.st only |
 | 2026-12-12 | web streams | content.st renditions -> clean HF MP4s; the player defaults to Direct HF |
 | 2026-12-10 | design sweep | real variable Inter, light mode made legible, badge plates, dead CSS classes |
+| 2026-12-13 | Cloudflare again | site re-hosted on burner-account Worker (workers.dev, OAuth login); media redirect-only (302 to HF CDN — never proxy video through CF); KV re-seeded via wrangler --remote |
 
 ## 1. The start (2026-08-15)
 
