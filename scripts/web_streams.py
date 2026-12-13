@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-Web streams: content.st's processed MP4 -> the Hugging Face bucket.
+Web streams: a provider's processed MP4 -> the Hugging Face bucket.
+
+Two sources (--source): content.st (default) and vidara. Vidara's
+download page (/d/<file_code>, when the owner enables downloads) gates
+the direct file behind a one-line arithmetic captcha image; this script
+OCRs it with tesseract, solves it, and the verify call hands back the
+tokenized HLS master playlist (valid ~8h) that ffmpeg then downloads.
 
 Every content.st import is transcoded by content.st into an HLS rendition (the
 same file the ad-gated player streams). This pipeline downloads that rendition
@@ -24,8 +30,12 @@ where it stopped.
 from __future__ import annotations
 
 import argparse
+import base64
+import html as html_lib
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,10 +43,13 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from http import cookiejar
 from urllib import error, request
+from urllib.parse import urljoin
 
 CONTENTST_API = "https://content.st/api"
 CONTENTST_ORIGIN = "https://content.st"
+VIDARA_ORIGIN = "https://vidara.to"
 CONTENTST_API_KEY = os.environ.get("CONTENTST_API_KEY") or os.environ.get("CONTENT_ST_API_KEY") or ""
 HF_BUCKET = os.environ.get("HF_BUCKET", "sacreblue/tenbit-bkp")
 HF_TOKEN = os.environ.get("HF_TOKEN", "")
@@ -120,28 +133,278 @@ def stream_source(file_code: str) -> str:
     return data["src"]
 
 
-def ffmpeg_download(src: str, dest: Path) -> None:
-    cmd = [
-        "ffmpeg",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-user_agent",
-        USER_AGENT,
-        # The HLS segments answer 403 without the content.st referer.
-        "-headers",
-        "Referer: https://content.st/\r\n",
-        "-protocol_whitelist",
-        "file,http,https,tcp,tls,crypto",
-        "-i",
-        src,
-        "-c",
-        "copy",
-        "-movflags",
-        "+faststart",
-        str(dest),
-    ]
+
+CAPTCHA_SLOTS = [(8, 58), (58, 100), (100, 142)]  # x-ranges of digit/op/digit glyphs (240px canvas)
+CAPTCHA_EXEMPLARS = Path(__file__).with_name("captcha_exemplars.json")
+_captcha_exemplars_cache: list[dict] | None = None
+
+
+def _captcha_exemplars() -> list[dict]:
+    global _captcha_exemplars_cache
+    if _captcha_exemplars_cache is None:
+        try:
+            data = json.loads(CAPTCHA_EXEMPLARS.read_text(encoding="utf-8"))
+            _captcha_exemplars_cache = data.get("exemplars", [])
+        except Exception:
+            _captcha_exemplars_cache = []
+    return _captcha_exemplars_cache
+
+
+def _captcha_slot_rows(png_bytes: bytes) -> list[list[int]] | None:
+    """Binary ink rows per glyph slot (combined saturation/dark mask)."""
+    try:
+        from PIL import Image
+    except Exception:
+        return None
+    import colorsys
+
+    im = Image.open(io.BytesIO(png_bytes)).convert("RGB")
+    width, height = im.size
+    if width != 240 or height != 80:
+        return None
+    px = im.load()
+    rows_all: list[int] = []
+    for y in range(height):
+        bits = 0
+        for x in range(width):
+            r, g, b = px[x, y]
+            if colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[1] > 0.30 or max(r, g, b) < 190:
+                bits |= 1 << x
+        rows_all.append(bits)
+    slots: list[list[int]] = []
+    for x0, x1 in CAPTCHA_SLOTS:
+        mask = (1 << (x1 - x0)) - 1
+        slots.append([(row >> x0) & mask for row in rows_all])
+    return slots
+
+
+def _bitset_dist(query: list[int], templ: list[int], dx_range: int = 5) -> int:
+    """Min Hamming distance over small shifts (glyph placement jitters)."""
+    width = 0
+    for row in query + templ:
+        width = max(width, row.bit_length())
+    full = (1 << width) - 1 if width else 0
+    best = 10**9
+    for dy in range(-5, 6):
+        for dx in range(-dx_range, dx_range + 1):
+            dist = 0
+            for y in range(len(query)):
+                ty = y + dy
+                trow = templ[ty] if 0 <= ty < len(templ) else 0
+                trow = ((trow << dx) & full) if dx >= 0 else (trow >> (-dx))
+                dist += (query[y] ^ trow).bit_count()
+                if dist >= best:
+                    break
+            if dist < best:
+                best = dist
+    return best
+
+
+def _template_captcha(png_bytes: bytes) -> int | None:
+    """Classify the fixed-slot glyphs against labeled exemplars (kNN)."""
+    exemplars = _captcha_exemplars()
+    if not exemplars:
+        return None
+    slots = _captcha_slot_rows(png_bytes)
+    if not slots:
+        return None
+    chars: list[str] = []
+    for slot_idx, rows in enumerate(slots):
+        allowed = "+-x" if slot_idx == 1 else "0123456789"
+        best_char, best_dist = None, None
+        for ex in exemplars:
+            if ex.get("char") not in allowed:
+                continue
+            # Digit glyphs pool across both digit slots (the font is the
+            # same; only the slot offset differs, absorbed by the wider
+            # shift search). Operators only match the operator slot.
+            if slot_idx == 1 and ex.get("slot") != 1:
+                continue
+            if slot_idx != 1 and ex.get("slot") not in (0, 2):
+                continue
+            templ = [int(h, 16) for h in ex.get("rows", [])]
+            if len(templ) != len(rows):
+                continue
+            d = _bitset_dist(rows, templ, dx_range=14 if slot_idx != 1 else 5)
+            if best_dist is None or d < best_dist:
+                best_char, best_dist = ex["char"], d
+        if best_char is None:
+            return None
+        chars.append(best_char)
+    a, op, b = int(chars[0]), chars[1], int(chars[2])
+    return {"+": a + b, "-": a - b}.get(op, a * b)
+
+
+def _ocr_captcha(png_bytes: bytes) -> int | None:
+    answer = _template_captcha(png_bytes)
+    if answer is not None:
+        return answer
+    return _tesseract_captcha(png_bytes)
+
+def _tesseract_captcha(png_bytes: bytes) -> int | None:
+    """Solve a Vidara arithmetic captcha ('3 - 2 = ?') with tesseract.
+    Tesseract garbles the trailing '= ?' but reads the operands and the
+    operator, so we parse just the first expression it finds."""
+    if not shutil.which("tesseract"):
+        raise RuntimeError("tesseract not installed (needed for the Vidara captcha)")
+    with tempfile.TemporaryDirectory(prefix="tenbit-captcha-") as td:
+        png = Path(td) / "captcha.png"
+        png.write_bytes(png_bytes)
+        for psm in ("7", "6"):
+            outbase = str(Path(td) / "out")
+            proc = subprocess.run(
+                ["tesseract", str(png), outbase, "--psm", psm],
+                capture_output=True, text=True, timeout=60,
+            )
+            txt_path = Path(outbase + ".txt")
+            text = txt_path.read_text(encoding="utf-8", errors="replace") if txt_path.exists() else ""
+            m = re.search(r"(\d+)\s*([+\-x×*])\s*(\d+)", text)
+            if m:
+                a, op, b = int(m.group(1)), m.group(2), int(m.group(3))
+                return {"+": a + b, "-": a - b}.get(op, a * b)
+    return None
+
+
+def _captcha_png(image: str, opener) -> bytes | None:
+    if image.startswith("data:"):
+        try:
+            return base64.b64decode(html_lib.unescape(image.split(",", 1)[1]))
+        except Exception:
+            return None
+    if image.startswith("http"):
+        try:
+            with opener.open(request.Request(image, headers={"User-Agent": USER_AGENT}), timeout=45) as resp:
+                return resp.read()
+        except Exception:
+            return None
+    return None
+
+
+def stream_source_vidara(file_code: str) -> str:
+    """Solve the /d/ captcha and return the tokenized HLS master (.m3u8)."""
+    jar = cookiejar.CookieJar()
+    opener = request.build_opener(request.HTTPCookieProcessor(jar))
+    page_url = f"{VIDARA_ORIGIN}/d/{file_code}"
+
+    def fetch(url: str, payload: dict | None = None, referer: str | None = None) -> bytes:
+        headers = {"User-Agent": USER_AGENT, "Referer": referer or f"{VIDARA_ORIGIN}/e/{file_code}" }
+        data = None
+        method = "GET"
+        if payload is not None:
+            data = json.dumps(payload).encode()
+            headers["Content-Type"] = "application/json"
+            headers["Origin"] = VIDARA_ORIGIN
+            method = "POST"
+        last: Exception | None = None
+        for attempt in range(1, 4):
+            try:
+                req = request.Request(url, data=data, headers=headers, method=method)
+                with opener.open(req, timeout=45) as resp:
+                    return resp.read()
+            except error.HTTPError as exc:
+                last = exc
+                if exc.code in (403, 429) and attempt < 3:
+                    time.sleep(5 * attempt * 3)
+                    continue
+                raise
+        raise RuntimeError(f"request failed: {last}")
+
+    def fresh_captcha() -> tuple[str, str]:
+        body = fetch(f"{VIDARA_ORIGIN}/api/dl/captcha", {"filecode": file_code}, referer=page_url)
+        j = json.loads(body)
+        return j.get("captcha_id", ""), j.get("image", "")
+
+    page = fetch(page_url).decode("utf-8", "replace")
+    if "turned off downloads" in page:
+        raise RuntimeError("Vidara downloads are turned off for this video")
+    cid_match = re.search(r'var captchaID = "([^"]+)"', page)
+    img_match = re.search(r'id="dl-captcha" src="([^"]+)"', page)
+    if not cid_match or not img_match:
+        raise RuntimeError("Vidara download page had no captcha")
+    captcha_id, image = cid_match.group(1), html_lib.unescape(img_match.group(1))
+
+    last_error = ""
+    for _attempt in range(3):
+        png = _captcha_png(image, opener)
+        answer = _ocr_captcha(png) if png else None
+        if answer is not None and answer >= 0:
+            body = fetch(
+                f"{VIDARA_ORIGIN}/api/dl/verify",
+                {"filecode": file_code, "captcha_id": captcha_id, "answer": str(answer)},
+                referer=page_url,
+            )
+            j = json.loads(body)
+            if j.get("url"):
+                return j["url"]
+            last_error = str(j.get("error") or j)
+        else:
+            last_error = "captcha OCR failed"
+        captcha_id, image = fresh_captcha()
+    raise RuntimeError(f"Vidara captcha verify failed: {last_error[:200]}")
+
+# ffmpeg's default allowed HLS segment extensions, plus "js": Vidara
+# serves its TS segments as .js files and the demuxer rejects them otherwise.
+HLS_SEGMENT_EXTENSIONS = (
+    "3gp,aac,avi,ac3,eac3,flac,mkv,m3u8,m4a,m4s,m4v,mpg,mov,mp2,mp3,mp4,mpeg,mpegts,"
+    "ogg,ogv,oga,ts,vob,vtt,wav,webvtt,cmfv,cmfa,ec3,fmp4,html,js"
+)
+
+
+def vidara_ffmpeg_inputs(master_url: str) -> list[str]:
+    """Parse a Vidara master playlist into [variant, audio...] input URLs.
+
+    ffmpeg presents master-playlist renditions as programs (plain -map
+    rejects them), so feed the pieces as separate inputs instead — the
+    same assembly the Vidara download page performs in the browser.
+    Falls back to the master URL itself when no variant is found.
+    """
+    req = request.Request(
+        master_url,
+        headers={"User-Agent": USER_AGENT, "Referer": f"{VIDARA_ORIGIN}/"},
+    )
+    with request.urlopen(req, timeout=45) as resp:
+        text = resp.read().decode("utf-8", "replace")
+    audios: list[str] = []
+    for line in text.splitlines():
+        if "TYPE=AUDIO" in line:
+            m = re.search(r'URI="([^"]+)"', line)
+            if m:
+                audios.append(urljoin(master_url, m.group(1)))
+    variants: list[tuple[int, str]] = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("#EXT-X-STREAM-INF"):
+            bw = re.search(r"BANDWIDTH=(\d+)", line)
+            if bw and i + 1 < len(lines):
+                variants.append((int(bw.group(1)), lines[i + 1].strip()))
+    if not variants:
+        return [master_url]
+    variants.sort(reverse=True)
+    return [urljoin(master_url, variants[0][1])] + audios
+
+
+def ffmpeg_download(src: str, dest: Path, source: str = "contentst") -> None:
+    inputs = vidara_ffmpeg_inputs(src) if source == "vidara" else [src]
+    referer = f"Referer: {VIDARA_ORIGIN}/\r\n" if source == "vidara" else "Referer: https://content.st/\r\n"
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    for url in inputs:
+        cmd += [
+            "-user_agent", USER_AGENT,
+            # The HLS segments answer 403 without the provider referer.
+            "-headers", referer,
+            "-protocol_whitelist", "file,http,https,tcp,tls,crypto",
+        ]
+        if source == "vidara":
+            cmd += ["-allowed_segment_extensions", HLS_SEGMENT_EXTENSIONS, "-extension_picky", "0"]
+        cmd += ["-i", url]
+    if source == "vidara" and len(inputs) > 1:
+        # Keep the variant's video plus every audio rendition so no
+        # language is dropped. Browsers play the default track; players
+        # can switch.
+        cmd += ["-map", "0:v:0"]
+        for n in range(1, len(inputs)):
+            cmd += ["-map", f"{n}:a:0"]
+    cmd += ["-c", "copy", "-movflags", "+faststart", str(dest)]
     log(f"  ffmpeg -> {dest.name}")
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
     if proc.returncode != 0:
@@ -223,6 +486,7 @@ def push_kv(state: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", choices=["contentst", "vidara"], default="contentst", help="provider rendition to convert from")
     parser.add_argument("--limit", type=int, default=0, help="how many movies to convert (0 = all)")
     parser.add_argument("--only", default="", help="only streams/titles containing this text")
     parser.add_argument("--force", action="store_true", help="redo entries already marked ready")
@@ -230,7 +494,7 @@ def main() -> int:
     parser.add_argument("--keep-temp", action="store_true", help="keep the downloaded MP4")
     args = parser.parse_args()
 
-    contentst = load_json(Path("contentst.json"))
+    source_state = load_json(Path("vidara.json" if args.source == "vidara" else "contentst.json"))
     manifest = load_json(Path("manifest.json"))
     state = load_json(STATE_FILE)
     entries = state.setdefault("entries", {})
@@ -249,7 +513,7 @@ def main() -> int:
                         titles[stream] = f"{show.get('title')} S{season.get('seasonNumber', 0):02d}E{episode.get('episodeNumber', 0):02d}"
 
     todo = []
-    for stream, entry in contentst.get("entries", {}).items():
+    for stream, entry in source_state.get("entries", {}).items():
         if entry.get("status") != "ready" or not entry.get("canplay"):
             continue
         existing = entries.get(stream) or {}
@@ -260,10 +524,10 @@ def main() -> int:
         todo.append((stream, entry))
 
     if not todo:
-        log("Nothing to convert — every ready content.st movie already has a web stream.")
+        log(f"Nothing to convert — every ready {args.source} movie already has a web stream.")
         return 0
 
-    log(f"{len(todo)} content.st rendition(s) to convert; bucket {HF_BUCKET}")
+    log(f"{len(todo)} {args.source} rendition(s) to convert; bucket {HF_BUCKET}")
     if args.limit:
         todo = todo[: args.limit]
         log(f"limiting to {len(todo)} this run")
@@ -278,14 +542,15 @@ def main() -> int:
                 free = shutil.disk_usage(temp_dir).free
                 if free < MIN_FREE_BYTES:
                     raise RuntimeError(f"only {free / 2**30:.1f} GB free on the runner — stopping")
+                resolve = stream_source_vidara if args.source == "vidara" else stream_source
                 if args.dry_run:
-                    src = stream_source(entry["file_code"])
+                    src = resolve(entry["file_code"])
                     log(f"  (dry run) {src}")
                     skipped += 1
                     continue
-                src = stream_source(entry["file_code"])
+                src = resolve(entry["file_code"])
                 temp = temp_dir / f"{entry['file_code']}.mp4"
-                ffmpeg_download(src, temp)
+                ffmpeg_download(src, temp, args.source)
                 info = probe(temp)
                 if not info.get("size"):
                     raise RuntimeError("downloaded file is empty")
@@ -294,6 +559,7 @@ def main() -> int:
                 entries[stream] = {
                     "path": remote_path,
                     "file_code": entry["file_code"],
+                    "source": args.source,
                     "status": "ready",
                     **info,
                     "checked_at": now_iso(),
@@ -312,6 +578,7 @@ def main() -> int:
                 entries[stream] = {
                     "path": f"web/{stream}.mp4",
                     "file_code": entry.get("file_code"),
+                    "source": args.source,
                     "status": "failed",
                     "error": str(exc)[:500],
                     "checked_at": now_iso(),

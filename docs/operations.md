@@ -236,10 +236,21 @@ Rules for all three:
 - Browser playback is Vidmoly's embed only; its files are still uploaded by the
   provider (the old `/api/dl/<real filename>` scheme).
 
-## Web streams (content.st → Hugging Face)
+## Web streams (provider → Hugging Face)
 
-content.st transcodes every import into an HLS rendition — the same file its
-ad-gated player streams. `scripts/web_streams.py` downloads that rendition with
+Both providers transcode every import into an HLS rendition — the same file
+the gated player streams. `--source vidara` (the workflow dispatch default)
+converts Vidara renditions: the `/d/<file_code>` download page (downloads must
+be enabled on the video/account) gates a tokenized HLS master behind an
+arithmetic captcha image (`3 - 2 = ?`); `scripts/captcha_exemplars.json`
+(template glyphs from labeled samples, kNN with shift-tolerant bitset
+matching) plus a Tesseract fallback solve it, `/api/dl/verify` returns the
+master (~8h token), and ffmpeg downloads the highest-bandwidth variant plus
+every audio rendition as separate inputs (Vidara serves TS segments as `.js`
+files, so `-allowed_segment_extensions …js -extension_picky 0` is required).
+Captcha/verify calls retry with backoff on 403/429, and a wrong solve simply
+fetches a fresh captcha. content.st remains available with `--source contentst`.
+`scripts/web_streams.py` downloads that rendition with
 ffmpeg and stores a clean, faststart MP4 in the bucket under
 `web/<stream>.mp4`; the site then plays it straight from Hugging Face with no
 content.st player, no 4-click gate and no pop-unders. `webstreams.json` maps
@@ -256,7 +267,7 @@ gh workflow run web-streams.yml                           # the rest (0 = all)
 gh workflow run web-streams.yml -f force=true             # redo ready entries
 ```
 
-- The workflow fetches `contentst.json` + `manifest.json` + `webstreams.json`
+- The workflow fetches `contentst.json` + `vidara.json` + `manifest.json` + `webstreams.json`
   from the VPS, converts/upload, then scp's `webstreams.json` back, publishes
   all seven state files (`/api/publish`) and backs the state up to
   `state-backups`.

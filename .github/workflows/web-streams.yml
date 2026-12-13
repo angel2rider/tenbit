@@ -1,6 +1,6 @@
-name: Web Streams (content.st → Hugging Face)
+name: Web Streams (provider → Hugging Face)
 
-# Downloads content.st's processed HLS rendition of every ready import and
+# Downloads the provider's processed HLS rendition of every ready import and
 # stores a clean, faststart MP4 in the HF bucket (`web/<stream>.mp4`). The site
 # then plays it straight from HF — no content.st player, no ad gate.
 #
@@ -11,6 +11,14 @@ name: Web Streams (content.st → Hugging Face)
 on:
   workflow_dispatch:
     inputs:
+      source:
+        description: 'Provider to convert from'
+        required: false
+        type: choice
+        default: vidara
+        options:
+          - vidara
+          - contentst
       only:
         description: 'Only streams/titles containing this text (leave blank for all)'
         required: false
@@ -40,7 +48,7 @@ permissions:
 
 jobs:
   web-streams:
-    name: Convert content.st renditions (${{ inputs.limit || '0' }})
+    name: Convert ${{ inputs.source || 'vidara' }} renditions (${{ inputs.limit || '0' })
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -66,8 +74,8 @@ jobs:
       - name: Install ffmpeg & Hugging Face CLI
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg
-          python3 -m pip install --quiet --upgrade "huggingface_hub[cli]" hf-xet requests
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg tesseract-ocr
+          python3 -m pip install --quiet --upgrade "huggingface_hub[cli]" hf-xet requests pillow
           ffmpeg -version | head -1
 
       - name: Fetch State from VPS
@@ -81,6 +89,7 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/contentst.json" . || true
+          scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/vidara.json" . || true
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/manifest.json" .
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/webstreams.json" . || true
           ls -lh contentst.json manifest.json webstreams.json 2>/dev/null || true
@@ -92,12 +101,13 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          SOURCE: ${{ inputs.source || 'vidara' }}
           ONLY: ${{ inputs.only }}
           LIMIT: ${{ inputs.limit || '0' }}
           FORCE: ${{ inputs.force }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          ARGS=(--limit "${LIMIT:-0}")
+          ARGS=(--source "${SOURCE:-vidara}" --limit "${LIMIT:-0}")
           [ -n "$ONLY" ] && ARGS+=(--only "$ONLY")
           [ "$FORCE" = "true" ] && ARGS+=(--force)
           [ "$DRY_RUN" = "true" ] && ARGS+=(--dry-run)
