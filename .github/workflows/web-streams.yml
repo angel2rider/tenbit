@@ -48,7 +48,7 @@ permissions:
 
 jobs:
   web-streams:
-    name: Convert ${{ inputs.source || 'vidara' }} renditions (${{ inputs.limit || '0' })
+    name: Convert ${{ inputs.source || 'vidara' }} renditions (${{ inputs.limit || '0' }})
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
