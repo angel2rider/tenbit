@@ -433,8 +433,10 @@ def _download_playlist(playlist_url: str, workdir: Path, name: str) -> Path:
     segdir = workdir / name
     segdir.mkdir(parents=True, exist_ok=True)
     parts = [segdir / f"{i:06d}.ts" for i in range(len(urls))]
+    log(f"  segments {name}: {len(urls)} files x{VIDARA_SEGMENT_WORKERS} parallel")
     with ThreadPoolExecutor(max_workers=VIDARA_SEGMENT_WORKERS) as pool:
         list(pool.map(lambda pair: _fetch_segment(pair[0], pair[1]), zip(urls, parts)))
+    log(f"  segments {name}: downloaded")
     out = workdir / f"{name}.ts"
     with out.open("wb") as fh:
         for part in parts:
