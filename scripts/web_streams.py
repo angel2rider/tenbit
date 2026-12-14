@@ -420,8 +420,11 @@ def _playlist_segments(playlist_url: str) -> list[str]:
 
 
 def _fetch_segment(url: str, path: Path) -> Path:
+    # Vidara's CDN intermittently 429s individual segment fetches under
+    # 16-way parallelism; exponential backoff (up to ~33s per segment)
+    # rides those out without giving up the rendition.
     last: Exception | None = None
-    for attempt in range(1, 4):
+    for attempt in range(1, 6):
         try:
             req = request.Request(
                 url,
@@ -432,8 +435,8 @@ def _fetch_segment(url: str, path: Path) -> Path:
             return path
         except Exception as exc:
             last = exc
-            if attempt < 3:
-                time.sleep(2 * attempt)
+            if attempt < 5:
+                time.sleep(min(60, 3 * (2 ** (attempt - 1))))
     raise RuntimeError(f"segment download failed {url.rsplit('/', 1)[-1]}: {last}")
 
 
@@ -445,8 +448,27 @@ def _download_playlist(playlist_url: str, workdir: Path, name: str) -> Path:
     segdir.mkdir(parents=True, exist_ok=True)
     parts = [segdir / f"{i:06d}.ts" for i in range(len(urls))]
     log(f"  segments {name}: {len(urls)} files x{VIDARA_SEGMENT_WORKERS} parallel")
-    with ThreadPoolExecutor(max_workers=VIDARA_SEGMENT_WORKERS) as pool:
-        list(pool.map(lambda pair: _fetch_segment(pair[0], pair[1]), zip(urls, parts)))
+    # Retry rounds fetch only missing segments: one throttled segment
+    # must not discard the hundreds already downloaded (the old
+    # behavior fell back to sequential ffmpeg and burned an hour).
+    last_exc: Exception | None = None
+    for round_no in range(1, 4):
+        missing = [
+            (u, p) for u, p in zip(urls, parts)
+            if not p.exists() or p.stat().st_size == 0
+        ]
+        if not missing:
+            break
+        try:
+            with ThreadPoolExecutor(max_workers=VIDARA_SEGMENT_WORKERS) as pool:
+                list(pool.map(lambda pair: _fetch_segment(pair[0], pair[1]), missing))
+            last_exc = None
+        except Exception as exc:
+            last_exc = exc
+            log(f"  segments {name}: round {round_no} incomplete ({exc}); retrying missing")
+            time.sleep(15 * round_no)
+    if last_exc is not None:
+        raise RuntimeError(f"segments {name} incomplete after retries: {last_exc}")
     log(f"  segments {name}: downloaded")
     out = workdir / f"{name}.ts"
     with out.open("wb") as fh:
