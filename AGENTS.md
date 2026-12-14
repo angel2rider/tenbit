@@ -23,7 +23,7 @@
 ## 3. Video Upload Limits & Providers
 - **File Size Limit**: Files queued for Vidara or content.st encodes must not exceed **15 GB**.
 - **Providers**:
-  - **Vidara** (`vidara.to`): supports multi-audio tracks and subtitles; primary in-browser host. Downloads are enabled (2026-12-13): `/d/<file_code>` passes an arithmetic captcha, then hands out a tokenized HLS master — `scripts/web_streams.py --source vidara` (GitHub Actions only) converts renditions to clean bucket MP4s (`web/<stream>.mp4`, all audio tracks kept) that the site plays direct from HF.
+  - **Vidara** (`vidara.to`): supports multi-audio tracks and subtitles; primary in-browser host. Downloads are enabled (2026-12-13): `/d/<file_code>` passes an arithmetic captcha, then hands out a tokenized HLS master — `scripts/web_streams.py --source vidara` (GitHub Actions only) converts renditions to clean bucket MP4s (`web/<stream>.mp4`, all audio tracks kept) that the site plays direct from HF. Conversion is unattended: `web-streams.yml` runs on a 5-hour cron (20 titles/batch, movies first, failures retry), publishes `webstreams.json` to the bucket after every file, and Pages reads that bucket copy first — no manual KV seeding.
   - **content.st**: Streamtape-family host — transcodes, `/e/` embed, remote add via `upload/url`; **GET-only API**, no delete and no subtitle API.
   - **Legacy Vidmoly**: still in the code as a fallback (50 requests/day); **Byse was removed** on 2026-12-08 — never add it back, and clean up its leftovers instead (`byse.json`, `BYSE_API_KEY`, KV `byse*`).
 - **Provider rules** (shared in `matcher.rs`):

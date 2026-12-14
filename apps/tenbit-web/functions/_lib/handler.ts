@@ -1320,6 +1320,28 @@ async function fetchWebstreamsData(env: Env): Promise<Record<string, any>> {
   if (webstreamsCache && Date.now() - webstreamsCache.at < ENCODE_CACHE_TTL_MS) {
     return webstreamsCache.data;
   }
+  // 1. HF bucket first: the automated web-streams workflow uploads
+  // webstreams.json to the bucket after every conversion, so this copy is
+  // always the freshest and needs no manual KV seeding. The KV value
+  // below remains as a fallback for the manually seeded copy.
+  try {
+    const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
+    const response = await withTimeout(
+      fetch(bucketUrl(bucket, "webstreams.json"), { headers: hfAuthHeaders(env) }),
+      4000,
+      null,
+    );
+    if (response && response.ok) {
+      const parsed: any = await response.json();
+      const raw = parsed?.entries || parsed || {};
+      if (raw && Object.keys(raw).length) {
+        webstreamsCache = { at: Date.now(), data: raw };
+        return raw;
+      }
+    }
+  } catch (e) {
+    // Bucket copy unavailable — fall through to KV
+  }
   try {
     const kvData = await withTimeout(env.MANIFEST.get("webstreams"), 2500, null);
     if (kvData) {

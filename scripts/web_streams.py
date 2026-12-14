@@ -585,6 +585,51 @@ def upload(path: Path, remote_path: str) -> None:
         raise RuntimeError("hf buckets cp failed: " + " | ".join(tail))
 
 
+def _entry_better(candidate: dict, current: dict | None) -> bool:
+    if current is None:
+        return True
+    cand_ready = candidate.get("status") == "ready"
+    cur_ready = current.get("status") == "ready"
+    if cand_ready != cur_ready:
+        return cand_ready
+    return str(candidate.get("checked_at") or "") > str(current.get("checked_at") or "")
+
+
+def merge_bucket_state(state: dict, bucket_path: Path) -> int:
+    """Merge entries from the bucket copy of webstreams.json into state.
+
+    The workflow uploads the state to the bucket after every conversion,
+    so a run killed at the 6h cap still resumes from the bucket copy
+    instead of redoing finished files. Ready beats failed; ties go to
+    the newest checked_at. Returns how many entries changed."""
+    if not bucket_path.exists():
+        return 0
+    try:
+        bucket = load_json(bucket_path)
+    except SystemExit:
+        return 0
+    entries = state.setdefault("entries", {})
+    changed = 0
+    for stream, entry in (bucket.get("entries") or {}).items():
+        if _entry_better(entry, entries.get(stream)):
+            entries[stream] = entry
+            changed += 1
+    if bucket.get("updated_at"):
+        state["updated_at"] = max(str(state.get("updated_at") or ""), str(bucket["updated_at"]))
+    return changed
+
+
+def publish_bucket_state() -> None:
+    """Best-effort upload of the state file to the HF bucket (non-fatal).
+
+    Runs after every conversion so Pages (bucket-first reader) and the
+    next workflow run always see the latest progress, even if this job
+    is later killed at the timeout cap."""
+    try:
+        upload(STATE_FILE, "webstreams.json")
+    except Exception as exc:
+        log(f"  ~ bucket state publish failed (non-fatal): {exc}")
+
 def push_kv(state: dict) -> None:
     """Publish the map to KV (`webstreams`) for the legacy Worker."""
     token = os.environ.get("CF_API_TOKEN", "")
@@ -624,6 +669,10 @@ def main() -> int:
     state = load_json(STATE_FILE)
     entries = state.setdefault("entries", {})
     state.setdefault("version", 1)
+    merged = merge_bucket_state(state, Path("webstreams_bucket.json"))
+    if merged:
+        log(f"merged {merged} entries from bucket state; saving")
+        save_json(STATE_FILE, state)
 
     titles: dict[str, str] = {}
     for movie in manifest.get("movies", []):
@@ -647,6 +696,16 @@ def main() -> int:
         if args.only and args.only.lower() not in (stream + " " + titles.get(stream, "")).lower():
             continue
         todo.append((stream, entry))
+
+    # Movies first: the catalog's most visible titles go Direct HF
+    # early; episodes follow (stable within each group).
+    movie_streams = {
+        stream
+        for movie in manifest.get("movies", [])
+        for stream in [movie.get("stream")] + [v.get("stream") for v in movie.get("versions", [])]
+        if stream
+    }
+    todo.sort(key=lambda pair: 0 if pair[0] in movie_streams else 1)
 
     if not todo:
         log(f"Nothing to convert — every ready {args.source} movie already has a web stream.")
@@ -698,6 +757,7 @@ def main() -> int:
                     temp.unlink(missing_ok=True)
                 state["updated_at"] = now_iso()
                 save_json(STATE_FILE, state)
+                publish_bucket_state()
             except Exception as exc:  # keep going: one bad file never stops the batch
                 failed += 1
                 entries[stream] = {
@@ -710,6 +770,7 @@ def main() -> int:
                 }
                 state["updated_at"] = now_iso()
                 save_json(STATE_FILE, state)
+                publish_bucket_state()
                 log(f"  ✗ {exc}")
             time.sleep(2)
     finally:

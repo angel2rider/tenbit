@@ -36,6 +36,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-13 | Cloudflare again | site re-hosted on burner-account Worker (workers.dev, OAuth login); media redirect-only (302 to HF CDN — never proxy video through CF); KV re-seeded via wrangler --remote |
 | 2026-12-13 | Pages, not Worker | burner deployment converted from Worker to Pages (functions/_lib/handler + catch-all + middleware); Worker deleted; media stays redirect-only |
 | 2026-12-13 | Vidara downloads on | owner enabled downloads on Vidara (/d/ page instead of refusal); web_streams.py gained --source vidara (arithmetic-captcha template solver in scripts/captcha_exemplars.json + verify -> HLS master -> ffmpeg multi-input with .js segments allowed -> bucket web/<stream>.mp4); web-streams.yml dispatch gained source input (default vidara) |
+| 2026-12-14 | Fully unattended conversion | web-streams.yml schedule cron every 5h (20 titles/batch, movies first, failed entries retry); script publishes webstreams.json to the bucket after every file and merges the bucket copy at startup (6h-kill safe); Pages fetchWebstreamsData reads bucket first, KV fallback — manual KV seeding retired |
 
 ## 1. The start (2026-08-15)
 

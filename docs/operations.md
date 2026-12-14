@@ -269,6 +269,15 @@ gh workflow run web-streams.yml                           # the rest (0 = all)
 gh workflow run web-streams.yml -f force=true             # redo ready entries
 ```
 
+- **Unattended mode (2026-12-14):** a `schedule` cron (`23 */5 * * *`) fires
+  with no inputs every 5 hours; scheduled runs convert 20 titles (movies
+  first, then episodes; `failed` entries retry), so the whole catalog
+  finishes with no manual dispatching. After every conversion the script
+  uploads `webstreams.json` to the HF bucket, and Pages reads that bucket
+  copy first (KV is only a fallback) — no manual KV seeding. Runs also
+  merge the bucket copy at startup, so a run killed at the 6h cap resumes
+  instead of redoing finished files. Manual `workflow_dispatch` keeps the
+  old inputs (limit default 0 = all remaining).
 - The workflow fetches `contentst.json` + `vidara.json` + `manifest.json` + `webstreams.json`
   from the VPS, converts/upload, then scp's `webstreams.json` back, publishes
   all seven state files (`/api/publish`) and backs the state up to

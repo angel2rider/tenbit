@@ -7,6 +7,12 @@ name: Web Streams (provider → Hugging Face)
 # Run it here, never on the Mac or the VPS: a rendition is ~2–3 GB and the
 # catalog is ~200 GB, which needs a runner's disk and bandwidth. The pipeline
 # resumes from `webstreams.json` wherever it stopped.
+#
+# Unattended mode: the schedule below fires every 5 hours with no inputs,
+# converting 20 titles per batch (movies first). The script uploads
+# webstreams.json to the bucket after every file and Pages reads that copy
+# first — no manual KV seeding. Manual dispatches keep the inputs
+# (limit default 0 = all remaining titles).
 
 on:
   workflow_dispatch:
@@ -38,6 +44,12 @@ on:
         required: false
         default: false
         type: boolean
+
+  schedule:
+    # Unattended batches: every 5h, 20 titles (movies first). Scheduled
+    # runs have no inputs, so LIMIT falls back to 20 in the Convert step;
+    # per-file bucket state publishing makes a 6h-cap kill resumable.
+    - cron: '23 */5 * * *'
 
 concurrency:
   group: web-streams
@@ -83,6 +95,8 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
         run: |
           mkdir -p ~/.ssh
           printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/id_rsa
@@ -92,7 +106,10 @@ jobs:
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/vidara.json" . || true
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/manifest.json" .
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/webstreams.json" . || true
-          ls -lh contentst.json manifest.json webstreams.json 2>/dev/null || true
+          # Bucket copy (published after every conversion; merged at
+          # startup so a run killed at the 6h cap resumes, not redoes):
+          hf buckets cp "hf://buckets/${HF_BUCKET}/webstreams.json" ./webstreams_bucket.json || true
+          ls -lh contentst.json manifest.json webstreams.json webstreams_bucket.json 2>/dev/null || true
 
       - name: Convert & Upload to the Bucket
         env:
@@ -103,11 +120,11 @@ jobs:
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           SOURCE: ${{ inputs.source || 'vidara' }}
           ONLY: ${{ inputs.only }}
-          LIMIT: ${{ inputs.limit || '0' }}
+          LIMIT: ${{ inputs.limit }}
           FORCE: ${{ inputs.force }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          ARGS=(--source "${SOURCE:-vidara}" --limit "${LIMIT:-0}")
+          ARGS=(--source "${SOURCE:-vidara}" --limit "${LIMIT:-20}")  # scheduled (no inputs) = 20/run; manual default 0 = all
           [ -n "$ONLY" ] && ARGS+=(--only "$ONLY")
           [ "$FORCE" = "true" ] && ARGS+=(--force)
           [ "$DRY_RUN" = "true" ] && ARGS+=(--dry-run)
