@@ -278,6 +278,19 @@ gh workflow run web-streams.yml -f force=true             # redo ready entries
   merge the bucket copy at startup, so a run killed at the 6h cap resumes
   instead of redoing finished files. Manual `workflow_dispatch` keeps the
   old inputs (limit default 0 = all remaining).
+- **Bulletproofing (2026-12-14):** the script stops starting new titles
+  after 300 minutes (`--max-minutes` default) so the publish steps always
+  run inside the 6h job cap; each finished run chains the next batch
+  itself (`gh workflow run`, limit=20) unless it wrote `catalog_complete`
+  (nothing left, or only attempt-capped failures — titles stop retrying
+  after 5 failed attempts across runs). A VPS cron watchdog
+  (`/opt/tenbit/webstreams-watchdog.sh`, hourly) dispatches a batch when
+  no run has started in 7h and none is queued/running — covering dropped
+  crons and GitHub disabling schedules after 60 days idle. Fetch falls
+  back to bucket copies of the state files if the VPS is unreachable, and
+  Pages serves its last good webstreams copy if the bucket blips. The
+  repo is private, so Actions-minutes quota is the pace limit — runs
+  resume automatically when quota resets.
 - The workflow fetches `contentst.json` + `vidara.json` + `manifest.json` + `webstreams.json`
   from the VPS, converts/upload, then scp's `webstreams.json` back, publishes
   all seven state files (`/api/publish`) and backs the state up to

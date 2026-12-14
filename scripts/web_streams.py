@@ -497,7 +497,7 @@ def _ffmpeg_download_vidara_parallel(master_url: str, dest: Path) -> None:
             cmd += ["-map", f"{n}:a:0"]
         cmd += ["-c", "copy", "-movflags", "+faststart", str(dest)]
         log(f"  ffmpeg (remux) -> {dest.name}")
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
         if proc.returncode != 0:
             tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-3:]
             raise RuntimeError("ffmpeg remux failed: " + " | ".join(tail))
@@ -531,7 +531,7 @@ def ffmpeg_download(src: str, dest: Path, source: str = "contentst") -> None:
             cmd += ["-map", f"{n}:a:0"]
     cmd += ["-c", "copy", "-movflags", "+faststart", str(dest)]
     log(f"  ffmpeg -> {dest.name}")
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-3:]
         raise RuntimeError("ffmpeg failed: " + " | ".join(tail))
@@ -662,6 +662,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="redo entries already marked ready")
     parser.add_argument("--dry-run", action="store_true", help="resolve the stream, download nothing")
     parser.add_argument("--keep-temp", action="store_true", help="keep the downloaded MP4")
+    parser.add_argument("--max-minutes", type=int, default=300, help="stop starting new titles after N minutes so publish steps run inside the job cap (0 = unlimited)")
     args = parser.parse_args()
 
     source_state = load_json(Path("vidara.json" if args.source == "vidara" else "contentst.json"))
@@ -693,6 +694,16 @@ def main() -> int:
         existing = entries.get(stream) or {}
         if existing.get("status") == "ready" and not args.force:
             continue
+        # Permanently dead files (404s, persistent 403s) stop retrying
+        # after 5 failed attempts across runs; a manual --only/--force
+        # run bypasses the cap.
+        if (
+            not args.force
+            and not args.only
+            and existing.get("status") == "failed"
+            and (existing.get("attempts") or 0) >= 5
+        ):
+            continue
         if args.only and args.only.lower() not in (stream + " " + titles.get(stream, "")).lower():
             continue
         todo.append((stream, entry))
@@ -709,6 +720,12 @@ def main() -> int:
 
     if not todo:
         log(f"Nothing to convert — every ready {args.source} movie already has a web stream.")
+        if source_state.get("entries"):
+            # Real completion (all remaining are ready or attempt-capped):
+            # tell the workflow's chain step not to dispatch another run.
+            # (Not written when the source state failed to load at all.)
+            Path("catalog_complete").write_text(now_iso() + "\n", encoding="utf-8")
+            log("marked catalog_complete")
         return 0
 
     log(f"{len(todo)} {args.source} rendition(s) to convert; bucket {HF_BUCKET}")
@@ -717,11 +734,15 @@ def main() -> int:
         log(f"limiting to {len(todo)} this run")
 
     converted = skipped = failed = 0
+    run_started = time.time()
     temp_dir = Path(tempfile.mkdtemp(prefix="tenbit-webstreams-"))
     try:
         for index, (stream, entry) in enumerate(todo, 1):
             label = titles.get(stream, stream)
             log(f"[{index}/{len(todo)}] {label} — file {entry.get('file_code')}")
+            if args.max_minutes and (time.time() - run_started) > args.max_minutes * 60:
+                log(f"  time budget {args.max_minutes}m reached - stopping cleanly so publish steps run")
+                break
             try:
                 free = shutil.disk_usage(temp_dir).free
                 if free < MIN_FREE_BYTES:
@@ -766,6 +787,7 @@ def main() -> int:
                     "source": args.source,
                     "status": "failed",
                     "error": str(exc)[:500],
+                    "attempts": (entries.get(stream) or {}).get("attempts", 0) + 1,
                     "checked_at": now_iso(),
                 }
                 state["updated_at"] = now_iso()

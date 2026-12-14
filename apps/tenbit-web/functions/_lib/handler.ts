@@ -1353,6 +1353,9 @@ async function fetchWebstreamsData(env: Env): Promise<Record<string, any>> {
   } catch (e) {
     // KV failed — the clean stream is optional; providers still play
   }
+  // Last resort: serve the last good copy (bucket or KV) even if stale,
+  // rather than regressing the whole catalog to provider embeds.
+  if (webstreamsCache) return webstreamsCache.data;
   return {};
 }
 

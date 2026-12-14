@@ -57,6 +57,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   web-streams:
@@ -106,6 +107,10 @@ jobs:
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/vidara.json" . || true
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/manifest.json" .
           scp -i ~/.ssh/id_rsa "$VPS_USER@$VPS_HOST:/opt/tenbit/webstreams.json" . || true
+          # Fallbacks if the VPS is unreachable (bucket holds all state files):
+          [ -f manifest.json ] || hf buckets cp "hf://buckets/${HF_BUCKET}/manifest.json" ./manifest.json || true
+          [ -f vidara.json ] || hf buckets cp "hf://buckets/${HF_BUCKET}/vidara.json" ./vidara.json || true
+          [ -f contentst.json ] || hf buckets cp "hf://buckets/${HF_BUCKET}/contentst.json" ./contentst.json || true
           # Bucket copy (published after every conversion; merged at
           # startup so a run killed at the 6h cap resumes, not redoes):
           hf buckets cp "hf://buckets/${HF_BUCKET}/webstreams.json" ./webstreams_bucket.json || true
@@ -155,6 +160,22 @@ jobs:
             git commit -m "chore(webstreams): automated web stream state [skip ci]"
             git push origin HEAD:state-backups --force || true
           fi
+
+      - name: Chain next batch
+        # Self-perpetuating: dispatch the next limit=20 batch unless the
+        # script marked the catalog complete. Covers dropped crons;
+        # the VPS watchdog is the third layer. workflow_dispatch with
+        # GITHUB_TOKEN does create a run (the one exempt event).
+        if: ${{ !inputs.dry_run && !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f catalog_complete ]; then
+            echo "catalog complete - not chaining a new run"
+            exit 0
+          fi
+          gh workflow run web-streams.yml -f source=vidara -f limit=20 --repo "${{ github.repository }}"
+          echo "chained next batch (limit=20)"
 
       - name: Summary
         if: always()
