@@ -18,7 +18,7 @@ owner explicitly chose hardcoding over secret management). The VPS `.env` at
 
 | Var | Value | Used by |
 |---|---|---|
-| `HF_TOKEN` | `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` (current in `.env`; the docs previously listed `hf_tejb…` — confirm the VPS `.env`, the GitHub secret and the FreeMilk key before trusting either) | CLI, Worker, `sync.sh`, site, VPS |
+| `HF_TOKEN` | `hf_...(redacted)` (current in `.env`; the docs previously listed `hf_tejb…` — confirm the VPS `.env`, the GitHub secret and the FreeMilk key before trusting either) | CLI, Worker, `sync.sh`, site, VPS |
 | `HF_BUCKET` | `sacreblue/tenbit-bkp` | CLI, Worker, site, `sync.sh`, VPS |
 | `TMDB_API_KEY` | `d67b9d3c45a34b9aee9a231b6b87a8db` | CLI (enrichment), Worker, site |
 | `TMDB_READ_ACCESS_TOKEN` | (see `.env`/history) | CLI TMDb API auth |
