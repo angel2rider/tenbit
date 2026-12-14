@@ -310,7 +310,7 @@ def stream_source_vidara(file_code: str) -> str:
                     return resp.read()
             except error.HTTPError as exc:
                 last = exc
-                if exc.code in (403, 429) and attempt < 3:
+                if exc.code in (403, 429, 502, 503) and attempt < 3:
                     # fresh cookie jar: a flagged DDoS-Guard session can
                     # poison every retry on the same opener
                     opener = request.build_opener(
@@ -370,12 +370,7 @@ def vidara_ffmpeg_inputs(master_url: str) -> list[str]:
     same assembly the Vidara download page performs in the browser.
     Falls back to the master URL itself when no variant is found.
     """
-    req = request.Request(
-        master_url,
-        headers={"User-Agent": USER_AGENT, "Referer": f"{VIDARA_ORIGIN}/"},
-    )
-    with request.urlopen(req, timeout=45) as resp:
-        text = resp.read().decode("utf-8", "replace")
+    text = _fetch_text(master_url)
     audios: list[str] = []
     for line in text.splitlines():
         if "TYPE=AUDIO" in line:
@@ -398,13 +393,37 @@ def vidara_ffmpeg_inputs(master_url: str) -> list[str]:
 VIDARA_SEGMENT_WORKERS = 16  # parallel segment downloads (aria2c-style)
 
 
+def _fetch_text(url: str) -> str:
+    """GET a playlist/manifest text with retries on transient edge errors.
+
+    Vidara's CDN intermittently answers 502/503 under load or IP
+    reputation pressure; 404 is definitive and raises immediately."""
+    last: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            req = request.Request(
+                url,
+                headers={"User-Agent": USER_AGENT, "Referer": f"{VIDARA_ORIGIN}/"},
+            )
+            with request.urlopen(req, timeout=45) as resp:
+                return resp.read().decode("utf-8", "replace")
+        except error.HTTPError as exc:
+            last = exc
+            if exc.code in (403, 429, 502, 503) and attempt < 3:
+                time.sleep(5 * attempt)
+                continue
+            raise
+        except Exception as exc:
+            last = exc
+            if attempt < 3:
+                time.sleep(3 * attempt)
+                continue
+            raise
+    raise RuntimeError(f"text fetch failed: {last}")
+
+
 def _playlist_segments(playlist_url: str) -> list[str]:
-    req = request.Request(
-        playlist_url,
-        headers={"User-Agent": USER_AGENT, "Referer": f"{VIDARA_ORIGIN}/"},
-    )
-    with request.urlopen(req, timeout=45) as resp:
-        text = resp.read().decode("utf-8", "replace")
+    text = _fetch_text(playlist_url)
     urls: list[str] = []
     for line in text.splitlines():
         line = line.strip()
@@ -787,7 +806,7 @@ def main() -> int:
                     "source": args.source,
                     "status": "failed",
                     "error": str(exc)[:500],
-                    "attempts": (entries.get(stream) or {}).get("attempts", 0) + 1,
+                    "attempts": (entries.get(stream) or {}).get("attempts", 0) + (1 if ("404" in str(exc) or "ffmpeg" in str(exc)) else 0),
                     "checked_at": now_iso(),
                 }
                 state["updated_at"] = now_iso()
