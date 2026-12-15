@@ -278,6 +278,7 @@ A quality guesser for any video filename — the admin **Analyze** tab and
 | Cloudflare Worker | Cloudflare edge (manual deploy) | legacy API at the edge; no longer the site |
 | CLI sync / ingest | Mac, VPS, or a GitHub runner | stateless against the bucket |
 | media pipelines | GitHub Actions runners | disk + bandwidth the 1 GB VPS does not have |
+| Acquire resolver (`tenbit-acquire.service`) | Oracle VPS, `127.0.0.1:8377` | tiny HTTP+scrape work; the admin server proxies it at `/api/acquire/*` |
 
 ## Versioning & state files
 

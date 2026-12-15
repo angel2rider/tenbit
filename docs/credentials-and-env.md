@@ -110,6 +110,7 @@ CONTENTST_API_KEY=...         # content.st provider
 VIDMOLY_API_KEY=...          # legacy Vidmoly provider
 CF_API_TOKEN / CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID / CF_D1_DATABASE_ID  # publish (KV cache + D1)
 TENBIT_GIT_BACKUP_DIR=...     # git backup of the seven state files (a clone of this repo)
+TENBIT_ACQUIRE_URL=...       # serve/acquire — resolver base URL (default http://127.0.0.1:8377)
 TENBIT_DIST_DIR=...           # serve — read the admin UI from a dev build instead of the embedded copy
 GEMINI_API_KEY=...            # analyze — enables the AI pass (optional)
 GEMINI_MODEL=...              # analyze — default gemini-3.6-flash
@@ -134,6 +135,7 @@ time); use `TENBIT_DIST_DIR` for a dev build.
 ├── vidmoly.json          # legacy Vidmoly encode state
 ├── subtitles.json        # subtitle tracks
 ├── subtitles/            # WebVTT files served by the site
+├── acquire/              # HDHub4u resolver (hdhub_agent.py + venv, :8377)
 ├── youtube-cookies.txt   # yt-dlp cookies (root-only)
 └── web/
     ├── server.js         # the public site (deployed by CI)
@@ -142,6 +144,7 @@ time); use `TENBIT_DIST_DIR` for a dev build.
 /opt/tenbit-backup/       # git clone for state backups (TENBIT_GIT_BACKUP_DIR)
 /etc/systemd/system/tenbit.service          # admin panel (:8788, Restart=always)
 /etc/systemd/system/tenbit-web.service      # the site (:8787)
+/etc/systemd/system/tenbit-acquire.service  # the Acquire resolver (:8377, localhost)
 /etc/systemd/system/cloudflared-tenbit.service
 /etc/cloudflared/
     ├── config.yml                            # ingress: tenbit.thegt.dpdns.org → 127.0.0.1:8787,

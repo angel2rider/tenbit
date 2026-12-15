@@ -9,6 +9,7 @@ import MovieEditor from './components/MovieEditor';
 import ShowEditor from './components/ShowEditor';
 import { VidaraView, ContentstView, VidmolyView } from './components/EncodeProviderView';
 import Analyze from './components/Analyze';
+import Acquire from './components/Acquire';
 import SubtitlesView from './components/SubtitlesView';
 import RemoteIngestModal from './components/RemoteIngestModal';
 import CookiesModal from './components/CookiesModal';
@@ -197,6 +198,7 @@ export default function App() {
             {([
               ['dashboard', 'Dashboard'],
               ['movies', 'Library'],
+              ['acquire', 'Acquire'],
               ['vidara', 'Vidara'],
               ['contentst', 'content.st'],
               ['subtitles', 'Subtitles'],
@@ -277,6 +279,7 @@ export default function App() {
             {view === 'vidmoly' && <VidmolyView />}
             {view === 'subtitles' && <SubtitlesView />}
             {view === 'analyze' && <Analyze />}
+            {view === 'acquire' && <Acquire />}
             {view === 'editor' && selectedMovieId && (
               <MovieEditor
                 movieId={selectedMovieId}

@@ -59,11 +59,21 @@ import type {
   SubtitleDispatchPayload,
   CookiesStatusResponse,
   CookiesSaveResponse,
+  AcquireMatch,
+  AcquireLink,
+  AcquireQuality,
+  AcquireSearchResponse,
+  AcquireResolveResponse,
 } from './types';
 
 export type {
   CookiesStatusResponse,
   CookiesSaveResponse,
+  AcquireMatch,
+  AcquireLink,
+  AcquireQuality,
+  AcquireSearchResponse,
+  AcquireResolveResponse,
   WorkflowRunItem,
   WorkflowJobStep,
   WorkflowJob,
@@ -482,6 +492,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  // --- Acquire (external source resolver on the VPS) ---
+  acquireHealth: () =>
+    request<{ ok: boolean; domain?: string; tasks?: number }>('/api/acquire/health'),
+  acquireSearch: (q: string) =>
+    request<AcquireSearchResponse>(`/api/acquire/search?q=${encodeURIComponent(q)}`),
+  acquireResolve: (q: string, quality?: string, index?: number) => {
+    const params = new URLSearchParams({ q });
+    if (quality) params.set('quality', quality);
+    if (index !== undefined && index !== null) params.set('index', String(index));
+    return request<AcquireResolveResponse>(`/api/acquire/resolve?${params.toString()}`);
+  },
   dispatchSubtitles: (payload: SubtitleDispatchPayload) =>
     request<{ ok: boolean; message: string }>('/api/actions/dispatch-subtitles', {
       method: 'POST',

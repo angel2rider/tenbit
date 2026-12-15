@@ -561,6 +561,57 @@ export interface RemoteIngestPayload {
   runner_type?: string;
 }
 
+// --- Acquire (external source resolver) -----------------------------------
+
+export interface AcquireImdbInfo {
+  title: string;
+  year?: number;
+  [key: string]: unknown;
+}
+
+export interface AcquireMatch {
+  title: string;
+  url: string;
+  score: number;
+}
+
+export interface AcquireLink {
+  name: string;
+  url: string;
+}
+
+export interface AcquireQuality {
+  label: string;
+  server: string;
+  resolved_via: string;
+  size_bytes?: number | null;
+  links: AcquireLink[];
+  best?: AcquireLink | null;
+}
+
+export interface AcquireSearchResponse {
+  query: string;
+  imdb?: AcquireImdbInfo | null;
+  domain?: string;
+  matches: AcquireMatch[];
+  error?: string;
+}
+
+export interface AcquireResolveResponse {
+  query: string;
+  quality?: string | null;
+  resolved_at?: number;
+  domain?: string;
+  imdb?: AcquireImdbInfo | null;
+  matches?: AcquireMatch[];
+  match?: AcquireMatch;
+  title?: string;
+  url?: string;
+  fallback?: string;
+  qualities?: AcquireQuality[];
+  error?: string;
+}
+
 export interface IngestProbeResult {
   ok: boolean;
   url: string;

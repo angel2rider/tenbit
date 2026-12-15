@@ -382,6 +382,41 @@ passes `--cookies` to yt-dlp. `deno` is installed on the VPS because
 YouTube's hardened player needs an external JS runtime to solve the
 "n challenge" on datacenter IPs.
 
+## Acquire resolver (`tenbit-acquire.service`)
+
+The **Acquire** view in the admin panel searches an external source and resolves a
+title to direct links. The resolver is `hdhub_agent.py` from the
+[`archive`](https://github.com/angel2rider/archive) repo (`movies/`), running as a
+localhost HTTP service on the VPS:
+
+```
+/opt/tenbit/acquire/
+├── hdhub_agent.py        # the HTTP API (`serve --port 8377`)
+├── hdhub4u_bypass.py     # the hubdrive -> hubcloud -> gamerxyt -> R2 chain
+├── domains.json          # HDHub4u domain registry (rotates)
+└── venv/                 # curl_cffi (Chrome TLS fingerprint; plain curl gets a CF challenge)
+```
+
+`/etc/systemd/system/tenbit-acquire.service` binds `127.0.0.1:8377`; the admin
+server proxies it at `/api/acquire/*` (override the target with
+`TENBIT_ACQUIRE_URL`). Check it with:
+
+```bash
+curl -s http://127.0.0.1:8377/health          # {"ok":true,"domain":"new18.hdhub4u.cl",...}
+curl -s 'http://127.0.0.1:8377/search?q=fighter'
+sudo journalctl -u tenbit-acquire -n 50
+```
+
+To update it, copy `hdhub_agent.py`, `hdhub4u_bypass.py` and `domains.json` from
+the archive repo into `/opt/tenbit/acquire/` and
+`sudo systemctl restart tenbit-acquire`. The venv is created once:
+`python3 -m venv venv && ./venv/bin/pip install curl_cffi`.
+
+**Resolved links expire in 5–8 hours**, so send a link to Remote Ingest right
+after resolving. The HDHub4u chain works headless; sources that need a real
+browser (Cloudflare clearance, e.g. `a.111477.xyz`) belong on a GitHub runner,
+not the VPS.
+
 ## State redundancy & backup (the non-file data)
 
 Everything about the catalog except the media files lives in **six small JSON

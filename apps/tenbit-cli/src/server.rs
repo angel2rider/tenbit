@@ -1078,6 +1078,9 @@ pub async fn run(host: &str, port: u16, _ui_dir_override: Option<String>) -> Res
         .route("/cookies/youtube", post(cookies_youtube_save_handler))
         .route("/actions/probe-url", post(actions_probe_url_handler))
         .route("/ingest/probe-url", post(actions_probe_url_handler))
+        .route("/acquire/health", get(acquire_health_handler))
+        .route("/acquire/search", get(acquire_search_handler))
+        .route("/acquire/resolve", get(acquire_resolve_handler))
         .with_state(state.clone());
 
     // Protect the API only if some auth method is configured.
@@ -4981,6 +4984,127 @@ async fn actions_probe_url_handler(
     }
 }
 
+// ---------------------------------------------------------------------------
+// Acquire (external source resolver)
+// ---------------------------------------------------------------------------
+
+/// Base URL of the acquire resolver (`hdhub_agent.py serve`, deployed as
+/// `tenbit-acquire.service` on the VPS). Override with TENBIT_ACQUIRE_URL.
+fn acquire_base_url() -> String {
+    std::env::var("TENBIT_ACQUIRE_URL")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "http://127.0.0.1:8377".to_string())
+}
+
+/// Join the resolver base and a path without double or missing slashes.
+fn acquire_upstream_url(base: &str, path: &str) -> String {
+    format!(
+        "{}/{}",
+        base.trim().trim_end_matches('/'),
+        path.trim().trim_start_matches('/')
+    )
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AcquireSearchQuery {
+    pub q: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AcquireResolveQuery {
+    pub q: String,
+    #[serde(default)]
+    pub quality: Option<String>,
+    #[serde(default)]
+    pub index: Option<u32>,
+}
+
+/// GET a resolver endpoint and pass its JSON (and status) through unchanged.
+/// The resolver is local to the VPS, so a short, fixed timeout is enough;
+/// resolving is the slow path and gets its own generous budget.
+async fn acquire_proxy(path: &str, params: &[(&str, String)], timeout_secs: u64) -> Response {
+    let url = acquire_upstream_url(&acquire_base_url(), path);
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(timeout_secs))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response()
+        }
+    };
+
+    match client.get(&url).query(params).send().await {
+        Ok(resp) => {
+            let status =
+                StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+            match resp.json::<serde_json::Value>().await {
+                Ok(value) => (status, Json(value)).into_response(),
+                Err(e) => (
+                    StatusCode::BAD_GATEWAY,
+                    Json(serde_json::json!({
+                        "error": format!("acquire resolver returned invalid JSON: {}", e)
+                    })),
+                )
+                    .into_response(),
+            }
+        }
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({
+                "error": format!(
+                    "acquire resolver unreachable at {}: {} (is tenbit-acquire.service running?)",
+                    url, e
+                )
+            })),
+        )
+            .into_response(),
+    }
+}
+
+async fn acquire_health_handler() -> Response {
+    acquire_proxy("health", &[], 20).await
+}
+
+async fn acquire_search_handler(Query(q): Query<AcquireSearchQuery>) -> Response {
+    let query = q.q.trim();
+    if query.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "missing ?q=" })),
+        )
+            .into_response();
+    }
+    acquire_proxy("search", &[("q", query.to_string())], 60).await
+}
+
+async fn acquire_resolve_handler(Query(q): Query<AcquireResolveQuery>) -> Response {
+    let query = q.q.trim();
+    if query.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "missing ?q=" })),
+        )
+            .into_response();
+    }
+    let mut params = vec![("q", query.to_string())];
+    if let Some(quality) = q.quality.filter(|s| !s.trim().is_empty()) {
+        params.push(("quality", quality));
+    }
+    if let Some(index) = q.index {
+        params.push(("index", index.to_string()));
+    }
+    // Resolving unwinds the whole chain (hubdrive -> hubcloud -> gamerxyt ->
+    // signed R2), several hops per quality: give it a long budget.
+    acquire_proxy("resolve", &params, 300).await
+}
+
 async fn actions_dispatch_subtitles_handler(
     headers: axum::http::HeaderMap,
     Json(req): Json<DispatchSubtitlesRequest>,
@@ -5845,6 +5969,22 @@ mod tests {
         let (title, year, _, _, _, _) = parse_media_metadata("1917.1080p.mkv");
         assert_eq!(title.as_deref(), Some("1917"));
         assert_eq!(year, Some(1917));
+    }
+
+    #[test]
+    fn acquire_upstream_url_joins_without_double_slashes() {
+        assert_eq!(
+            acquire_upstream_url("http://127.0.0.1:8377", "search"),
+            "http://127.0.0.1:8377/search"
+        );
+        assert_eq!(
+            acquire_upstream_url("http://127.0.0.1:8377/", "/resolve"),
+            "http://127.0.0.1:8377/resolve"
+        );
+        assert_eq!(
+            acquire_upstream_url("  http://host:1/acquire/  ", "health"),
+            "http://host:1/acquire/health"
+        );
     }
 
     #[test]

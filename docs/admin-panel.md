@@ -215,6 +215,9 @@ on the tunnel once served 4-hour-old JSON; never re-add cache headers here).
 | POST | `/api/actions/runs/{id}/cancel` | cancel a run |
 | GET | `/api/actions/runs/{id}/logs` | job logs |
 | POST | `/api/actions/probe-url` (alias `/ingest/probe-url`) | probe a direct link before ingesting |
+| GET | `/api/acquire/health` | Acquire resolver liveness + live HDHub4u domain |
+| GET | `/api/acquire/search?q=` | search the external source (name, IMDb id or URL) |
+| GET | `/api/acquire/resolve?q=&quality=&index=` | resolve a title to verified direct links |
 | GET/POST | `/api/cookies/youtube` | read/save the YouTube cookies file |
 
 The GitHub Actions and cookies routes need a GitHub token that can run Actions
