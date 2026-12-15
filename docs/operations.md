@@ -407,9 +407,11 @@ curl -s 'http://127.0.0.1:8377/search?q=fighter'
 sudo journalctl -u tenbit-acquire -n 50
 ```
 
-To update it, copy `hdhub_agent.py`, `hdhub4u_bypass.py` and `domains.json` from
-the archive repo into `/opt/tenbit/acquire/` and
-`sudo systemctl restart tenbit-acquire`. The venv is created once:
+To update it, run `scripts/deploy-acquire.sh <archive-repo>/movies` — it copies
+`hdhub_agent.py`, `hdhub4u_bypass.py` and `domains.json` to `/opt/tenbit/acquire/`
+and restarts the service (`VPS_HOST`/`VPS_KEY` override the defaults). Always do
+this after changing the resolver: a stale copy silently resolves fewer mirrors
+(2026-12-15). The venv is created once:
 `python3 -m venv venv && ./venv/bin/pip install curl_cffi`.
 
 **Resolved links expire in 5–8 hours**, so send a link to Remote Ingest right
