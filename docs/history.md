@@ -39,6 +39,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-14 | Fully unattended conversion | web-streams.yml schedule cron every 5h (20 titles/batch, movies first, failed entries retry); script publishes webstreams.json to the bucket after every file and merges the bucket copy at startup (6h-kill safe); Pages fetchWebstreamsData reads bucket first, KV fallback — manual KV seeding retired |
 | 2026-12-14 | Bulletproof unattended pipeline | script --max-minutes 300 clean-stop (publish steps always run); catalog_complete chain-stop marker; 5-attempt cap on dead titles; bucket state fallbacks in the workflow fetch step; workflow self-chain (actions:write, limit=20); VPS hourly watchdog dispatching when no run in 7h; Pages stale-cache fallback |
 | 2026-12-14 | Transient failures no longer burn attempts | chained runs hit a Vidara-edge 502 storm and burned the 5-attempt cap on infrastructure errors; attempts now increment only on definitive failures (404 / ffmpeg), 502/503 joined the fetch retries (_fetch_text for playlist+master fetches), burned counters reset on the VPS |
+| 2026-12-15 | Cloudflare publishing migrated to burner account | VPS + Mac env and sync.sh retargeted (account b4c5…, KV d51c…, D1 c689…), sync.sh CF literals converted to env refs, docs ids updated; manual KV seeding retired — panel/sync publish direct to burner KV+D1 (GitHub CF_* secrets set by repo owner in UI) |
 
 ## 1. The start (2026-08-15)
 

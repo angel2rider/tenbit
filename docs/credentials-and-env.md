@@ -23,9 +23,9 @@ owner explicitly chose hardcoding over secret management). The VPS `.env` at
 | `TMDB_API_KEY` | `d67b9d3c45a34b9aee9a231b6b87a8db` | CLI (enrichment), Worker, site |
 | `TMDB_READ_ACCESS_TOKEN` | (see `.env`/history) | CLI TMDb API auth |
 | `CF_API_TOKEN` | `cfut_rpuQf9FgFsyeYeehyIbRJ3WxqCyj4euYVrZcEeun29c4aed5` | CLI D1/KV publish |
-| `CF_ACCOUNT_ID` | `cc4668baab24a44ebe315a3807279d15` | CLI D1/KV publish |
-| `CF_KV_NAMESPACE_ID` | `5014c9be679146ce8e0d333eb2feb61a` | CLI KV publish, `wrangler.toml` |
-| `CF_D1_DATABASE_ID` | `a1b495ba-380f-42d7-8ddf-4808d76cdb34` | CLI D1 publish (`d1.rs`) — the Worker's source of truth |
+| `CF_ACCOUNT_ID` | `b4c5b724c4d4f9a46f7ad6a0eab0604a` | CLI D1/KV publish |
+| `CF_KV_NAMESPACE_ID` | `d51c7f09ee2a44c790c525907b62a7b4` | CLI KV publish, `wrangler.toml` |
+| `CF_D1_DATABASE_ID` | `c6890343-5542-43a2-a0ff-8f92619b694f` | CLI D1 publish (`d1.rs`) — the Worker's source of truth |
 | `TENBIT_ADMIN_TOKEN` | `8ebd38d5fde8f85505f74a1fcf444807e8d7d61ff8f33613` | admin panel bearer auth (Mac). The VPS has its own value in `/opt/tenbit/.env` |
 | `VIDMOLY_API_KEY` | `632250er01l5l82q7159z5` | legacy Vidmoly (50 requests/day) |
 | `VIDARA_API_KEY` | `a953ba61406bb248da1c2e9e26f65661a14158d53671c4626260bf69cbba76b9` | Vidara remote uploads, status, subtitles |

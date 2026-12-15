@@ -434,7 +434,7 @@ every manual correction intact.
 
 ## D1 (Cloudflare database) — the Worker's source of truth
 
-- The catalog lives in the **D1 database `tenbit`** (`a1b495ba-380f-42d7-8ddf-4808d76cdb34`, APAC).
+- The catalog lives in the **D1 database `tenbit`** (`c6890343-5542-43a2-a0ff-8f92619b694f`, APAC).
   The CLI (`src/d1.rs`) upserts movies/versions/audio/subtitle rows + shows +
   provider rows + `meta` on every publish (sync, admin edit, republish); the
   Worker reassembles the exact manifest JSON from those rows and serves it
