@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generated_at": "2026-12-14T12:53:35.140259911+00:00",
-  "total_movies": 68,
+  "generated_at": "2026-12-15T03:44:28.742533878+00:00",
+  "total_movies": 95,
   "total_shows": 9,
   "total_episodes": 682,
-  "total_size": 2071892631967,
+  "total_size": 2221332232700,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -4769,25 +4769,25 @@
       ]
     },
     {
-      "id": "www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv",
+      "id": "web/www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv.mp4",
       "title": "Ghajini",
       "year": 2005,
       "duration": 10422,
-      "resolution": "3840x2160",
+      "resolution": "1920x1080",
       "codec": "h264",
-      "bitrate": 6893816,
+      "bitrate": 5949533,
       "fps": 0.0,
       "hdr": false,
       "dolbyVision": false,
-      "container": "matroska,webm",
-      "fileSize": 8981631633,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 7751385645,
       "audioTracks": [
         {
           "index": 0,
-          "codec": "eac3",
+          "codec": "aac",
           "language": "und",
-          "channels": 6,
-          "bitrate": 192000,
+          "channels": 2,
+          "bitrate": 128296,
           "isDefault": true
         },
         {
@@ -4795,20 +4795,12 @@
           "codec": "aac",
           "language": "und",
           "channels": 2,
-          "bitrate": null,
-          "isDefault": true
+          "bitrate": 128415,
+          "isDefault": false
         }
       ],
-      "subtitleTracks": [
-        {
-          "index": 0,
-          "language": "eng",
-          "codec": "subrip",
-          "isDefault": true,
-          "forced": false
-        }
-      ],
-      "stream": "www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv",
+      "subtitleTracks": [],
+      "stream": "web/www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv.mp4",
       "trailer": "trailers/ghajini.mp4",
       "poster": null,
       "backdrop": null,
@@ -4819,14 +4811,51 @@
         "Romance",
         "Thriller"
       ],
-      "rating": 6.9,
+      "rating": 6.895,
       "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/fWCiwGeABg5APrLGHV2IgxoP20N.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/b0Prc4rfqYHwYCPfgQnAj0AUAnC.jpg",
       "badges": [
+        "1080p",
         "4K",
         "H264"
       ],
       "versions": [
+        {
+          "id": "1080p-3c53",
+          "label": "1080p SDR",
+          "stream": "web/www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 5949533,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 7751385645,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128296,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128415,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        },
         {
           "id": "2160p-2bb9",
           "label": "4K SDR",
@@ -7672,6 +7701,79 @@
       ]
     },
     {
+      "id": "movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.DDP2.0.H.264-PMI-XDMovies.mkv",
+      "title": "Kaithi",
+      "year": 2019,
+      "duration": 8087,
+      "resolution": "1920x816",
+      "codec": "h264",
+      "bitrate": 8786213,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "matroska,webm",
+      "fileSize": 8882510530,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "eac3",
+          "language": "hin",
+          "channels": 2,
+          "bitrate": 224000,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.DDP2.0.H.264-PMI-XDMovies.mkv",
+      "trailer": null,
+      "poster": "https://image.tmdb.org/t/p/w500/hOF9CgPsy9aLr5GJEBESC8MEXFy.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/seTFDq1iKyJ6YHr7HePbC20DMsy.jpg",
+      "tmdbId": 587030,
+      "overview": "Dilli, a convicted criminal, is out on parole to meet his daughter. However, a drug bust sets him off on a mission to save the life of police officers.",
+      "genres": [
+        "Action",
+        "Thriller",
+        "Crime"
+      ],
+      "rating": 7.62,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/hOF9CgPsy9aLr5GJEBESC8MEXFy.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/seTFDq1iKyJ6YHr7HePbC20DMsy.jpg",
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-69e0",
+          "label": "1080p SDR",
+          "stream": "movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.DDP2.0.H.264-PMI-XDMovies.mkv",
+          "resolution": "1920x816",
+          "codec": "h264",
+          "bitrate": 8786213,
+          "fps": 25.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "matroska,webm",
+          "fileSize": 8882510530,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "eac3",
+              "language": "hin",
+              "channels": 2,
+              "bitrate": 224000,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
       "id": "Kantara.2022.1080p.DS4K.WEB-DL.HIN-KAN.x264.AAC.5.1.ESub-SkymoviesHD.mkv",
       "title": "Kantara",
       "year": 2022,
@@ -10185,110 +10287,30 @@
       ]
     },
     {
-      "id": "www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv",
+      "id": "web/www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv.mp4",
       "title": "Pallichattambi",
       "year": 2026,
       "duration": 7701,
       "resolution": "3840x2160",
-      "codec": "hevc",
-      "bitrate": 9525365,
+      "codec": "HEVC",
+      "bitrate": 0,
       "fps": 0.0,
       "hdr": false,
       "dolbyVision": false,
-      "container": "matroska,webm",
-      "fileSize": 9169421386,
+      "container": "mp4",
+      "fileSize": 3451206767,
       "audioTracks": [
         {
           "index": 0,
-          "codec": "eac3",
-          "language": "tam",
+          "codec": "AC3",
+          "language": "und",
           "channels": 6,
-          "bitrate": 256000,
-          "isDefault": true
-        },
-        {
-          "index": 1,
-          "codec": "eac3",
-          "language": "tel",
-          "channels": 6,
-          "bitrate": 256000,
-          "isDefault": true
-        },
-        {
-          "index": 2,
-          "codec": "eac3",
-          "language": "mal",
-          "channels": 6,
-          "bitrate": 448000,
-          "isDefault": true
-        },
-        {
-          "index": 3,
-          "codec": "eac3",
-          "language": "hin",
-          "channels": 6,
-          "bitrate": 256000,
-          "isDefault": false
-        },
-        {
-          "index": 4,
-          "codec": "eac3",
-          "language": "kan",
-          "channels": 6,
-          "bitrate": 256000,
-          "isDefault": false
-        },
-        {
-          "index": 5,
-          "codec": "aac",
-          "language": "tam",
-          "channels": 2,
-          "bitrate": null,
-          "isDefault": true
-        },
-        {
-          "index": 6,
-          "codec": "aac",
-          "language": "tel",
-          "channels": 2,
-          "bitrate": null,
-          "isDefault": true
-        },
-        {
-          "index": 7,
-          "codec": "aac",
-          "language": "mal",
-          "channels": 2,
-          "bitrate": null,
-          "isDefault": true
-        },
-        {
-          "index": 8,
-          "codec": "aac",
-          "language": "hin",
-          "channels": 2,
-          "bitrate": null,
-          "isDefault": true
-        },
-        {
-          "index": 9,
-          "codec": "aac",
-          "language": "kan",
-          "channels": 2,
           "bitrate": null,
           "isDefault": true
         }
       ],
-      "subtitleTracks": [
-        {
-          "index": 0,
-          "language": "eng",
-          "codec": "subrip",
-          "isDefault": false,
-          "forced": false
-        }
-      ],
-      "stream": "www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv",
+      "subtitleTracks": [],
+      "stream": "web/www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv.mp4",
       "trailer": "trailers/pallichattambi.mp4",
       "poster": null,
       "backdrop": null,
@@ -10299,7 +10321,7 @@
         "Drama"
       ],
       "rating": 5.2,
-      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/pEzXdyJhdWc2msM0oBC9N8pKtMY.jpg",
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/kT8sH49Yhn4QBzNJvrL0wUglE06.jpg",
       "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/kAJK8Kp6oPYb3T2gIHfp2SNitJ.jpg",
       "contentRating": "15",
       "badges": [
@@ -10308,6 +10330,34 @@
         "HEVC"
       ],
       "versions": [
+        {
+          "id": "2160p-d10d",
+          "label": "4K SDR",
+          "stream": "web/www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv.mp4",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mp4",
+          "fileSize": 3451206767,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "AC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HEVC"
+          ]
+        },
         {
           "id": "2160p-a2ef",
           "label": "4K SDR",
@@ -16208,6 +16258,2124 @@
           ]
         }
       ]
+    },
+    {
+      "id": "web/Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv.mp4",
+      "title": "Web/Athiradi",
+      "year": 0,
+      "duration": 0,
+      "resolution": "1920x1080",
+      "codec": "H264",
+      "bitrate": 0,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mp4",
+      "fileSize": 5376037098,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "Atmos",
+          "language": "und",
+          "channels": 8,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "Atmos",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-ee28",
+          "label": "1080p SDR",
+          "stream": "web/Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "H264",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mp4",
+          "fileSize": 5376037098,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "Atmos",
+              "language": "und",
+              "channels": 8,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "Atmos",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Avengers-Endgame (2019) IMAX 1080p 10bit DSNP WEB-DL Org DDP 5.1 Hindi-English Atmos H.265-TombDoc.mkv.mp4",
+      "title": "Web/Avengers-Endgame",
+      "year": 0,
+      "duration": 10923,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 3398727,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4640731261,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128033,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128562,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Avengers-Endgame (2019) IMAX 1080p 10bit DSNP WEB-DL Org DDP 5.1 Hindi-English Atmos H.265-TombDoc.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264",
+        "IMAX"
+      ],
+      "versions": [
+        {
+          "id": "1080p-d51c",
+          "label": "1080p SDR",
+          "stream": "web/Avengers-Endgame (2019) IMAX 1080p 10bit DSNP WEB-DL Org DDP 5.1 Hindi-English Atmos H.265-TombDoc.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 3398727,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4640731261,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128033,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128562,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264",
+            "IMAX"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Avengers-Infinity War 2018 IMAX 1080p 10bit DSNP WEB-DL Org BD 5.1 Hindi-English Atmos H.265-TombDoc.mkv.mp4",
+      "title": "Web/Avengers-Infinity War",
+      "year": 0,
+      "duration": 8959,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 4272338,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4784746049,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128353,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128420,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Avengers-Infinity War 2018 IMAX 1080p 10bit DSNP WEB-DL Org BD 5.1 Hindi-English Atmos H.265-TombDoc.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264",
+        "IMAX"
+      ],
+      "versions": [
+        {
+          "id": "1080p-52c9",
+          "label": "1080p SDR",
+          "stream": "web/Avengers-Infinity War 2018 IMAX 1080p 10bit DSNP WEB-DL Org BD 5.1 Hindi-English Atmos H.265-TombDoc.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 4272338,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4784746049,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128353,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128420,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264",
+            "IMAX"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Dune - Part Two 2024 2160p 10Bit DV HDR BluRay HEVC [Hindi AMZN DDP 5.1 - English DDP Atmos 5.1] x265 Pahe-XDMovies.mkv.mp4",
+      "title": "Web/Dune - Part Two",
+      "year": 0,
+      "duration": 10015,
+      "resolution": "2580x1080",
+      "codec": "h264",
+      "bitrate": 3634775,
+      "fps": 0.0,
+      "hdr": true,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4550419579,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 127532,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128361,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Dune - Part Two 2024 2160p 10Bit DV HDR BluRay HEVC [Hindi AMZN DDP 5.1 - English DDP Atmos 5.1] x265 Pahe-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1440p",
+        "H264",
+        "HDR10"
+      ],
+      "versions": [
+        {
+          "id": "1440p-hdr-57a7",
+          "label": "1440p HDR",
+          "stream": "web/Dune - Part Two 2024 2160p 10Bit DV HDR BluRay HEVC [Hindi AMZN DDP 5.1 - English DDP Atmos 5.1] x265 Pahe-XDMovies.mkv.mp4",
+          "resolution": "2580x1080",
+          "codec": "h264",
+          "bitrate": 3634775,
+          "fps": 23.976023976023978,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4550419579,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 127532,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128361,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1440p",
+            "H264",
+            "HDR10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Fight Club (1999) 1080p [Hindi DD 2.0 + English DTS 5.1] x264 (CtrlHD-HiQVE).mkv.mp4",
+      "title": "Web/Fight Club",
+      "year": 0,
+      "duration": 8348,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 4825531,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 5035886072,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128782,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128527,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 129156,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128795,
+          "isDefault": false
+        },
+        {
+          "index": 4,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128791,
+          "isDefault": false
+        },
+        {
+          "index": 5,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128425,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Fight Club (1999) 1080p [Hindi DD 2.0 + English DTS 5.1] x264 (CtrlHD-HiQVE).mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-18c1",
+          "label": "720p SDR",
+          "stream": "web/Fight Club (1999) 1080p [Hindi DD 2.0 + English DTS 5.1] x264 (CtrlHD-HiQVE).mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 4825531,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 5035886072,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128782,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128527,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 129156,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128795,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128791,
+              "isDefault": false
+            },
+            {
+              "index": 5,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128425,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Harry Potter and the Deathly Hallows - Part 2 (2011) [1080p].mkv.mp4",
+      "title": "Web/Harry Potter and the Deathly Hallows - Part 2",
+      "year": 0,
+      "duration": 7826,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 2807580,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2746847252,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 192000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 128000,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Harry Potter and the Deathly Hallows - Part 2 (2011) [1080p].mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-25d8",
+          "label": "720p SDR",
+          "stream": "web/Harry Potter and the Deathly Hallows - Part 2 (2011) [1080p].mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 2807580,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2746847252,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 192000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 128000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Harry Potter and the Order of the Phoenix (2007) [1080p].mkv.mp4",
+      "title": "Web/Harry Potter and the Order of the Phoenix",
+      "year": 0,
+      "duration": 8294,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 3174978,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3291851246,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128557,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128463,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Harry Potter and the Order of the Phoenix (2007) [1080p].mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-daa3",
+          "label": "720p SDR",
+          "stream": "web/Harry Potter and the Order of the Phoenix (2007) [1080p].mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 3174978,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3291851246,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128557,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128463,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Harry Potter and the Philosopher's Stone (2001) [1080p].mkv.mp4",
+      "title": "Web/Harry Potter and the Philosopher's Stone",
+      "year": 0,
+      "duration": 9530,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 2789476,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3323166360,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128360,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128470,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Harry Potter and the Philosopher's Stone (2001) [1080p].mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-3b96",
+          "label": "720p SDR",
+          "stream": "web/Harry Potter and the Philosopher's Stone (2001) [1080p].mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 2789476,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3323166360,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128360,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128470,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Harry Potter and the Prisoner of Azkaban (2004) [1080p].mkv.mp4",
+      "title": "Web/Harry Potter and the Prisoner of Azkaban",
+      "year": 0,
+      "duration": 8502,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 2866233,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3046164532,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128552,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128402,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Harry Potter and the Prisoner of Azkaban (2004) [1080p].mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-556c",
+          "label": "720p SDR",
+          "stream": "web/Harry Potter and the Prisoner of Azkaban (2004) [1080p].mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 2866233,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3046164532,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128552,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128402,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv.mp4",
+      "title": "Web/Home",
+      "year": 0,
+      "duration": 9681,
+      "resolution": "2592x1080",
+      "codec": "h264",
+      "bitrate": 2010570,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2433167508,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1440p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1440p-92fa",
+          "label": "1440p SDR",
+          "stream": "web/Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv.mp4",
+          "resolution": "2592x1080",
+          "codec": "h264",
+          "bitrate": 2010570,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2433167508,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "1440p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Inception 2010 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 2.0 + English AAC 5.1] x265 Tigole-XDMovies.mkv.mp4",
+      "title": "Web/Inception",
+      "year": 0,
+      "duration": 0,
+      "resolution": "1920x1080",
+      "codec": "HEVC",
+      "bitrate": 0,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mp4",
+      "fileSize": 3629397522,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "EAC3",
+          "language": "und",
+          "channels": 6,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Inception 2010 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 2.0 + English AAC 5.1] x265 Tigole-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "1080p-2735",
+          "label": "1080p SDR",
+          "stream": "web/Inception 2010 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 2.0 + English AAC 5.1] x265 Tigole-XDMovies.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mp4",
+          "fileSize": 3629397522,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "HEVC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/K.G.F - Chapter 1 (2018) 1080p AMZN WEB-DL AVC x264 [Tamil DD+ 5.1 - 640kbps)] ESub.mkv.mp4",
+      "title": "Web/K.G.F - Chapter 1",
+      "year": 0,
+      "duration": 9222,
+      "resolution": "1694x720",
+      "codec": "h264",
+      "bitrate": 3665467,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4225482589,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/K.G.F - Chapter 1 (2018) 1080p AMZN WEB-DL AVC x264 [Tamil DD+ 5.1 - 640kbps)] ESub.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-2021",
+          "label": "720p SDR",
+          "stream": "web/K.G.F - Chapter 1 (2018) 1080p AMZN WEB-DL AVC x264 [Tamil DD+ 5.1 - 640kbps)] ESub.mkv.mp4",
+          "resolution": "1694x720",
+          "codec": "h264",
+          "bitrate": 3665467,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4225482589,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Mad Max - Fury Road 2015 2160p 4K UHD SDR BluRay x265 10bit HEVC [Org Hindi BD DTS 5.1 ~ 768Kbps + English AAC 7.1] MSubs ~ Vegamovies.NL.mkv.mp4",
+      "title": "Web/Mad Max - Fury Road",
+      "year": 0,
+      "duration": 0,
+      "resolution": "3840x2160",
+      "codec": "HEVC",
+      "bitrate": 0,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mp4",
+      "fileSize": 7924104150,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "AAC",
+          "language": "und",
+          "channels": 2,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Mad Max - Fury Road 2015 2160p 4K UHD SDR BluRay x265 10bit HEVC [Org Hindi BD DTS 5.1 ~ 768Kbps + English AAC 7.1] MSubs ~ Vegamovies.NL.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "4K",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "2160p-be10",
+          "label": "4K SDR",
+          "stream": "web/Mad Max - Fury Road 2015 2160p 4K UHD SDR BluRay x265 10bit HEVC [Org Hindi BD DTS 5.1 ~ 768Kbps + English AAC 7.1] MSubs ~ Vegamovies.NL.mkv.mp4",
+          "resolution": "3840x2160",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mp4",
+          "fileSize": 7924104150,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "AAC",
+              "language": "und",
+              "channels": 2,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "4K",
+            "HEVC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Marco.2024.HQ.1080p.Hindi.WEB-DL.DD5.1.x264-HDHub4u.Tv.mkv.mp4",
+      "title": "Web/Marco",
+      "year": 0,
+      "duration": 8241,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 3417277,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3520472635,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/Marco.2024.HQ.1080p.Hindi.WEB-DL.DD5.1.x264-HDHub4u.Tv.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-143b",
+          "label": "720p SDR",
+          "stream": "web/Marco.2024.HQ.1080p.Hindi.WEB-DL.DD5.1.x264-HDHub4u.Tv.mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 3417277,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3520472635,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Oppenheimer.2023.IMAX.2160p.4K.UHD.SDR.BluRay.x265.10bit.HEVC.[Org.AMZN.Hindi.DDP.5.1.~.640Kbps.+.English.AAC.5.1].ESub.Vegamovies.To.mkv.mp4",
+      "title": "Web/Oppenheimer",
+      "year": 0,
+      "duration": 10822,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 4149410,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 5613234598,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128386,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 384000,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Oppenheimer.2023.IMAX.2160p.4K.UHD.SDR.BluRay.x265.10bit.HEVC.[Org.AMZN.Hindi.DDP.5.1.~.640Kbps.+.English.AAC.5.1].ESub.Vegamovies.To.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264",
+        "IMAX"
+      ],
+      "versions": [
+        {
+          "id": "1080p-7baf",
+          "label": "1080p SDR",
+          "stream": "web/Oppenheimer.2023.IMAX.2160p.4K.UHD.SDR.BluRay.x265.10bit.HEVC.[Org.AMZN.Hindi.DDP.5.1.~.640Kbps.+.English.AAC.5.1].ESub.Vegamovies.To.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 4149410,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 5613234598,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128386,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 384000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264",
+            "IMAX"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv.mp4",
+      "title": "Web/Premalu",
+      "year": 0,
+      "duration": 0,
+      "resolution": "1920x1080",
+      "codec": "HEVC",
+      "bitrate": 0,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mp4",
+      "fileSize": 5086599779,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "Atmos",
+          "language": "und",
+          "channels": 8,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "Atmos",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "1080p-421e",
+          "label": "1080p SDR",
+          "stream": "web/Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mp4",
+          "fileSize": 5086599779,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "Atmos",
+              "language": "und",
+              "channels": 8,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "Atmos",
+            "HEVC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv.mp4",
+      "title": "Web/Terrifier",
+      "year": 0,
+      "duration": 5069,
+      "resolution": "1366x720",
+      "codec": "h264",
+      "bitrate": 3582238,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2270104845,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128408,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 43222,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-2502",
+          "label": "720p SDR",
+          "stream": "web/Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv.mp4",
+          "resolution": "1366x720",
+          "codec": "h264",
+          "bitrate": 3582238,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2270104845,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128408,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 43222,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Terrifier 3 (2024) DS4K 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ DarQ.mkv.mp4",
+      "title": "Web/Terrifier 3",
+      "year": 0,
+      "duration": 7495,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 3997693,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3745338656,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128458,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128472,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Terrifier 3 (2024) DS4K 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ DarQ.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-4725",
+          "label": "720p SDR",
+          "stream": "web/Terrifier 3 (2024) DS4K 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ DarQ.mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 3997693,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3745338656,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128458,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128472,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The.Prestige.2006.1080p.10bit.DS4K.MA.WEBRip.[Org.DDP2.0-Hindi+DDP5.1-English].ESub.HEVC-The.PunisheR.mkv.mp4",
+      "title": "Web/The Prestige",
+      "year": 0,
+      "duration": 7829,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 2372462,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2321759815,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128751,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128257,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/The.Prestige.2006.1080p.10bit.DS4K.MA.WEBRip.[Org.DDP2.0-Hindi+DDP5.1-English].ESub.HEVC-The.PunisheR.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-1f43",
+          "label": "720p SDR",
+          "stream": "web/The.Prestige.2006.1080p.10bit.DS4K.MA.WEBRip.[Org.DDP2.0-Hindi+DDP5.1-English].ESub.HEVC-The.PunisheR.mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 2372462,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2321759815,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128751,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128257,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv.mp4",
+      "title": "Web/The Shawshank Redemption",
+      "year": 0,
+      "duration": 8552,
+      "resolution": "1334x720",
+      "codec": "h264",
+      "bitrate": 2318673,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2478829318,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128625,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128350,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-01d3",
+          "label": "720p SDR",
+          "stream": "web/The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv.mp4",
+          "resolution": "1334x720",
+          "codec": "h264",
+          "bitrate": 2318673,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2478829318,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128625,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128350,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The.Social.Network.2010.1080p.BluRay.Hindi.English.ESubs.MoviesMod.com.mkv.mp4",
+      "title": "Web/The Social Network",
+      "year": 0,
+      "duration": 7241,
+      "resolution": "1732x720",
+      "codec": "h264",
+      "bitrate": 2348374,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2125572811,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 256000,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 256000,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/The.Social.Network.2010.1080p.BluRay.Hindi.English.ESubs.MoviesMod.com.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-8cba",
+          "label": "720p SDR",
+          "stream": "web/The.Social.Network.2010.1080p.BluRay.Hindi.English.ESubs.MoviesMod.com.mkv.mp4",
+          "resolution": "1732x720",
+          "codec": "h264",
+          "bitrate": 2348374,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2125572811,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 256000,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 256000,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv.mp4",
+      "title": "Web/The Terminator",
+      "year": 0,
+      "duration": 6444,
+      "resolution": "1330x720",
+      "codec": "h264",
+      "bitrate": 3084971,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2485187484,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128728,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128319,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 129457,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-eab8",
+          "label": "720p SDR",
+          "stream": "web/The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv.mp4",
+          "resolution": "1330x720",
+          "codec": "h264",
+          "bitrate": 3084971,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2485187484,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128728,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128319,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 129457,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The.Truman.Show.1998.1080p.Bluray.DTS.x264-PerfectionHD.mkv.mp4",
+      "title": "Web/The Truman Show",
+      "year": 0,
+      "duration": 6176,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 5973001,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4611858000,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "eng",
+          "channels": 2,
+          "bitrate": 127888,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/The.Truman.Show.1998.1080p.Bluray.DTS.x264-PerfectionHD.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-f9fa",
+          "label": "1080p SDR",
+          "stream": "web/The.Truman.Show.1998.1080p.Bluray.DTS.x264-PerfectionHD.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 5973001,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4611858000,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "eng",
+              "channels": 2,
+              "bitrate": 127888,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/movies/12th Fail (2023)/12th.Fail.2023.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-PrimeFix.mkv.mp4",
+      "title": "Web/movies/12th Fail",
+      "year": 0,
+      "duration": 8769,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 3562707,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3905543356,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/movies/12th Fail (2023)/12th.Fail.2023.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-PrimeFix.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-7df6",
+          "label": "1080p SDR",
+          "stream": "web/movies/12th Fail (2023)/12th.Fail.2023.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-PrimeFix.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 3562707,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3905543356,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv.mp4",
+      "title": "Web/movies/Dhurandhar Raw and Undekha",
+      "year": 0,
+      "duration": 13978,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 4055070,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 7085386951,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 125565,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 125886,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 125908,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 125876,
+          "isDefault": false
+        },
+        {
+          "index": 4,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 125882,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-7340",
+          "label": "1080p SDR",
+          "stream": "web/movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 4055070,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 7085386951,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 125565,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 125886,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 125908,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 125876,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 125882,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv.mp4",
+      "title": "Web/movies/Nobody",
+      "year": 0,
+      "duration": 0,
+      "resolution": "1920x1080",
+      "codec": "HEVC",
+      "bitrate": 0,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mp4",
+      "fileSize": 3555030686,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "EAC3",
+          "language": "und",
+          "channels": 6,
+          "bitrate": null,
+          "isDefault": true
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "HEVC"
+      ],
+      "versions": [
+        {
+          "id": "1080p-ff62",
+          "label": "1080p SDR",
+          "stream": "web/movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "HEVC",
+          "bitrate": 0,
+          "fps": 0.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mp4",
+          "fileSize": 3555030686,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "EAC3",
+              "language": "und",
+              "channels": 6,
+              "bitrate": null,
+              "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "HEVC"
+          ]
+        }
+      ]
     }
   ],
   "shows": [
@@ -20071,6 +22239,42 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Breaking.Bad.S04.1080p.10Bit.Bluray.Hindi.English.Esubs.MoviesMod.org/Breaking.Bad.S04E02.1080p.10Bit.Bluray.Hindi.English.Esubs.MoviesMod.org.mkv.mp4",
+                  "resolution": "1916x1080",
+                  "codec": "h264",
+                  "bitrate": 2947944,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 1016639883,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 128697,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 192000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -26998,6 +29202,34 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/shows/Dexter/Season 05/DEXTER.S05E01.1080p.AMZN.WEB-DL.DDP5.1.H.265-PrimeFix.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 6180897,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 2536310728,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 127945,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -27861,6 +30093,34 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/shows/Dexter/Season 05/DEXTER.S05E10.1080p.AMZN.WEB-DL.DDP5.1.H.265-PrimeFix.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 7376114,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 3000013376,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 127998,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -30088,6 +32348,34 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/shows/Dexter/Season 07/DEXTER.S07E09.1080p.AMZN.WEB-DL.DDP5.1.H.265-PrimeFix.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 5316204,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 2278326720,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 128097,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -31562,6 +33850,7 @@
       "trailer": "trailers/friends.mp4",
       "badges": [
         "1080p",
+        "H264",
         "HEVC"
       ],
       "seasons": [
@@ -40562,6 +42851,34 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S02.1080p.10Bit.BluRay.English.Esubs/Friends.S02E14.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 6508545,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 1110878577,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 128087,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -42944,7 +45261,7 @@
               "stillPath": "/ci28CPpvg6EEDPlCbMLtNUDJPcR.jpg",
               "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/ci28CPpvg6EEDPlCbMLtNUDJPcR.jpg",
               "rating": 8.441,
-              "duration": 1363,
+              "duration": 1362,
               "resolution": "1920x1080",
               "codec": "hevc",
               "bitrate": 3675904,
@@ -43166,6 +45483,25 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S03.1080p.10Bit.BluRay.English.Esubs/Friends.S03E01.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 4032310,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 686703759,
+                  "audioTracks": [],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -47462,6 +49798,34 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S03.1080p.10Bit.BluRay.English.Esubs/Friends.S03E19.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 4848271,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 827502948,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 128028,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -62362,6 +64726,34 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S06.1080p.10Bit.BluRay.English.Esubs/Friends.S06E10.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 5117999,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 844265235,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 127927,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -68351,6 +70743,42 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S07.1080p.10Bit.BluRay.English.Esubs/Friends.S07E10.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 5103897,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 841095021,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 439643,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 79999,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -72924,6 +75352,25 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S08.1080p.10Bit.BluRay.English.Esubs/Friends.S08E05.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 5607091,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 924341291,
+                  "audioTracks": [],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -76241,7 +78688,7 @@
               "stillPath": "/qQIq9ALRWu2WB2WDMVz7lWNTnQd.jpg",
               "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/qQIq9ALRWu2WB2WDMVz7lWNTnQd.jpg",
               "rating": 8.182,
-              "duration": 1318,
+              "duration": 1317,
               "resolution": "1920x1080",
               "codec": "hevc",
               "bitrate": 6340821,
@@ -76463,6 +78910,25 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S08.1080p.10Bit.BluRay.English.Esubs/Friends.S08E20.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 6745794,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 1110863149,
+                  "audioTracks": [],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -78628,6 +81094,34 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S09.1080p.10Bit.BluRay.English.Esubs/Friends.S09E05.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 5005764,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 872765018,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "eng",
+                      "channels": 2,
+                      "bitrate": 128093,
+                      "isDefault": true
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -86519,7 +89013,7 @@
               "stillPath": "/hUrlzwAmzoLj7TvZIWs9OJO7up1.jpg",
               "tmdbStillUrl": "https://image.tmdb.org/t/p/w780/hUrlzwAmzoLj7TvZIWs9OJO7up1.jpg",
               "rating": 8.573,
-              "duration": 1363,
+              "duration": 1362,
               "resolution": "1920x1080",
               "codec": "hevc",
               "bitrate": 5000942,
@@ -86741,6 +89235,25 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Friends.S10.1080p.10Bit.BluRay.English.Esubs/Friends.S10E16.1080p.10Bit.BluRay.English.Esubs.MoviezVerse.Net.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 5574777,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 949415519,
+                  "audioTracks": [],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -87022,6 +89535,7 @@
       "badges": [
         "1080p",
         "720p",
+        "H264",
         "HEVC"
       ],
       "seasons": [
@@ -89487,6 +92001,42 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/Game.Of.Thrones.S02.1080p.10Bit.BluRay.Hindi.English.Esubs/Game.Of.Thrones.S02E09.Blackwater.1080p.10Bit.BluRay.Hindi.English.Esubs.MoviesMod.org.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 3377609,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 1379758053,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 128530,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 192000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
@@ -97319,6 +99869,7 @@
       "badges": [
         "1080p",
         "720p",
+        "H264",
         "HEVC"
       ],
       "seasons": [
@@ -98706,6 +101257,42 @@
                   "badges": [
                     "720p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "720p-2",
+                  "label": "720p SDR",
+                  "stream": "web/shows/Stranger Things/Season 02/Stranger.Things.S02E06.The.Spy.1080p.10Bit.BluRay.Hindi.English.Esubs.MoviesMod.org.mkv.mp4",
+                  "resolution": "1440x720",
+                  "codec": "h264",
+                  "bitrate": 1678911,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 652693714,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 125718,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 183386,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "720p",
+                    "H264"
                   ]
                 }
               ]
@@ -107251,6 +109838,42 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/shows/Stranger Things/Season 04/Stranger.Things.S04E07.1080p.10bit.Hindi.English.Esubs.MoviesVerse.app.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 3918062,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 2939894782,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 126972,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 126998,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             }
@@ -107277,6 +109900,7 @@
       "trailer": "trailers/the-boys.mp4",
       "badges": [
         "720p",
+        "H264",
         "HEVC"
       ],
       "seasons": [
@@ -114461,6 +117085,42 @@
                     "720p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "720p-2",
+                  "label": "720p SDR",
+                  "stream": "web/The.Boys.S02.1080p.10bit.x265.Hindi.English.Esubs/The.Boys.S02E07.1080p.10Bit.x265.Hindi.English.Esubs.MoviesVerse.Me.mkv.mp4",
+                  "resolution": "1728x720",
+                  "codec": "h264",
+                  "bitrate": 2128417,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 869875718,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 194125,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 2,
+                      "bitrate": 127699,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "720p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -121044,6 +123704,42 @@
                   "badges": [
                     "720p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "720p-2",
+                  "label": "720p SDR",
+                  "stream": "web/The.Boys.S04.1080p.10bit.x265.Hindi.English.Esubs/The.Boys.S04E03.Life.Among.The.Septics.1080P.10bit.Hindi.English.Msubs.MoviesMod.life.mkv.mp4",
+                  "resolution": "1688x720",
+                  "codec": "h264",
+                  "bitrate": 2027523,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 919360194,
+                  "audioTracks": [
+                    {
+                      "index": 0,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 192000,
+                      "isDefault": true
+                    },
+                    {
+                      "index": 1,
+                      "codec": "aac",
+                      "language": "und",
+                      "channels": 6,
+                      "bitrate": 192000,
+                      "isDefault": false
+                    }
+                  ],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "720p",
+                    "H264"
                   ]
                 }
               ]
@@ -130013,6 +132709,7 @@
       "trailer": "trailers/the-mentalist.mp4",
       "badges": [
         "1080p",
+        "H264",
         "HEVC"
       ],
       "seasons": [
@@ -135824,6 +138521,25 @@
                     "1080p",
                     "HEVC"
                   ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/The.Mentalist.S03.1080p.English.Esubs/The.Mentalist.S03E01.1080p.English.Esubs.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 2826138,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 915096451,
+                  "audioTracks": [],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
+                  ]
                 }
               ]
             },
@@ -138046,6 +140762,25 @@
                   "badges": [
                     "1080p",
                     "HEVC"
+                  ]
+                },
+                {
+                  "id": "1080p-2",
+                  "label": "1080p SDR",
+                  "stream": "web/The.Mentalist.S04.1080p.English.Esubs/The.Mentalist.S04E05.1080p.English.Esubs.mkv.mp4",
+                  "resolution": "1920x1080",
+                  "codec": "h264",
+                  "bitrate": 2801761,
+                  "fps": 23.976023976023978,
+                  "hdr": false,
+                  "dolbyVision": false,
+                  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                  "fileSize": 865777503,
+                  "audioTracks": [],
+                  "subtitleTracks": [],
+                  "badges": [
+                    "1080p",
+                    "H264"
                   ]
                 }
               ]
