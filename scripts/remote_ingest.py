@@ -443,6 +443,7 @@ class PipelinedUploader:
         self._worker_thread = threading.Thread(target=self._worker_loop, daemon=True)
         self._sentinel = object()
         self._started = False
+        self.submitted = 0
 
     def start(self):
         if not self._started:
@@ -452,6 +453,7 @@ class PipelinedUploader:
     def submit(self, local_path: str, remote_path: str, target_folder: str):
         """Queue a file for upload. Blocks if queue is full (backpressure)."""
         self.start()
+        self.submitted += 1
         self._queue.put((local_path, remote_path, target_folder))
 
     def finish(self) -> list[bool]:
@@ -534,12 +536,23 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
             # Start pipelined uploader
             uploader = PipelinedUploader(bucket, token)
             season_bytes_extracted_so_far = 0
+            skipped = 0
+            failed_extract = 0
+            used_local_names = set()
 
             for idx, member in enumerate(media_files, 1):
                 clean_name = Path(member).name
+                _stem = Path(clean_name).stem
+                _suffix = Path(clean_name).suffix
+                _n = 2
+                while clean_name in used_local_names:
+                    clean_name = f"{_stem} ({_n}){_suffix}"
+                    _n += 1
+                used_local_names.add(clean_name)
                 dest_remote_path = f"{target_folder.strip('/')}/{clean_name}"
                 if check_file_exists_in_hf(dest_remote_path, bucket, token):
                     print(f"\n[{idx}/{total}] [SKIP] Episode already in HF bucket: {clean_name}", flush=True)
+                    skipped += 1
                     continue
 
                 local_extracted = work_dir / clean_name
@@ -568,6 +581,7 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
 
                 if not local_extracted.exists():
                     print(f"[ERROR] Failed to find extracted file: {local_extracted}", flush=True)
+                    failed_extract += 1
                     continue
 
                 # Submit to pipelined uploader (non-blocking unless queue full)
@@ -582,7 +596,10 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
                 if p.is_dir() and not any(p.iterdir()):
                     shutil.rmtree(p, ignore_errors=True)
 
-            all_success = all(results) if results else False
+            # Empty results + everything skipped means the archive is
+            # already fully in the bucket -- that is success, not failure
+            # (previously this fell back to a full direct download).
+            all_success = (all(results) if results else skipped > 0) and failed_extract == 0
             if all_success:
                 print("\n[OK] Completed pipelined episode-by-episode streaming extraction and upload!", flush=True)
             return all_success
@@ -597,7 +614,7 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
     work_dir = Path("/tmp/aria2_downloads")
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    clean_name = custom_filename.strip() if custom_filename else get_clean_basename(url)
+    clean_name = Path(custom_filename.strip()).name if custom_filename else get_clean_basename(url)
     if not clean_name:
         clean_name = f"download_{int(time.time())}.media"
 
@@ -680,12 +697,23 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
                 # Start pipelined uploader
                 uploader = PipelinedUploader(bucket, token)
                 season_bytes_so_far = 0
+                skipped = 0
+                failed_extract = 0
+                used_local_names = set()
 
                 for idx, member in enumerate(media_members, 1):
                     clean_file_name = Path(member).name
+                    _stem = Path(clean_file_name).stem
+                    _suffix = Path(clean_file_name).suffix
+                    _n = 2
+                    while clean_file_name in used_local_names:
+                        clean_file_name = f"{_stem} ({_n}){_suffix}"
+                        _n += 1
+                    used_local_names.add(clean_file_name)
                     remote_dest = f"{target_folder.strip('/')}/{clean_file_name}"
                     if check_file_exists_in_hf(remote_dest, bucket, token):
                         print(f"\n[{idx}/{total_files}] [SKIP] Already uploaded to HF bucket: {clean_file_name}", flush=True)
+                        skipped += 1
                         continue
 
                     local_extracted = extract_dir / clean_file_name
@@ -712,7 +740,7 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
                     if not local_extracted.exists():
                         print(f"[ERROR] Extracted file not found at: {local_extracted}", flush=True)
-                        all_success = False
+                        failed_extract += 1
                         continue
 
                     # Submit to pipelined uploader (overlaps with next file extraction)
@@ -725,10 +753,13 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
             # Wait for all uploads to complete
             results = uploader.finish()
-            all_success = all(results) if results else False
+            all_success = (all(results) if results else skipped > 0) and failed_extract == 0
 
             shutil.rmtree(extract_dir, ignore_errors=True)
-            print("\n[OK] Finished pipelined extraction and upload of all files!", flush=True)
+            if all_success:
+                print("\n[OK] Finished pipelined extraction and upload of all files!", flush=True)
+            else:
+                print("\n[WARN] Finished with failures (see above).", flush=True)
             return all_success
         else:
             # Extract using 7z with real-time percentage progress (-bsp1)
@@ -756,8 +787,17 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 
             # Use pipelined uploader for 7z-extracted files too
             uploader = PipelinedUploader(bucket, token)
+            _used_remote = set()
             for idx, file_path in enumerate(extracted_files, 1):
-                remote_dest = f"{target_folder.strip('/')}/{file_path.name}"
+                remote_name = file_path.name
+                _stem = Path(remote_name).stem
+                _suffix = Path(remote_name).suffix
+                _n = 2
+                while remote_name in _used_remote:
+                    remote_name = f"{_stem} ({_n}){_suffix}"
+                    _n += 1
+                _used_remote.add(remote_name)
+                remote_dest = f"{target_folder.strip('/')}/{remote_name}"
                 uploader.submit(str(file_path), remote_dest, target_folder)
 
             results = uploader.finish()
@@ -770,9 +810,10 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
     else:
         # Single video file upload
         remote_dest = f"{target_folder.strip('/')}/{clean_name}"
-        success = upload_file_to_hf(str(output_path), remote_dest, bucket, token)
-        # Extract embedded subtitles before deleting the local file
+        # Extract embedded subtitles while the local file is intact (same
+        # order as PipelinedUploader) — before the upload, not after.
         extract_subs_from_video(str(output_path), remote_dest, target_folder, bucket, token)
+        success = upload_file_to_hf(str(output_path), remote_dest, bucket, token)
         if output_path.exists():
             output_path.unlink()
         return success
@@ -780,7 +821,9 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
 def ingest_single_item(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str) -> bool:
     """Execute complete ingest for one URL (with smart adaptive download/streaming)."""
     MAX_DIRECT_ZIP_SIZE = 25 * 1024 * 1024 * 1024  # 25 GB threshold
-    is_zip = ".zip" in url.lower()
+    # Basename-based check: ".zip" anywhere in the URL (query string, a
+    # directory named x.zip) misroutes plain video files into the zip path.
+    is_zip = get_clean_basename(url).lower().endswith(".zip")
     success = False
 
     if is_zip and extract_archives:
@@ -818,10 +861,14 @@ def ingest_single_item(url: str, target_folder: str, custom_filename: str, extra
 
 def parse_ingest_items(urls_input: str, default_target: str, custom_filename: str = ""):
     """
-    Parse one or multiple URLs from input text (newline, comma, or whitespace delimited).
+    Parse one or multiple URLs from input text (newline-separated).
     Supports explicit per-line mapping (URL -> target_folder | custom_filename) or auto-assigns seasons for shows.
     """
-    lines = [line.strip() for line in urls_input.replace(',', '\n').split('\n') if line.strip()]
+    # Newline-separated only: replacing commas corrupts URLs whose path or
+    # query legitimately contains a comma (signed links). A trailing comma
+    # per line (paste artifact) is trimmed instead.
+    lines = [ln.strip().rstrip(',') for ln in urls_input.split('\n')]
+    lines = [ln for ln in lines if ln]
     if not lines:
         return []
 

@@ -68,18 +68,21 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
         run: |
-          CMD="./tenbit subtitles sync"
+          # argv array instead of eval: dispatch inputs must never be
+          # re-parsed by a shell (a quote in the stream filter would break
+          # out of the quoting and run arbitrary commands with HF_TOKEN set).
+          ARGS=(subtitles sync)
           if [ -n "${{ inputs.stream }}" ]; then
-            CMD="$CMD --stream '${{ inputs.stream }}'"
+            ARGS+=(--stream "${{ inputs.stream }}")
           fi
           if [ -n "${{ inputs.limit }}" ] && [ "${{ inputs.limit }}" != "0" ]; then
-            CMD="$CMD --limit ${{ inputs.limit }}"
+            ARGS+=(--limit "${{ inputs.limit }}")
           fi
           if [ "${{ inputs.force }}" = "true" ]; then
-            CMD="$CMD --force"
+            ARGS+=(--force)
           fi
-          echo "🚀 Executing: $CMD"
-          eval $CMD
+          echo "🚀 Executing: ./tenbit ${ARGS[*]}"
+          ./tenbit "${ARGS[@]}"
 
       - name: Sync Updated State to VPS
         env:

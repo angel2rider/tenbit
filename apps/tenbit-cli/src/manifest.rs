@@ -207,12 +207,84 @@ pub fn read_manifest(path: &str) -> Result<Manifest> {
     Ok(manifest)
 }
 
+/// Repair derived manifest fields that can be fixed safely:
+/// empty movie stream paths (from the primary version) and the aggregate
+/// counts/size. Returns the number of fields changed.
+pub fn repair_manifest(manifest: &mut Manifest) -> usize {
+    let mut fixes = 0usize;
+
+    for movie in &mut manifest.movies {
+        if movie.stream.is_empty() {
+            if let Some(v) = movie.versions.first() {
+                movie.stream = v.stream.clone();
+                fixes += 1;
+            }
+        }
+    }
+
+    let total_movies = manifest.movies.len();
+    let total_shows = manifest.shows.len();
+    let total_episodes: usize = manifest
+        .shows
+        .iter()
+        .map(|s| s.seasons.iter().map(|sn| sn.episodes.len()).sum::<usize>())
+        .sum();
+    let total_size: u64 = manifest
+        .movies
+        .iter()
+        .flat_map(|m| m.versions.iter().map(|v| v.fileSize))
+        .sum::<u64>()
+        + manifest
+            .shows
+            .iter()
+            .flat_map(|s| {
+                s.seasons
+                    .iter()
+                    .flat_map(|sn| sn.episodes.iter().flat_map(|e| e.versions.iter().map(|v| v.fileSize)))
+            })
+            .sum::<u64>();
+
+    if manifest.total_movies != total_movies {
+        manifest.total_movies = total_movies;
+        fixes += 1;
+    }
+    if manifest.total_shows != total_shows {
+        manifest.total_shows = total_shows;
+        fixes += 1;
+    }
+    if manifest.total_episodes != total_episodes {
+        manifest.total_episodes = total_episodes;
+        fixes += 1;
+    }
+    if manifest.total_size != total_size {
+        manifest.total_size = total_size;
+        fixes += 1;
+    }
+
+    fixes
+}
+
 /// Validate manifest and detect issues
-pub async fn run_validate(_repair: bool) -> Result<()> {
+pub async fn run_validate(repair: bool) -> Result<()> {
     println!("{}", "Validating manifest...".bright_cyan().bold());
     println!();
 
-    let manifest = read_manifest("manifest.json")?;
+    let mut manifest = read_manifest("manifest.json")?;
+    if repair {
+        let fixes = repair_manifest(&mut manifest);
+        if fixes > 0 {
+            write_manifest(&manifest, "manifest.json")?;
+            println!(
+                "  {} Repaired {} manifest field(s) in manifest.json",
+                "✓".bright_green(),
+                fixes.to_string().bright_yellow()
+            );
+            println!();
+        } else {
+            println!("  {} Nothing to repair", "✓".bright_green());
+            println!();
+        }
+    }
 
     let mut issues = Vec::new();
     let mut warnings = Vec::new();
@@ -438,6 +510,73 @@ pub async fn run_inspect(movie_id: &str) -> Result<()> {
 
     println!();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repair_manifest_fixes_stream_and_totals() {
+        let mut manifest = Manifest {
+            version: 1,
+            generated_at: "now".into(),
+            total_movies: 99,
+            total_shows: 99,
+            total_episodes: 99,
+            total_size: 123,
+            movies: vec![serde_json::from_value(serde_json::json!({
+                "id": "movies/a.mkv",
+                "title": "A",
+                "year": 2020,
+                "duration": 100,
+                "resolution": "1920x1080",
+                "codec": "hevc",
+                "bitrate": 0,
+                "fps": 0.0,
+                "hdr": false,
+                "dolbyVision": false,
+                "container": "mkv",
+                "fileSize": 0,
+                "audioTracks": [],
+                "subtitleTracks": [],
+                "stream": "",
+                "poster": null,
+                "backdrop": null,
+                "tmdbId": null,
+                "overview": null,
+                "genres": null,
+                "rating": null,
+                "tmdbPosterUrl": null,
+                "tmdbBackdropUrl": null,
+                "badges": [],
+                "versions": [{
+                    "id": "1080p",
+                    "label": "1080p SDR",
+                    "stream": "movies/a.mkv",
+                    "resolution": "1920x1080",
+                    "codec": "hevc",
+                    "bitrate": 0,
+                    "hdr": false,
+                    "dolbyVision": false,
+                    "container": "mkv",
+                    "fileSize": 42,
+                    "audioTracks": [],
+                    "subtitleTracks": [],
+                    "badges": []
+                }]
+            })).unwrap()],
+            shows: vec![],
+        };
+        let fixes = repair_manifest(&mut manifest);
+        assert_eq!(fixes, 5); // stream + 4 aggregate fields
+        assert_eq!(manifest.movies[0].stream, "movies/a.mkv");
+        assert_eq!(manifest.total_movies, 1);
+        assert_eq!(manifest.total_shows, 0);
+        assert_eq!(manifest.total_episodes, 0);
+        assert_eq!(manifest.total_size, 42);
+        assert_eq!(repair_manifest(&mut manifest), 0);
+    }
 }
 
 

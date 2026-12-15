@@ -139,16 +139,21 @@ impl Overrides {
         Ok(())
     }
 
-    /// Remove any overrides whose movie id no longer exists in the bucket
-    /// (the physical source of truth — unlike the manifest, this is not
+    /// Remove any overrides whose movie or show id no longer exists in the
+    /// bucket (the physical source of truth — unlike the manifest, this is not
     /// affected by hidden/merged filtering). Returns the number removed.
     ///
-    /// `live_paths` should be every file path present in the bucket. Movie ids
-    /// are file paths, so an override survives only while its file exists.
-    pub fn prune_missing(&mut self, live_paths: &HashSet<String>) -> usize {
-        let before = self.movies.len();
+    /// `live_paths` should be every file path present in the bucket, and
+    /// `live_show_ids` every discovered TV show slug.
+    pub fn prune_missing(
+        &mut self,
+        live_paths: &HashSet<String>,
+        live_show_ids: &HashSet<String>,
+    ) -> usize {
+        let before = self.movies.len() + self.shows.len();
         self.movies.retain(|id, _| live_paths.contains(id));
-        before - self.movies.len()
+        self.shows.retain(|id, _| live_show_ids.contains(id));
+        before - (self.movies.len() + self.shows.len())
     }
 }
 
@@ -353,4 +358,85 @@ pub fn effective_show(show: &crate::manifest::TvShow, ov: Option<&ShowOverride>)
         apply_show_override(&mut clone, ov);
     }
     clone
+}
+
+/// Apply full show overrides in place, then remove hidden shows from the
+/// published catalog (mirrors `apply_post_merge` for movies).
+pub fn apply_post_merge_shows(
+    shows: &mut Vec<crate::manifest::TvShow>,
+    overrides: &Overrides,
+) {
+    for show in shows.iter_mut() {
+        if let Some(ov) = overrides.shows.get(&show.id) {
+            apply_show_override(show, ov);
+        }
+    }
+    shows.retain(|show| {
+        !overrides
+            .shows
+            .get(&show.id)
+            .and_then(|ov| ov.hidden)
+            .unwrap_or(false)
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn show(id: &str) -> crate::manifest::TvShow {
+        crate::manifest::TvShow {
+            id: id.to_string(),
+            title: id.to_string(),
+            firstAirYear: 2020,
+            overview: None,
+            poster: None,
+            backdrop: None,
+            tmdbId: None,
+            genres: None,
+            rating: None,
+            tmdbPosterUrl: None,
+            tmdbBackdropUrl: None,
+            contentRating: None,
+            trailer: None,
+            badges: vec![],
+            seasons: vec![],
+        }
+    }
+
+    #[test]
+    fn prune_missing_removes_stale_show_overrides_too() {
+        let mut ov = Overrides::default();
+        ov.movies.insert("movies/live.mkv".into(), MovieOverride::default());
+        ov.movies.insert("movies/gone.mkv".into(), MovieOverride::default());
+        ov.shows.insert("live-show".into(), ShowOverride::default());
+        ov.shows.insert("gone-show".into(), ShowOverride::default());
+
+        let live_paths: HashSet<String> = ["movies/live.mkv".to_string()].into_iter().collect();
+        let live_shows: HashSet<String> = ["live-show".to_string()].into_iter().collect();
+        let pruned = ov.prune_missing(&live_paths, &live_shows);
+        assert_eq!(pruned, 2);
+        assert!(ov.movies.contains_key("movies/live.mkv"));
+        assert!(ov.shows.contains_key("live-show"));
+        assert!(!ov.movies.contains_key("movies/gone.mkv"));
+        assert!(!ov.shows.contains_key("gone-show"));
+    }
+
+    #[test]
+    fn hidden_shows_are_filtered_from_published_catalog() {
+        let mut ov = Overrides::default();
+        ov.shows.insert(
+            "hidden-show".into(),
+            ShowOverride { hidden: Some(true), ..Default::default() },
+        );
+        ov.shows.insert(
+            "renamed-show".into(),
+            ShowOverride { title: Some("Renamed".into()), ..Default::default() },
+        );
+        let mut shows = vec![show("keep"), show("hidden-show"), show("renamed-show")];
+        apply_post_merge_shows(&mut shows, &ov);
+        let ids: Vec<&str> = shows.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, vec!["keep", "renamed-show"]);
+        assert_eq!(shows[1].title, "Renamed");
+    }
 }

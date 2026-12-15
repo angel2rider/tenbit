@@ -1383,7 +1383,7 @@ async fn status_handler(
                 total_size: m.total_size,
             }),
             sync: Some(sync),
-            overrides_count: Some(overrides.movies.len()),
+            overrides_count: Some(overrides.movies.len() + overrides.shows.len()),
         })
     } else {
         Json(StatusResponse {
@@ -1646,12 +1646,8 @@ async fn rebuild_and_push_kv() -> Result<(), anyhow::Error> {
     manifest.movies = crate::scanner::apply_merges_and_overrides(movies, &overrides);
     manifest.total_movies = manifest.movies.len();
 
-    // 2. Apply TV show overrides
-    for show in &mut manifest.shows {
-        if let Some(ov) = overrides.shows.get(&show.id) {
-            crate::overrides::apply_show_override(show, ov);
-        }
-    }
+    // 2. Apply TV show overrides and drop hidden shows from the catalog
+    crate::overrides::apply_post_merge_shows(&mut manifest.shows, &overrides);
     manifest.total_shows = manifest.shows.len();
     manifest.total_episodes = manifest
         .shows
@@ -1952,8 +1948,12 @@ async fn show_patch(show_id: &str, patch: crate::overrides::ShowOverride) -> Res
     if let Some(o) = patch.overview { entry.overview = Some(o); }
     if let Some(g) = patch.genres { entry.genres = Some(g); }
     if let Some(r) = patch.rating { entry.rating = Some(r); }
-    if let Some(p) = patch.poster { entry.poster = Some(p); }
-    if let Some(b) = patch.backdrop { entry.backdrop = Some(b); }
+    if let Some(p) = patch.poster {
+        entry.poster = if p.is_empty() { None } else { Some(p) };
+    }
+    if let Some(b) = patch.backdrop {
+        entry.backdrop = if b.is_empty() { None } else { Some(b) };
+    }
     if let Some(b) = patch.badges { entry.badges = Some(b); }
     if let Some(tr) = patch.trailer { entry.trailer = Some(tr); }
     if let Some(cr) = patch.contentRating { entry.contentRating = if cr.is_empty() { None } else { Some(cr) }; }
@@ -4678,7 +4678,7 @@ fn basename_from_path(raw: &str) -> String {
 
 fn extract_filename_from_header(disposition: &str) -> Option<String> {
     // 1. Check RFC 5987 / 6266 filename*=UTF-8''...
-    if let Some(pos) = disposition.to_lowercase().find("filename*=") {
+    if let Some(pos) = disposition.to_ascii_lowercase().find("filename*=") {
         let after = &disposition[pos + 10..];
         let val = after.split(';').next().unwrap_or(after).trim();
         let encoded = if val.to_lowercase().starts_with("utf-8''") {
@@ -4694,7 +4694,7 @@ fn extract_filename_from_header(disposition: &str) -> Option<String> {
     }
 
     // 2. Check standard filename="..." or filename=...
-    if let Some(pos) = disposition.to_lowercase().find("filename=") {
+    if let Some(pos) = disposition.to_ascii_lowercase().find("filename=") {
         let after = &disposition[pos + 9..];
         let val = after.split(';').next().unwrap_or(after).trim();
         let clean_raw = val.trim_matches('"').trim_matches('\'').trim();
@@ -4775,10 +4775,14 @@ fn parse_media_metadata(
         }
     }
 
-    let year: Option<u32> = year_re.and_then(|re| {
-        re.captures(filename)
-            .and_then(|c| c.get(1))
-            .and_then(|m| m.as_str().parse().ok())
+    // A year must be plausible (bounded by the current year) and the last
+    // such token wins: "Blade Runner 2049 2017" → 2017, not 2049.
+    let max_year = crate::hf::max_plausible_year();
+    let year: Option<u32> = year_re.as_ref().and_then(|re| {
+        re.find_iter(filename)
+            .filter_map(|m| m.as_str().parse::<u32>().ok())
+            .filter(|y| (1900..=max_year).contains(y))
+            .last()
     });
 
     let mut title_part = filename;
@@ -4807,10 +4811,21 @@ fn parse_media_metadata(
     }
 
     if season.is_none() {
-        if let Some(y) = year {
-            let y_str = y.to_string();
-            if let Some(pos) = title_part.find(&y_str) {
-                title_part = &title_part[..pos];
+        if let Some(re) = &year_re {
+            // Cut at the exact year-token position (not the first substring
+            // occurrence, which broke titles like "Blade Runner 2049").
+            let cut = re
+                .find_iter(title_part)
+                .filter_map(|m| {
+                    let y = m.as_str().parse::<u32>().ok()?;
+                    ((1900..=max_year).contains(&y)).then_some(m.start())
+                })
+                .last();
+            if let Some(pos) = cut {
+                let prefix = title_part[..pos].trim();
+                if !prefix.is_empty() && prefix.chars().any(|c| c.is_alphanumeric()) {
+                    title_part = &title_part[..pos];
+                }
             }
         }
     }
@@ -5771,7 +5786,8 @@ async fn cookies_youtube_save_handler(
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&target_path, std::fs::Permissions::from_mode(0o644));
+        // Cookies are auth credentials — keep them owner-only.
+        let _ = std::fs::set_permissions(&target_path, std::fs::Permissions::from_mode(0o600));
     }
 
     let byte_size = raw.len() as u64;
@@ -5806,5 +5822,49 @@ fn ffprobe_present() -> bool {
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_media_metadata_keeps_title_numbers_out_of_the_year() {
+        let (title, year, season, episode, _, folder) =
+            parse_media_metadata("Blade.Runner.2049.2017.1080p.BluRay.mkv");
+        assert_eq!(title.as_deref(), Some("Blade Runner 2049"));
+        assert_eq!(year, Some(2017));
+        assert_eq!((season, episode), (None, None));
+        assert_eq!(folder.as_deref(), Some("movies/Blade Runner 2049 (2017)"));
+
+        let (title, year, _, _, _, _) = parse_media_metadata("2012.2009.1080p.mkv");
+        assert_eq!(title.as_deref(), Some("2012"));
+        assert_eq!(year, Some(2009));
+
+        // A title that is itself a year with no release-year token in the name.
+        let (title, year, _, _, _, _) = parse_media_metadata("1917.1080p.mkv");
+        assert_eq!(title.as_deref(), Some("1917"));
+        assert_eq!(year, Some(1917));
+    }
+
+    #[test]
+    fn filename_from_header_handles_expanding_lowercase_chars() {
+        // 'İ'.to_lowercase() is 3 bytes ("i̇"), which used to shift the
+        // filename*= search offset and slice the original header mid-string.
+        let h = "attachment; name=\"\u{130}\"; filename*=UTF-8''%C3%89tude.mkv";
+        assert_eq!(extract_filename_from_header(h).as_deref(), Some("\u{00c9}tude.mkv"));
+        let plain = "attachment; filename=\"My Movie 2020.mkv\"";
+        assert_eq!(extract_filename_from_header(plain).as_deref(), Some("My Movie 2020.mkv"));
+    }
+
+    #[test]
+    fn parse_media_metadata_still_parses_episodes() {
+        let (title, year, season, episode, _, folder) =
+            parse_media_metadata("Show.Name.S02E03.2020.1080p.WEB-DL.mkv");
+        assert_eq!(title.as_deref(), Some("Show Name"));
+        assert_eq!(year, Some(2020));
+        assert_eq!((season, episode), (Some(2), Some(3)));
+        assert_eq!(folder.as_deref(), Some("shows/Show Name/Season 02"));
+    }
 }
 

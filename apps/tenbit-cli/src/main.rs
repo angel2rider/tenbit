@@ -290,7 +290,25 @@ enum VidmolyCommand {
     },
 }
 
+/// Strip one layer of matching surrounding quotes from an env value.
+/// A lone quote character ("` or ' alone) is returned unchanged — slicing
+/// [1..len-1] on a 1-byte value would panic.
+fn env_value(raw: &str) -> &str {
+    let v = raw.trim();
+    let quoted = v.len() >= 2
+        && ((v.starts_with('"') && v.ends_with('"'))
+            || (v.starts_with('\'') && v.ends_with('\'')));
+    if quoted {
+        &v[1..v.len() - 1]
+    } else {
+        v
+    }
+}
+
 fn load_env_if_present() {
+    // Merge every candidate file: real process env always wins, then earlier
+    // files win over later ones, but a missing key in .env is still filled
+    // from /opt/tenbit/.env (instead of stopping at the first file found).
     let candidates = [".env", "/opt/tenbit/.env"];
     for path in &candidates {
         if let Ok(content) = std::fs::read_to_string(path) {
@@ -301,18 +319,12 @@ fn load_env_if_present() {
                 }
                 if let Some((k, v)) = trimmed.split_once('=') {
                     let key = k.trim();
-                    let mut val = v.trim();
-                    if (val.starts_with('"') && val.ends_with('"'))
-                        || (val.starts_with('\'') && val.ends_with('\''))
-                    {
-                        val = &val[1..val.len() - 1];
-                    }
+                    let val = env_value(v);
                     if std::env::var(key).is_err() {
                         std::env::set_var(key, val);
                     }
                 }
             }
-            break;
         }
     }
 }
@@ -429,10 +441,13 @@ async fn run_doctor() -> Result<()> {
     // Check HF token
     match std::env::var("HF_TOKEN") {
         Ok(token) => {
+            let preview: String = token.chars().take(8).collect();
+            let suffix = if token.chars().count() > 8 { "..." } else { "" };
             println!(
-                "  {} HF_TOKEN: {}...",
+                "  {} HF_TOKEN: {}{}",
                 "✓".bright_green(),
-                &token[..10].bright_yellow()
+                preview.bright_yellow(),
+                suffix
             );
         }
         Err(_) => {
@@ -507,4 +522,21 @@ async fn run_doctor() -> Result<()> {
     println!();
     println!("{}", "Done.".bright_green());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn env_value_strips_quotes_safely() {
+        assert_eq!(env_value("\"abc\""), "abc");
+        assert_eq!(env_value("'abc'"), "abc");
+        assert_eq!(env_value("\"\""), "");
+        // Lone quote chars must not panic (old [1..len-1] slicing did).
+        assert_eq!(env_value("\""), "\"");
+        assert_eq!(env_value("'"), "'");
+        assert_eq!(env_value("  plain  "), "plain");
+        assert_eq!(env_value("\"unterminated"), "\"unterminated");
+    }
 }

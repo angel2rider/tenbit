@@ -59,7 +59,9 @@ fn load_existing_manifest() -> (Vec<Movie>, Vec<crate::manifest::TvShow>, HashSe
 fn find_trailer(trailer_files: &[String], title: &str) -> Option<String> {
     let slug = hf::slugify(title);
     trailer_files.iter().find(|p| {
-        p.strip_prefix("trailers/")
+        p.get(..9)
+            .filter(|prefix| prefix.eq_ignore_ascii_case("trailers/"))
+            .and_then(|_| p.get(9..))
             .and_then(|f| f.rsplit_once('.'))
             .map(|(stem, _)| stem.to_lowercase() == slug)
             .unwrap_or(false)
@@ -180,6 +182,10 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     // Existing duration per folder name — used when a rebuilt movie ends up
     // with every file reused (no fresh probe to read the duration from).
     let mut existing_durations: HashMap<String, u32> = HashMap::new();
+    // Cached movie metadata per folder — preserved when a rebuild's TMDb
+    // lookup fails transiently (or TMDb is not configured) instead of
+    // regressing to a filename-derived title with no poster/overview.
+    let mut cached_movies: HashMap<String, Movie> = HashMap::new();
 
     // Build lookup: stream path -> existing movie, covering the primary
     // stream AND every version stream (movie ids are filenames, and the main
@@ -232,6 +238,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
                     reusable_versions.insert(v.stream.clone(), v.clone());
                 }
                 existing_durations.insert(folder.name.clone(), movie.duration);
+                cached_movies.insert(folder.name.clone(), movie.clone());
             }
         }
     }
@@ -586,6 +593,7 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
         &tmdb_results,
         &reusable_versions,
         &existing_durations,
+        &cached_movies,
     );
 
     // Merge with reused movies (ones that were skipped because they're complete)
@@ -600,7 +608,11 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     // (uses the raw file listing, so hidden/merged movies keep their overrides),
     // then persist.
     let live_paths: HashSet<String> = files.iter().map(|f| f.rfilename.clone()).collect();
-    let pruned = overrides.prune_missing(&live_paths);
+    let live_show_ids: HashSet<String> = tv_show_folders
+        .iter()
+        .map(|s| hf::slugify(&s.show_name))
+        .collect();
+    let pruned = overrides.prune_missing(&live_paths, &live_show_ids);
     if pruned > 0 {
         println!(
             "    {} pruned {} stale override(s)",
@@ -714,12 +726,9 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
     )
     .await;
 
-    // Apply manual show overrides (e.g. trailer, title, poster)
-    for show in &mut all_shows {
-        if let Some(ov) = overrides.shows.get(&show.id) {
-            crate::overrides::apply_show_override(show, ov);
-        }
-    }
+    // Apply manual show overrides (trailer, title, poster, ...) and drop
+    // shows marked hidden from the published catalog.
+    crate::overrides::apply_post_merge_shows(&mut all_shows, &overrides);
 
     // Match trailers from the bucket's trailers/ folder for BOTH movies and TV shows
     let trailer_files = hf::list_trailer_files(&files);
@@ -1325,6 +1334,7 @@ fn build_movies(
     tmdb_results: &HashMap<String, Option<crate::tmdb::TmdbMovieDetails>>,
     reusable_versions: &HashMap<String, MovieVersion>,
     existing_durations: &HashMap<String, u32>,
+    cached_movies: &HashMap<String, Movie>,
 ) -> Vec<Movie> {
     let mut movies = Vec::new();
 
@@ -1559,18 +1569,50 @@ fn build_movies(
 
         let main = &versions[0];
         let tmdb = tmdb_results.get(&folder.name).and_then(|v| v.as_ref());
+        let cached = cached_movies.get(&folder.name);
 
         // Use the actual filename from the bucket as the movie ID
         let movie_id = main.stream.clone();
 
+        // If TMDb lookup failed (or is unconfigured) during a rebuild, keep
+        // the previously cached metadata rather than regressing to a
+        // filename-derived title with no poster/overview.
+        let title = tmdb
+            .map(|t| t.title.clone())
+            .or_else(|| cached.map(|c| c.title.clone()))
+            .unwrap_or_else(|| title_from_name(&folder.name));
+        let year = tmdb
+            .and_then(|t| TmdbClient::extract_year(&t.release_date))
+            .or_else(|| cached.map(|c| c.year).filter(|y| *y > 0))
+            .unwrap_or(0);
+        let tmdb_id = tmdb
+            .map(|t| t.id)
+            .or_else(|| cached.and_then(|c| c.tmdbId));
+        let overview = tmdb
+            .map(|t| t.overview.clone())
+            .or_else(|| cached.and_then(|c| c.overview.clone()));
+        let genres = tmdb
+            .map(|t| t.genres.iter().map(|g| g.name.clone()).collect())
+            .or_else(|| cached.and_then(|c| c.genres.clone()));
+        let rating = tmdb
+            .map(|t| t.vote_average.unwrap_or(0.0))
+            .or_else(|| cached.and_then(|c| c.rating));
+        let tmdb_poster_url = tmdb
+            .and_then(|t| t.poster_path.as_ref())
+            .map(|p| TmdbClient::poster_url(p, "w500"))
+            .or_else(|| cached.and_then(|c| c.tmdbPosterUrl.clone()));
+        let tmdb_backdrop_url = tmdb
+            .and_then(|t| t.backdrop_path.as_ref())
+            .map(|p| TmdbClient::backdrop_url(p, "w1280"))
+            .or_else(|| cached.and_then(|c| c.tmdbBackdropUrl.clone()));
+        let content_rating = tmdb
+            .and_then(|t| t.content_rating())
+            .or_else(|| cached.and_then(|c| c.contentRating.clone()));
+
         let movie = Movie {
             id: movie_id,
-            title: tmdb
-                .map(|t| t.title.clone())
-                .unwrap_or_else(|| title_from_name(&folder.name)),
-            year: tmdb
-                .and_then(|t| TmdbClient::extract_year(&t.release_date))
-                .unwrap_or(0),
+            title,
+            year,
             duration: probe_results
                 .get(&folder.name)
                 .and_then(|r| r.iter().find(|(_, p)| p.is_some()))
@@ -1590,19 +1632,21 @@ fn build_movies(
             subtitleTracks: main.subtitleTracks.clone(),
             stream: main.stream.clone(),
             trailer: None,
-            poster: folder.poster.clone(),
-            backdrop: folder.backdrop.clone(),
-            tmdbId: tmdb.map(|t| t.id),
-            overview: tmdb.map(|t| t.overview.clone()),
-            genres: tmdb.map(|t| t.genres.iter().map(|g| g.name.clone()).collect()),
-            rating: tmdb.map(|t| t.vote_average.unwrap_or(0.0)),
-            tmdbPosterUrl: tmdb
-                .and_then(|t| t.poster_path.as_ref())
-                .map(|p| TmdbClient::poster_url(p, "w500")),
-            tmdbBackdropUrl: tmdb
-                .and_then(|t| t.backdrop_path.as_ref())
-                .map(|p| TmdbClient::backdrop_url(p, "w1280")),
-            contentRating: tmdb.and_then(|t| t.content_rating()),
+            poster: folder
+                .poster
+                .clone()
+                .or_else(|| cached.and_then(|c| c.poster.clone())),
+            backdrop: folder
+                .backdrop
+                .clone()
+                .or_else(|| cached.and_then(|c| c.backdrop.clone())),
+            tmdbId: tmdb_id,
+            overview,
+            genres,
+            rating,
+            tmdbPosterUrl: tmdb_poster_url,
+            tmdbBackdropUrl: tmdb_backdrop_url,
+            contentRating: content_rating,
             badges: main.badges.clone(),
             versions,
         };
@@ -1748,6 +1792,18 @@ fn build_episode_version(video: &VideoFile, probe: Option<&ProbeResult>, idx: us
     }
 }
 
+/// Match a cached episode version by stream path (not position) so reordering
+/// or adding a version never attaches another file's cached metadata to it.
+fn cached_version_for_video<'a>(
+    cached_ep: &'a crate::manifest::TvEpisode,
+    video: &VideoFile,
+) -> Option<&'a crate::manifest::EpisodeVersion> {
+    cached_ep
+        .versions
+        .iter()
+        .find(|cv| cv.stream == video.path && cv.fileSize == video.size.unwrap_or(0))
+}
+
 pub async fn build_tv_shows(
     shows_to_process: &[hf::TvShowFolder],
     probe_map: &HashMap<String, ProbeResult>,
@@ -1761,11 +1817,47 @@ pub async fn build_tv_shows(
         let show_id = hf::slugify(&show_folder.show_name);
         let cached_show = cached_shows.get(&show_id);
 
+        // Reuse cached TMDb metadata whenever the show was previously matched.
+        // Only retry the lookup when the cached entry is missing an overview
+        // (or was never matched), and fall back to the cached fields if that
+        // retry fails so a transient TMDb outage never wipes metadata.
+        let cached_tmdb = cached_show.filter(|s| s.tmdbId.is_some());
+        let needs_lookup = cached_tmdb.is_none()
+            || cached_tmdb.is_some_and(|s| s.overview.is_none());
         let mut tmdb_show: Option<crate::tmdb::TmdbTvShowDetails> = None;
+        if needs_lookup {
+            if let Some(client) = tmdb {
+                if let Ok(Some(details)) = client.find_tv_show(&show_folder.show_name, show_folder.first_air_year).await {
+                    tmdb_show = Some(details);
+                }
+            }
+        }
 
-        // If cached show already has full TMDb metadata, reuse it
         let (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating, mut content_rating) =
-            if let Some(cs) = cached_show.filter(|s| s.tmdbId.is_some() && s.overview.is_some()) {
+            if let Some(d) = tmdb_show.as_ref() {
+                let first_air_year = crate::tmdb::TmdbClient::extract_year(&d.first_air_date)
+                    .or(show_folder.first_air_year)
+                    .unwrap_or(0);
+                let poster = d.poster_path.as_ref().map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500"));
+                let backdrop = d.backdrop_path.as_ref().map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "original"));
+                let tmdb_poster_url = poster.clone();
+                let tmdb_backdrop_url = backdrop.clone();
+                let overview = Some(d.overview.clone()).filter(|s| !s.is_empty());
+                let genres = Some(d.genres.iter().map(|g| g.name.clone()).collect());
+                (
+                    Some(d.id),
+                    d.name.clone(),
+                    first_air_year,
+                    overview,
+                    poster,
+                    backdrop,
+                    tmdb_poster_url,
+                    tmdb_backdrop_url,
+                    genres,
+                    d.vote_average,
+                    d.content_rating(),
+                )
+            } else if let Some(cs) = cached_tmdb {
                 (
                     cs.tmdbId,
                     cs.title.clone(),
@@ -1780,32 +1872,19 @@ pub async fn build_tv_shows(
                     cs.contentRating.clone(),
                 )
             } else {
-                if let Some(client) = tmdb {
-                    if let Ok(Some(details)) = client.find_tv_show(&show_folder.show_name, show_folder.first_air_year).await {
-                        tmdb_show = Some(details);
-                    }
-                }
-
-                let first_air_year = tmdb_show.as_ref()
-                    .and_then(|d| crate::tmdb::TmdbClient::extract_year(&d.first_air_date))
-                    .or(show_folder.first_air_year)
-                    .unwrap_or(0);
-
-                let title = tmdb_show.as_ref()
-                    .map(|d| d.name.clone())
-                    .unwrap_or_else(|| show_folder.show_name.clone());
-
-                let overview = tmdb_show.as_ref().map(|d| d.overview.clone()).filter(|s| !s.is_empty());
-                let poster = tmdb_show.as_ref().and_then(|d| d.poster_path.as_ref()).map(|p| crate::tmdb::TmdbClient::poster_url(p, "w500"));
-                let backdrop = tmdb_show.as_ref().and_then(|d| d.backdrop_path.as_ref()).map(|p| crate::tmdb::TmdbClient::backdrop_url(p, "original"));
-                let tmdb_poster_url = poster.clone();
-                let tmdb_backdrop_url = backdrop.clone();
-                let genres = tmdb_show.as_ref().map(|d| d.genres.iter().map(|g| g.name.clone()).collect());
-                let rating = tmdb_show.as_ref().and_then(|d| d.vote_average);
-                let tmdb_id = tmdb_show.as_ref().map(|d| d.id);
-                let content_rating = tmdb_show.as_ref().and_then(|d| d.content_rating());
-
-                (tmdb_id, title, first_air_year, overview, poster, backdrop, tmdb_poster_url, tmdb_backdrop_url, genres, rating, content_rating)
+                (
+                    None,
+                    show_folder.show_name.clone(),
+                    show_folder.first_air_year.unwrap_or(0),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
             };
 
         // If cached show was missing content_rating, fetch it from TMDb now
@@ -1892,7 +1971,7 @@ pub async fn build_tv_shows(
                         }
                         versions.push(version);
                     } else if let Some(ce) = cached_ep {
-                        if let Some(cv) = ce.versions.get(v_idx).filter(|cv| cv.fileSize == video.size.unwrap_or(0)) {
+                        if let Some(cv) = cached_version_for_video(ce, video) {
                             for b in &cv.badges {
                                 show_badges_set.insert(b.clone());
                             }
@@ -2156,10 +2235,11 @@ fn normalize_version_labels(movie: &mut Movie) {
 
 /// Simple title formatting from folder name
 fn title_from_name(name: &str) -> String {
-    name.chars()
-        .next()
-        .map(|c| c.to_uppercase().to_string() + &name[1..])
-        .unwrap_or_else(|| name.to_string())
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => name.to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -2322,5 +2402,182 @@ mod tests {
         let no_merge: HashSet<String> = ["A.mkv".to_string()].into_iter().collect();
         let out = merge_by_tmdb_id(vec![a, b], &no_merge);
         assert_eq!(out.len(), 2);
+    }
+
+    #[test]
+    fn title_from_name_is_unicode_safe() {
+        // &name[1..] panicked when the first char is multi-byte.
+        assert_eq!(title_from_name("école"), "École");
+        assert_eq!(title_from_name("東京物語"), "東京物語");
+        assert_eq!(title_from_name(""), "");
+        assert_eq!(title_from_name("kaithi"), "Kaithi");
+    }
+
+    #[test]
+    fn trailer_matching_is_case_insensitive_for_folder_prefix() {
+        let files = vec![
+            "Trailers/Kaithi.mp4".to_string(),
+            "trailers/Other.mkv".to_string(),
+        ];
+        assert_eq!(
+            find_trailer(&files, "Kaithi"),
+            Some("Trailers/Kaithi.mp4".to_string())
+        );
+        assert_eq!(find_trailer(&files, "Missing"), None);
+    }
+
+    #[test]
+    fn cached_episode_version_matches_stream_not_position() {
+        let cached: crate::manifest::TvEpisode = serde_json::from_value(serde_json::json!({
+            "id": "test-show-s01e01",
+            "episodeNumber": 1,
+            "seasonNumber": 1,
+            "title": "Episode 1",
+            "overview": null,
+            "airDate": null,
+            "stillPath": null,
+            "tmdbStillUrl": null,
+            "rating": null,
+            "duration": 1200,
+            "resolution": "1920x1080",
+            "codec": "hevc",
+            "bitrate": 0,
+            "hdr": false,
+            "dolbyVision": false,
+            "container": "mkv",
+            "fileSize": 100,
+            "stream": "shows/a/ep.a.mkv",
+            "audioTracks": [],
+            "subtitleTracks": [],
+            "badges": [],
+            "versions": [
+                {
+                    "id": "b", "label": "Version B", "stream": "shows/a/ep.b.mkv",
+                    "resolution": "1920x1080", "codec": "hevc", "bitrate": 0,
+                    "hdr": false, "dolbyVision": false, "container": "mkv",
+                    "fileSize": 100, "audioTracks": [], "subtitleTracks": [], "badges": []
+                },
+                {
+                    "id": "a", "label": "Version A", "stream": "shows/a/ep.a.mkv",
+                    "resolution": "1920x1080", "codec": "hevc", "bitrate": 0,
+                    "hdr": false, "dolbyVision": false, "container": "mkv",
+                    "fileSize": 100, "audioTracks": [], "subtitleTracks": [], "badges": []
+                }
+            ]
+        })).unwrap();
+        let va = hf::VideoFile {
+            path: "shows/a/ep.a.mkv".into(),
+            filename: "shows/a/ep.a.mkv".into(),
+            size: Some(100),
+        };
+        let vb = hf::VideoFile {
+            path: "shows/a/ep.b.mkv".into(),
+            filename: "shows/a/ep.b.mkv".into(),
+            size: Some(100),
+        };
+        assert_eq!(cached_version_for_video(&cached, &va).unwrap().label, "Version A");
+        assert_eq!(cached_version_for_video(&cached, &vb).unwrap().label, "Version B");
+    }
+
+    #[tokio::test]
+    async fn build_tv_shows_keeps_cached_metadata_when_tmdb_unavailable() {
+        let cached_show: crate::manifest::TvShow = serde_json::from_value(serde_json::json!({
+            "id": "test-show",
+            "title": "Cached Show",
+            "firstAirYear": 2020,
+            "overview": null,
+            "poster": "bucket/poster.jpg",
+            "backdrop": null,
+            "tmdbId": 7,
+            "genres": ["Drama"],
+            "rating": 8.1,
+            "tmdbPosterUrl": "https://img/poster.jpg",
+            "tmdbBackdropUrl": null,
+            "contentRating": "TV-MA",
+            "badges": [],
+            "seasons": []
+        })).unwrap();
+        let show_folder = hf::TvShowFolder {
+            show_name: "Raw Folder Name".into(),
+            first_air_year: Some(1999),
+            seasons: vec![hf::TvSeasonFolder {
+                season_number: 1,
+                episodes: vec![hf::TvEpisodeFile {
+                    episode_number: 1,
+                    episode_title: None,
+                    video_files: vec![hf::VideoFile {
+                        path: "shows/Test Show/Season 01/EP01.mkv".into(),
+                        filename: "EP01.mkv".into(),
+                        size: Some(10),
+                    }],
+                }],
+            }],
+        };
+        let cached_shows = HashMap::from([("raw-folder-name".to_string(), cached_show)]);
+        let shows = build_tv_shows(
+            &[show_folder],
+            &HashMap::new(),
+            &cached_shows,
+            &HashMap::new(),
+            None,
+        ).await;
+        assert_eq!(shows.len(), 1);
+        let s = &shows[0];
+        assert_eq!(s.title, "Cached Show");
+        assert_eq!(s.firstAirYear, 2020);
+        assert_eq!(s.tmdbId, Some(7));
+        assert_eq!(s.poster.as_deref(), Some("bucket/poster.jpg"));
+        assert_eq!(s.tmdbPosterUrl.as_deref(), Some("https://img/poster.jpg"));
+        assert_eq!(s.contentRating.as_deref(), Some("TV-MA"));
+    }
+
+    #[test]
+    fn build_movies_keeps_cached_metadata_when_tmdb_unavailable() {
+        let video = hf::VideoFile {
+            path: "movies/a.mkv".into(),
+            filename: "movies/a.mkv".into(),
+            size: Some(10),
+        };
+        let folder = hf::MovieFolder {
+            name: "Raw Folder Name".into(),
+            video_files: vec![video.clone()],
+            poster: None,
+            backdrop: None,
+        };
+        let mut cached = test_movie("movies/a.mkv", "Cached Title", 2021, Some(42));
+        cached.overview = Some("Cached overview".into());
+        cached.poster = Some("bucket/poster.jpg".into());
+        cached.tmdbPosterUrl = Some("https://img/poster.jpg".into());
+        cached.contentRating = Some("PG-13".into());
+        cached.duration = 123;
+
+        let reusable = HashMap::from([(
+            video.path.clone(),
+            cached.versions[0].clone(),
+        )]);
+        let probe_results = HashMap::from([(
+            folder.name.clone(),
+            vec![(video.clone(), None)],
+        )]);
+        let cached_movies = HashMap::from([(folder.name.clone(), cached.clone())]);
+        let existing_durations = HashMap::from([(folder.name.clone(), cached.duration)]);
+        let movies = build_movies(
+            &[&folder],
+            &probe_results,
+            &HashMap::new(),
+            &reusable,
+            &existing_durations,
+            &cached_movies,
+        );
+        assert_eq!(movies.len(), 1);
+        let m = &movies[0];
+        assert_eq!(m.title, "Cached Title");
+        assert_eq!(m.year, 2021);
+        assert_eq!(m.tmdbId, Some(42));
+        assert_eq!(m.overview.as_deref(), Some("Cached overview"));
+        assert_eq!(m.poster.as_deref(), Some("bucket/poster.jpg"));
+        assert_eq!(m.tmdbPosterUrl.as_deref(), Some("https://img/poster.jpg"));
+        assert_eq!(m.contentRating.as_deref(), Some("PG-13"));
+        assert_eq!(m.duration, 123);
     }
 }

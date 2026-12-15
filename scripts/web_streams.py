@@ -848,7 +848,13 @@ def main() -> int:
                     "source": args.source,
                     "status": "failed",
                     "error": str(exc)[:500],
-                    "attempts": (entries.get(stream) or {}).get("attempts", 0) + (1 if ("404" in str(exc) or "ffmpeg" in str(exc)) else 0),
+                    # Only definitive failures burn attempts (404 gone,
+                    # 403 blocked asset, ffmpeg decode errors): transient
+                    # 502/503 storms must not cap a title (2026-12-14
+                    # lesson), but a persistent 403 must eventually stop
+                    # retrying or the batch chain never completes.
+                    "attempts": (entries.get(stream) or {}).get("attempts", 0)
+                    + (1 if any(tok in str(exc) for tok in ("404", "403", "410", "ffmpeg")) else 0),
                     "checked_at": now_iso(),
                 }
                 state["updated_at"] = now_iso()

@@ -176,7 +176,7 @@ fn parse_next_link(headers: &reqwest::header::HeaderMap) -> Option<String> {
 
 /// Upper bound for a plausible release year — anything newer is a title number
 /// (e.g. "2049" in Blade Runner 2049), not a release year.
-fn max_plausible_year() -> u32 {
+pub(crate) fn max_plausible_year() -> u32 {
     chrono::Utc::now().year() as u32 + 1
 }
 
@@ -351,7 +351,10 @@ pub fn clean_show_name(raw: &str) -> String {
 
     // Normalize: replace underscores and dots with spaces
     let mut normalized = name.replace(['.', '_'], " ");
-    let mut lower = normalized.to_lowercase();
+    // ASCII-only lowercase: byte lengths never change, so positions found in
+    // `lower` are valid indices into `normalized` (full Unicode lowercase
+    // can expand characters like 'İ' and shift every later index).
+    let mut lower = normalized.to_ascii_lowercase();
 
     // Step 1: Remove site prefixes like "www.1TamilMV.cards - TITLE..."
     if let Some(pos) = lower.find(" - ") {
@@ -364,7 +367,7 @@ pub fn clean_show_name(raw: &str) -> String {
             || prefix.contains("todaypk")
         {
             normalized = normalized[pos + 3..].trim().to_string();
-            lower = normalized.to_lowercase();
+            lower = normalized.to_ascii_lowercase();
         }
     }
 
@@ -372,10 +375,13 @@ pub fn clean_show_name(raw: &str) -> String {
     if let Ok(re_season) = regex::Regex::new(r"(?i)(?:^|\s)(?:s\d{1,2}(?:[.\s_\-]*e\d{1,3})?|season\s*\d{1,2}|\d{1,2}x\d{1,3})(?:\s|$)") {
         if let Some(mat) = re_season.find(&normalized) {
             let prefix = normalized[..mat.start()].trim();
-            if !prefix.is_empty() {
-                normalized = prefix.to_string();
-                lower = normalized.to_lowercase();
+            if prefix.is_empty() {
+                // A pure season folder/marker ("Season 01", "S01E01") is not
+                // a show name — callers fall back to an ancestor folder.
+                return String::new();
             }
+            normalized = prefix.to_string();
+            lower = normalized.to_ascii_lowercase();
         }
     }
 
@@ -387,7 +393,7 @@ pub fn clean_show_name(raw: &str) -> String {
                 let show = normalized[..paren_pos].trim();
                 if !show.is_empty() {
                     normalized = show.to_string();
-                    lower = normalized.to_lowercase();
+                    lower = normalized.to_ascii_lowercase();
                 }
             }
         }
@@ -401,7 +407,7 @@ pub fn clean_show_name(raw: &str) -> String {
             let show = normalized[..pos].trim();
             if !show.is_empty() {
                 normalized = show.to_string();
-                lower = normalized.to_lowercase();
+                lower = normalized.to_ascii_lowercase();
             }
             break;
         }
@@ -410,7 +416,7 @@ pub fn clean_show_name(raw: &str) -> String {
                 let show = normalized[..pos].trim();
                 if !show.is_empty() {
                     normalized = show.to_string();
-                    lower = normalized.to_lowercase();
+                    lower = normalized.to_ascii_lowercase();
                 }
                 break;
             }
@@ -664,9 +670,35 @@ pub struct FilenameMetadata {
     pub year: Option<u32>,
 }
 
+/// Uppercase alphanumeric words of a filename — release tags are separated by
+/// dots, spaces, dashes, brackets, etc. Matching whole words avoids false
+/// positives on titles like "Inferno" (contains "NF") or "Adventure" (contains
+/// "DV").
+fn filename_words(filename: &str) -> Vec<String> {
+    filename
+        .to_uppercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| w.to_string())
+        .collect()
+}
+
+fn has_word(words: &[String], word: &str) -> bool {
+    words.iter().any(|w| w == word)
+}
+
+fn has_word_seq(words: &[String], seq: &[&str]) -> bool {
+    !seq.is_empty()
+        && words.len() >= seq.len()
+        && words
+            .windows(seq.len())
+            .any(|win| win.iter().zip(seq).all(|(w, s)| w == s))
+}
+
 /// Parse metadata from a video filename — used as fallback when remote probing fails
 pub fn parse_filename_metadata(filename: &str) -> FilenameMetadata {
     let upper = filename.to_uppercase();
+    let words = filename_words(filename);
     let mut meta = FilenameMetadata::default();
 
     // Container
@@ -675,77 +707,105 @@ pub fn parse_filename_metadata(filename: &str) -> FilenameMetadata {
     }
 
     // Resolution
-    if upper.contains("2160P") || upper.contains("4K") {
+    if has_word(&words, "2160P") || has_word(&words, "4K") {
         meta.resolution = "3840x2160".to_string();
         meta.width = 3840;
         meta.height = 2160;
-    } else if upper.contains("1080P") {
+    } else if has_word(&words, "1080P") {
         meta.resolution = "1920x1080".to_string();
         meta.width = 1920;
         meta.height = 1080;
-    } else if upper.contains("720P") {
+    } else if has_word(&words, "720P") {
         meta.resolution = "1280x720".to_string();
         meta.width = 1280;
         meta.height = 720;
-    } else if upper.contains("480P") {
+    } else if has_word(&words, "480P") {
         meta.resolution = "854x480".to_string();
         meta.width = 854;
         meta.height = 480;
     }
 
     // Video codec
-    if upper.contains("HEVC") || upper.contains("X265") || upper.contains("H.265") {
+    if has_word(&words, "HEVC")
+        || has_word(&words, "X265")
+        || has_word_seq(&words, &["H", "265"])
+    {
         meta.codec = "HEVC".to_string();
-    } else if upper.contains("X264") || upper.contains("H.264") || upper.contains("AVC") {
+    } else if has_word(&words, "X264")
+        || has_word_seq(&words, &["H", "264"])
+        || has_word(&words, "AVC")
+    {
         meta.codec = "H264".to_string();
-    } else if upper.contains("AV1") {
+    } else if has_word(&words, "AV1") {
         meta.codec = "AV1".to_string();
     }
 
-    // HDR
-    if upper.contains("HDR") || upper.contains("HDR10") || upper.contains("DOLBY VISION") || upper.contains("DV") {
+    // HDR / Dolby Vision
+    let dolby_vision = has_word_seq(&words, &["DOLBY", "VISION"]) || has_word(&words, "DV");
+    let hdr = has_word(&words, "HDR")
+        || words.iter().any(|w| w.starts_with("HDR10"))
+        || dolby_vision;
+    if hdr {
         meta.hdr = true;
     }
-    if upper.contains("DOLBY VISION") || upper.contains(".DV.") || upper.contains("-DV-") {
+    if dolby_vision {
         meta.dolby_vision = true;
         meta.hdr = true;
     }
 
     // Audio codec
-    if upper.contains("ATMOS") {
+    if has_word(&words, "ATMOS") {
         meta.audio_codec = "Atmos".to_string();
         meta.audio_channels = 8;
-    } else if upper.contains("DTS-HD") || upper.contains("DTS-HDMA") {
+    } else if has_word_seq(&words, &["DTS", "HD"])
+        || has_word_seq(&words, &["DTS", "HDMA"])
+        || has_word_seq(&words, &["DTS", "HD", "MA"])
+    {
         meta.audio_codec = "DTS-HD MA".to_string();
         meta.audio_channels = 8;
-    } else if upper.contains("TRUEHD") {
+    } else if has_word(&words, "TRUEHD")
+        || has_word_seq(&words, &["TRUE", "HD"])
+        || has_word_seq(&words, &["TRUE", "HD", "MA"])
+    {
         meta.audio_codec = "TrueHD".to_string();
         meta.audio_channels = 8;
-    } else if upper.contains("DDP") || upper.contains("EAC3") || upper.contains("DD+") {
+    } else if words.iter().any(|w| w == "DDP" || w.starts_with("DDP"))
+        || has_word(&words, "EAC3")
+        || upper.contains("DD+")
+    {
         meta.audio_codec = "EAC3".to_string();
         meta.audio_channels = 6;
-    } else if upper.contains("DD5.1") || upper.contains("AC3") {
+    } else if upper.contains("DD5.1")
+        || has_word(&words, "AC3")
+        || has_word_seq(&words, &["DD", "5", "1"])
+    {
         meta.audio_codec = "AC3".to_string();
         meta.audio_channels = 6;
-    } else if upper.contains("AAC") {
+    } else if has_word(&words, "AAC") {
         meta.audio_codec = "AAC".to_string();
         meta.audio_channels = 2;
     }
 
     // Source
-    if upper.contains("BLURAY") || upper.contains("BDRIP") || upper.contains("REMUX") {
+    if has_word(&words, "BLURAY")
+        || has_word(&words, "BDRIP")
+        || has_word(&words, "REMUX")
+    {
         meta.source = "BluRay".to_string();
-    } else if upper.contains("AMZN") || upper.contains("AMAZON") {
+    } else if has_word(&words, "AMZN") || has_word(&words, "AMAZON") {
         meta.source = "AMZN".to_string();
-    } else if upper.contains("NF") || upper.contains("NETFLIX") {
+    } else if has_word(&words, "NF") || has_word(&words, "NETFLIX") {
         meta.source = "NF".to_string();
-    } else if upper.contains("DISNEY") || upper.contains("DSNP") {
+    } else if has_word(&words, "DISNEY") || has_word(&words, "DSNP") {
         meta.source = "DSNP".to_string();
-    } else if upper.contains("WEB-DL") || upper.contains("WEBDL") {
+    } else if has_word(&words, "WEBDL")
+        || has_word_seq(&words, &["WEB", "DL"])
+        || has_word_seq(&words, &["WEB", "DL", "RIP"])
+    {
         meta.source = "WEB-DL".to_string();
-    } else if upper.contains("WEBRIP") || upper.contains("WEB-RIP") {
+    } else if has_word(&words, "WEBRIP") || has_word_seq(&words, &["WEB", "RIP"]) {
         meta.source = "WEBRip".to_string();
-    } else if upper.contains("HDTV") {
+    } else if has_word(&words, "HDTV") {
         meta.source = "HDTV".to_string();
     }
 
@@ -836,8 +896,8 @@ pub fn badges_from_metadata(meta: &FilenameMetadata) -> Vec<String> {
 
 /// Case-insensitive prefix strip (used for fixed bucket layout roots).
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
-    if s.len() >= prefix.len() && s[..prefix.len()].eq_ignore_ascii_case(prefix) {
-        Some(&s[prefix.len()..])
+    if s.get(..prefix.len()).is_some_and(|head| head.eq_ignore_ascii_case(prefix)) {
+        s.get(prefix.len()..)
     } else {
         None
     }
@@ -891,7 +951,8 @@ pub(crate) fn extract_movie_name(filename: &str) -> String {
 
     // Normalize: replace underscores with spaces for consistent parsing
     let normalized = name.replace('_', " ");
-    let lower = normalized.to_lowercase();
+    // ASCII-only lowercase keeps byte indices aligned with `normalized`.
+    let lower = normalized.to_ascii_lowercase();
 
     // Step 1: Remove site prefixes like "www.1TamilMV.cards - TITLE..."
     // These follow the pattern: www.domain.xxx - TITLE_YEAR_QUALITY...
@@ -915,7 +976,7 @@ pub(crate) fn extract_movie_name(filename: &str) -> String {
     };
 
     let cleaned_str = cleaned.trim();
-    let lower_clean = cleaned_str.to_lowercase();
+    let lower_clean = cleaned_str.to_ascii_lowercase();
 
     // Step 2: Look for (YYYY) pattern — highest priority
     if let Some(paren_pos) = cleaned_str.find('(') {
@@ -1217,5 +1278,61 @@ mod tests {
         assert_eq!(eps.len(), 1);
         assert_eq!(eps[0].video_files.len(), 1);
         assert_eq!(eps[0].video_files[0].path, "shows/Breaking Bad/Season 04/Breaking.Bad.S04E02.1080p.mkv");
+    }
+
+    #[test]
+    fn test_pure_season_folder_is_not_a_show_name() {
+        assert_eq!(clean_show_name("Season 01"), "");
+        assert_eq!(clean_show_name("S01"), "");
+
+        // Filenames without a show prefix must fall back to the show ancestor,
+        // never merge separate shows under "Season 01".
+        let p1 = parse_episode_info("Show One/Season 01/EP01.mkv").unwrap();
+        assert_eq!(p1.show_name, "Show One");
+        assert_eq!((p1.season_number, p1.episode_number), (1, 1));
+
+        let p2 = parse_episode_info("Show Two/Season 02/S02E01.mkv").unwrap();
+        assert_eq!(p2.show_name, "Show Two");
+        assert_eq!((p2.season_number, p2.episode_number), (2, 1));
+
+        let shows = discover_tv_shows(&[
+            HfFileEntry { rfilename: "Show One/Season 01/EP01.mkv".into(), size: Some(1) },
+            HfFileEntry { rfilename: "Show Two/Season 01/EP01.mkv".into(), size: Some(1) },
+        ]);
+        let names: Vec<String> = shows.iter().map(|s| s.show_name.clone()).collect();
+        assert!(names.contains(&"Show One".to_string()));
+        assert!(names.contains(&"Show Two".to_string()));
+        assert_eq!(shows.len(), 2);
+    }
+
+    #[test]
+    fn strip_prefix_ci_never_panics_on_utf8_boundaries() {
+        assert_eq!(strip_prefix_ci("ééé", "web/x"), None);
+        assert_eq!(strip_prefix_ci("WEB/é", "web/"), Some("é"));
+        assert_eq!(strip_prefix_ci("Movies/é", "movies/"), Some("é"));
+    }
+
+    #[test]
+    fn filename_metadata_matches_whole_tokens_only() {
+        // Substrings inside ordinary title words must not become tags.
+        let inferno = parse_filename_metadata("The.Inferno.2016.1080p.mkv");
+        assert_eq!(inferno.source, "");
+        let adventure = parse_filename_metadata("Adventure.Time.1080p.mkv");
+        assert!(!adventure.hdr);
+        assert!(!adventure.dolby_vision);
+        let isaac = parse_filename_metadata("Isaac.2020.1080p.mkv");
+        assert_eq!(isaac.audio_codec, "");
+
+        // Real release tags still parse.
+        let dv = parse_filename_metadata("Movie.2020.1080p.DV.HDR.x265.DDP5.1.mkv");
+        assert!(dv.hdr);
+        assert!(dv.dolby_vision);
+        assert_eq!(dv.codec, "HEVC");
+        assert_eq!(dv.audio_codec, "EAC3");
+        let nf = parse_filename_metadata("Movie.2020.NF.1080p.WEB-DL.AAC.mkv");
+        assert_eq!(nf.source, "NF");
+        assert_eq!(nf.audio_codec, "AAC");
+        let hd = parse_filename_metadata("Movie.2020.BluRay.1080p.DTS-HD.MA.TrueHD.mkv");
+        assert_eq!(hd.source, "BluRay");
     }
 }

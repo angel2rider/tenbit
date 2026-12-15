@@ -102,6 +102,16 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
     const path = url.pathname;
     if (!path.startsWith("/api/")) return null;
 
+    // The API is read-only: GET/HEAD only (OPTIONS handled for subtitles
+    // preflight below). A POST must never be served by a read route.
+    if (
+      request.method !== "GET" &&
+      request.method !== "HEAD" &&
+      request.method !== "OPTIONS"
+    ) {
+      return jsonResponse({ success: false, error: "Method Not Allowed" }, 405);
+    }
+
     // Light per-IP throttle on API endpoints (enumeration protection).
     // Stream endpoints are EXCLUDED — they get their own generous limiter
     // further down, and a video player legitimately makes 100+ range
@@ -184,6 +194,9 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
     }
     if (path === "/api/contentst") {
       return handleContentst(env);
+    }
+    if (path === "/api/webstreams") {
+      return handleWebstreams(env);
     }
 
     // GET /api/speedtest - Stream generated payload for speed measurement and latency check
@@ -794,7 +807,10 @@ async function handleMovieDetail(id: string, env: Env): Promise<Response> {
   try {
     const manifest = await fetchManifestData(env) as { movies: any[] };
     const movie = manifest.movies.find(
-      (m) => m.id === id || m.title.toLowerCase() === id.toLowerCase()
+      (m) =>
+        m.id === id ||
+        m.title.toLowerCase() === id.toLowerCase() ||
+        slugify(m.title) === id
     );
     if (!movie) {
       return jsonResponse({ success: false, error: `Movie '${id}' not found` }, 404);
@@ -1122,6 +1138,13 @@ async function handleImage(rawPath: string, env: Env, request?: Request): Promis
     // filename. `bucketUrl` must NOT decode (see its comment), so the decode
     // happens here exactly once.
     const filePath = decodeURIComponent(rawPath);
+    // A TMDb path can arrive as t/p/... OR /t/p/... (an override wrote the
+    // lead slash) or as a full image.tmdb.org URL -- delegate to the TMDb
+    // proxy (server.js parity); the bucket has no t/p folder.
+    const tmdbPath = filePath.replace(/^\//, "");
+    if (tmdbPath.startsWith("t/p/") || /^https?:\/\//i.test(filePath)) {
+      return handleTmdbImage(tmdbPath.startsWith("t/p/") ? tmdbPath : filePath, request);
+    }
     const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
     const url = bucketUrl(bucket, filePath);
 
@@ -1148,6 +1171,11 @@ function vttToSrt(vtt: string): string {
 async function handleSubtitle(rawPath: string, env: Env, request?: Request): Promise<Response> {
   try {
     const subPath = decodeURIComponent(rawPath).trim();
+    // Reject path traversal (e.g. subtitles/../manifest.json) -- bucket
+    // keys never contain dot segments.
+    if (subPath.split("/").some((seg) => seg === "..")) {
+      return new Response("Subtitle not found: 404", { status: 404 });
+    }
     console.log(`[SUBTITLE_REQUEST] path=${subPath} UA=${request?.headers.get("user-agent")} IP=${request?.headers.get("cf-connecting-ip")}`);
     const isSrt = subPath.toLowerCase().endsWith(".srt");
     const bucket = env.HF_BUCKET || DEFAULT_BUCKET;
@@ -1457,101 +1485,21 @@ async function fetchContentstData(env: Env): Promise<Record<string, VidmolyEntry
   return {};
 }
 
-/** Attach `vidara` info to every movie (movie-level = best ready entry)
- *  and to each version (entry keyed by that version's stream path). */
+// Attach playable encodes (server.js parity: only canplay entries attach --
+// the player uses embed_url directly, so a processing entry would open an
+// empty player).
 function mergeVidara(movies: any[], vidara: Record<string, VidmolyEntry>): void {
-  for (const movie of movies) {
-    const versions = movie.versions || [];
-    let bestReady: VidmolyEntry | null = null;
-    let anyVersionEntry: VidmolyEntry | null = null;
-
-    for (const version of versions) {
-      const entry = getEncodeEntry(vidara, version?.stream);
-      if (entry) {
-        version.vidara = entry;
-        if (!anyVersionEntry) anyVersionEntry = entry;
-      }
-      if (entry && entry.canplay && !bestReady) bestReady = entry;
-    }
-
-    const primary = getEncodeEntry(vidara, movie.stream);
-    let finalEntry: VidmolyEntry | null = null;
-    if (primary && primary.canplay) {
-      finalEntry = primary;
-    } else if (bestReady) {
-      finalEntry = bestReady;
-    } else if (primary) {
-      finalEntry = primary;
-    } else if (anyVersionEntry) {
-      finalEntry = anyVersionEntry;
-    }
-
-    movie.vidara = finalEntry;
-  }
+  for (const movie of movies) mergeProvider(movie, vidara, 'vidara');
 }
 
 function mergeContentst(movies: any[], contentst: Record<string, VidmolyEntry>): void {
-  for (const movie of movies) {
-    const versions = movie.versions || [];
-    let bestReady: VidmolyEntry | null = null;
-    let anyVersionEntry: VidmolyEntry | null = null;
-
-    for (const version of versions) {
-      const entry = getEncodeEntry(contentst, version?.stream);
-      if (entry) {
-        version.contentst = entry;
-        if (!anyVersionEntry) anyVersionEntry = entry;
-      }
-      if (entry && entry.canplay && !bestReady) bestReady = entry;
-    }
-
-    const primary = getEncodeEntry(contentst, movie.stream);
-    let finalEntry: VidmolyEntry | null = null;
-    if (primary && primary.canplay) {
-      finalEntry = primary;
-    } else if (bestReady) {
-      finalEntry = bestReady;
-    } else if (primary) {
-      finalEntry = primary;
-    } else if (anyVersionEntry) {
-      finalEntry = anyVersionEntry;
-    }
-
-    movie.contentst = finalEntry;
-  }
+  for (const movie of movies) mergeProvider(movie, contentst, 'contentst');
 }
 
-/** Attach `vidara` info to every show, season, and episode. */
 function mergeVidaraShows(shows: any[], vidara: Record<string, VidmolyEntry>): void {
   for (const show of shows) {
     for (const season of show.seasons || []) {
-      for (const ep of season.episodes || []) {
-        let bestReady: VidmolyEntry | null = null;
-        let anyVersionEntry: VidmolyEntry | null = null;
-
-        for (const version of ep.versions || []) {
-          const entry = getEncodeEntry(vidara, version?.stream);
-          if (entry) {
-            version.vidara = entry;
-            if (!anyVersionEntry) anyVersionEntry = entry;
-          }
-          if (entry && entry.canplay && !bestReady) bestReady = entry;
-        }
-
-        const primary = getEncodeEntry(vidara, ep.stream);
-        let finalEntry: VidmolyEntry | null = null;
-        if (primary && primary.canplay) {
-          finalEntry = primary;
-        } else if (bestReady) {
-          finalEntry = bestReady;
-        } else if (primary) {
-          finalEntry = primary;
-        } else if (anyVersionEntry) {
-          finalEntry = anyVersionEntry;
-        }
-
-        ep.vidara = finalEntry;
-      }
+      for (const ep of season.episodes || []) mergeProvider(ep, vidara, 'vidara');
     }
   }
 }
@@ -1559,33 +1507,7 @@ function mergeVidaraShows(shows: any[], vidara: Record<string, VidmolyEntry>): v
 function mergeContentstShows(shows: any[], contentst: Record<string, VidmolyEntry>): void {
   for (const show of shows) {
     for (const season of show.seasons || []) {
-      for (const ep of season.episodes || []) {
-        let bestReady: VidmolyEntry | null = null;
-        let anyVersionEntry: VidmolyEntry | null = null;
-
-        for (const version of ep.versions || []) {
-          const entry = getEncodeEntry(contentst, version?.stream);
-          if (entry) {
-            version.contentst = entry;
-            if (!anyVersionEntry) anyVersionEntry = entry;
-          }
-          if (entry && entry.canplay && !bestReady) bestReady = entry;
-        }
-
-        const primary = getEncodeEntry(contentst, ep.stream);
-        let finalEntry: VidmolyEntry | null = null;
-        if (primary && primary.canplay) {
-          finalEntry = primary;
-        } else if (bestReady) {
-          finalEntry = bestReady;
-        } else if (primary) {
-          finalEntry = primary;
-        } else if (anyVersionEntry) {
-          finalEntry = anyVersionEntry;
-        }
-
-        ep.contentst = finalEntry;
-      }
+      for (const ep of season.episodes || []) mergeProvider(ep, contentst, 'contentst');
     }
   }
 }
@@ -1604,6 +1526,16 @@ async function handleContentst(env: Env): Promise<Response> {
   try {
     const contentst = await fetchContentstData(env);
     return jsonResponse({ success: true, data: contentst });
+  } catch (error) {
+    return jsonResponse({ success: false, error: String(error) }, 500);
+  }
+}
+
+/// GET /api/webstreams -- raw clean-HF-stream map (server.js parity).
+async function handleWebstreams(env: Env): Promise<Response> {
+  try {
+    const webstreams = await fetchWebstreamsData(env);
+    return jsonResponse({ success: true, data: webstreams || {} });
   } catch (error) {
     return jsonResponse({ success: false, error: String(error) }, 500);
   }

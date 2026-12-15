@@ -396,21 +396,29 @@ async function resolveCdnUrl(filePath) {
 
 // --- Rate Limiting (In-Memory IP Bucket) ---
 const rateBuckets = new Map();
-function isRateLimited(ip, limit = 120, windowMs = 60_000) {
+// Separate bucket for URL minting (Pages parity: 30/min/IP) — sharing the
+// general API bucket would let normal browsing exhaust the mint budget.
+const mintBuckets = new Map();
+function isRateLimited(ip, limit = 120, windowMs = 60_000, buckets = rateBuckets) {
   const now = Date.now();
-  const bucket = rateBuckets.get(ip);
+  const bucket = buckets.get(ip);
   if (!bucket || now - bucket.windowStart > windowMs) {
-    rateBuckets.set(ip, { count: 1, windowStart: now });
+    buckets.set(ip, { count: 1, windowStart: now });
     return false;
   }
   bucket.count++;
   if (bucket.count > limit) return true;
-  if (rateBuckets.size > 5000) {
-    for (const [k, b] of rateBuckets.entries()) {
-      if (now - b.windowStart > windowMs) rateBuckets.delete(k);
+  if (buckets.size > 5000) {
+    for (const [k, b] of buckets.entries()) {
+      if (now - b.windowStart > windowMs) buckets.delete(k);
     }
   }
   return false;
+}
+
+function vttToSrt(vtt) {
+  const body = String(vtt).replace(/^WEBVTT[^\n\r]*(\r?\n)+/, '');
+  return body.replace(/(\d{2}:\d{2}:\d{2})\.(\d{3})/g, '$1,$2').trim() + '\n';
 }
 
 // --- Trailer Resolution Cache ---
@@ -729,6 +737,12 @@ const server = http.createServer(async (req, res) => {
 
     // GET /api/stream-url?movie=<id>&version=<ver> or ?episode=<id> or ?stream=<path>
     if (pathname === '/api/stream-url') {
+      // This endpoint MINTS signed URLs — throttle separately (30/min/IP)
+      // so movie ids cannot be enumerated for unlimited links.
+      if (isRateLimited(clientIp, 30, 60_000, mintBuckets)) {
+        sendJson(res, { success: false, error: 'Too Many Requests' }, 429);
+        return;
+      }
       const rawStream = reqUrl.searchParams.get('stream');
       if (rawStream) {
         const streamUrl = signStreamUrl(rawStream);
@@ -831,6 +845,7 @@ const server = http.createServer(async (req, res) => {
           Location: cdnUrl,
           'Access-Control-Allow-Origin': '*',
           'Cache-Control': 'no-cache',
+          'Content-Length': '0',
           ...SECURITY_HEADERS,
         });
         res.end();
@@ -843,6 +858,7 @@ const server = http.createServer(async (req, res) => {
         Location: fallbackUrl,
         'Access-Control-Allow-Origin': '*',
         'Cache-Control': 'no-cache',
+        'Content-Length': '0',
         ...SECURITY_HEADERS,
       });
       res.end();
@@ -935,14 +951,34 @@ const server = http.createServer(async (req, res) => {
     // GET /api/subtitles/*
     if (pathname.startsWith('/api/subtitles/')) {
       const subPath = decodeURIComponent(pathname.slice('/api/subtitles/'.length)).trim();
-      const localSubPath = path.join(DATA_DIR, 'subtitles', subPath.replace(/^subtitles\//, ''));
-      if (fs.existsSync(localSubPath)) {
+      // Reject traversal: a decoded %2e%2e%2f must never escape the
+      // subtitles directory (locally or in the bucket URL).
+      if (subPath.split('/').some((seg) => seg === '..')) {
+        sendJson(res, { success: false, error: 'Subtitle not found' }, 404);
+        return;
+      }
+      const isSrt = subPath.toLowerCase().endsWith('.srt');
+      const contentType = isSrt ? 'text/plain; charset=utf-8' : 'text/vtt; charset=utf-8';
+      const relSubPath = subPath.replace(/^subtitles\//, '');
+      const localSubDir = path.join(DATA_DIR, 'subtitles');
+      const readLocal = (candidate) => {
+        const resolved = path.resolve(localSubDir, relSubPath.replace(/\.[^.]+$/, '') + candidate);
+        if (!resolved.startsWith(localSubDir + path.sep)) return null;
         try {
-          const content = fs.readFileSync(localSubPath, 'utf8');
-          const isVtt = subPath.endsWith('.vtt');
-          sendText(res, content, 200, isVtt ? 'text/vtt; charset=utf-8' : 'text/plain; charset=utf-8');
+          return fs.existsSync(resolved) ? fs.readFileSync(resolved, 'utf8') : null;
+        } catch { return null; }
+      };
+      const localContent = readLocal(isSrt ? '.srt' : '.vtt');
+      if (localContent !== null) {
+        sendText(res, localContent, 200, contentType);
+        return;
+      }
+      if (isSrt) {
+        const localVtt = readLocal('.vtt');
+        if (localVtt !== null) {
+          sendText(res, vttToSrt(localVtt), 200, contentType);
           return;
-        } catch {}
+        }
       }
 
       const fullHfPath = subPath.startsWith('subtitles/') ? subPath : `subtitles/${subPath}`;
@@ -952,9 +988,20 @@ const server = http.createServer(async (req, res) => {
         });
         if (hfRes.ok) {
           const text = await hfRes.text();
-          const isVtt = subPath.endsWith('.vtt');
-          sendText(res, text, 200, isVtt ? 'text/vtt; charset=utf-8' : 'text/plain; charset=utf-8');
+          sendText(res, text, 200, contentType);
           return;
+        }
+        // SRT requested but only the stored VTT exists: convert on the fly
+        // (Pages handler parity).
+        if (isSrt) {
+          const vttHfPath = fullHfPath.replace(/\.srt$/i, '.vtt');
+          const vttRes = await fetch(bucketUrl(vttHfPath), {
+            headers: HF_TOKEN ? { Authorization: `Bearer ${HF_TOKEN}` } : {},
+          });
+          if (vttRes.ok) {
+            sendText(res, vttToSrt(await vttRes.text()), 200, contentType);
+            return;
+          }
         }
       } catch (e) {
         console.warn(`[WARN] Subtitle fetch failed for ${fullHfPath}:`, e.message);
