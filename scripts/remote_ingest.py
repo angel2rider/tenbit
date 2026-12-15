@@ -640,29 +640,38 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
         detail=f"Downloading {clean_name} via aria2c (16 connections)..."
     )
 
-    aria_cmd = [
-        "aria2c",
-        f"--user-agent={USER_AGENT}",
-        "-x", "16",               # max connections per server
-        "-s", "16",               # split into 16 segments
-        "-j", "16",               # max concurrent downloads
-        "-k", "5M",               # min split size (increased from 1M for fewer segments on large files)
-        "--file-allocation=none",
-        "--auto-file-renaming=false",
-        "--allow-overwrite=true",
-        "--summary-interval=10",   # less noisy logging (was 5s)
-        "--disk-cache=64M",        # 64MB disk write cache for fewer syscalls
-        "--optimize-concurrent-downloads=true",  # adaptive connection management
-        "--retry-wait=3",          # wait 3s between retries
-        "--max-tries=5",           # retry up to 5 times per segment
-        "--connect-timeout=10",    # faster connection timeout
-        "--timeout=120",           # 2 min timeout per stalled segment
-        "--dir", str(work_dir),
-        "--out", clean_name,
-        url
-    ]
+    def aria_cmd_for(connections: int) -> list:
+        return [
+            "aria2c",
+            f"--user-agent={USER_AGENT}",
+            "-x", str(connections),   # max connections per server
+            "-s", str(connections),   # split into N segments
+            "-j", "16",               # max concurrent downloads
+            "-k", "5M" if connections > 1 else "1M",  # min split size
+            "--file-allocation=none",
+            "--auto-file-renaming=false",
+            "--allow-overwrite=true",
+            "--summary-interval=10",   # less noisy logging (was 5s)
+            "--disk-cache=64M",        # 64MB disk write cache for fewer syscalls
+            "--optimize-concurrent-downloads=true",  # adaptive connection management
+            "--retry-wait=3",          # wait 3s between retries
+            "--max-tries=5",           # retry up to 5 times per segment
+            "--connect-timeout=10",    # faster connection timeout
+            "--timeout=120",           # 2 min timeout per stalled segment
+            "--dir", str(work_dir),
+            "--out", clean_name,
+            url
+        ]
 
-    res = subprocess.run(aria_cmd)
+    res = subprocess.run(aria_cmd_for(16))
+    if res.returncode != 0 or not output_path.exists():
+        # Some hosts (e.g. MEGA's userstorage links) reject ranged /
+        # multi-connection requests with 403 but serve a plain single GET.
+        # Retry once with one connection before giving up.
+        PROGRESS.log(
+            f"[WARN] aria2c multi-connection failed (exit {res.returncode}) - retrying with a single connection..."
+        )
+        res = subprocess.run(aria_cmd_for(1))
     if res.returncode != 0 or not output_path.exists():
         PROGRESS.log(f"[ERROR] aria2c download failed with exit code {res.returncode}")
         return False
@@ -818,9 +827,50 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
             output_path.unlink()
         return success
 
+def probe_remote_url(url: str):
+    """Pre-flight HTTP status for a download URL, or None if undeterminable.
+
+    Uses a Range GET instead of HEAD on purpose: HEAD lies on some hosts
+    (MEGA's userstorage links answer 200 to HEAD but 403 to the real GET),
+    so only an actual read attempt tells the truth. Servers that ignore
+    Range simply return 200 and the connection is closed after 1 KB.
+    """
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": USER_AGENT, "Range": "bytes=0-0"}
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read(1024)
+            return resp.status
+    except urllib.error.HTTPError as e:
+        # 416 = range not satisfiable -> the file exists but is empty
+        return 200 if e.code == 416 else e.code
+    except Exception:
+        return None
+
+
 def ingest_single_item(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str) -> bool:
     """Execute complete ingest for one URL (with smart adaptive download/streaming)."""
     MAX_DIRECT_ZIP_SIZE = 25 * 1024 * 1024 * 1024  # 25 GB threshold
+
+    if "userstorage.mega.co.nz" in url.lower():
+        print(
+            "[WARN] This is a temporary MEGA direct link - it expires quickly. "
+            "If it answers 403, regenerate it and redispatch.",
+            flush=True,
+        )
+
+    # Fail fast on a dead link before spending runner minutes (and before a
+    # 6 GB sibling download hides the error at the end of the batch).
+    if url.lower().startswith(("http://", "https://")):
+        status = probe_remote_url(url)
+        if status in (401, 403, 404, 410):
+            msg = f"[ERROR] Link is dead (HTTP {status}) - not starting: {get_clean_basename(url)}"
+            print(msg, flush=True)
+            PROGRESS.log(msg)
+            return False
+        if status:
+            print(f"[INFO] Pre-flight check: HTTP {status} - link is reachable.", flush=True)
     # Basename-based check: ".zip" anywhere in the URL (query string, a
     # directory named x.zip) misroutes plain video files into the zip path.
     is_zip = get_clean_basename(url).lower().endswith(".zip")
