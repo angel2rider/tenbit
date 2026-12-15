@@ -131,6 +131,10 @@ jobs:
           python3 scripts/remote_ingest.py
 
       - name: Sync Subtitles State to VPS
+        # Runs after a PARTIAL batch too: a failed item must not throw away
+        # the subtitle state of the items that succeeded (2026-12-15: one
+        # 403 item skipped this step and Fighter's 3 tracks were lost).
+        if: ${{ !cancelled() }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -146,7 +150,8 @@ jobs:
           fi
 
       - name: Trigger VPS Catalog Sync
-        if: ${{ inputs.resync_vps }}
+        # !cancelled(): still sync the files that DID upload when one item failed.
+        if: ${{ !cancelled() && inputs.resync_vps }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
