@@ -394,6 +394,7 @@ localhost HTTP service on the VPS:
 ├── hdhub_agent.py        # the HTTP API (`serve --port 8377`)
 ├── hdhub4u_bypass.py     # the hubdrive -> hubcloud -> gamerxyt -> R2 chain
 ├── domains.json          # HDHub4u domain registry (rotates)
+├── scripts/gmdecrypt.py  # greenmotors handle decode (imported lazily by the chain)
 └── venv/                 # curl_cffi (Chrome TLS fingerprint; plain curl gets a CF challenge)
 ```
 
@@ -415,7 +416,13 @@ this after changing the resolver: a stale copy silently resolves fewer mirrors
 `python3 -m venv venv && ./venv/bin/pip install curl_cffi`.
 
 **Resolved links expire in 5–8 hours**, so send a link to Remote Ingest right
-after resolving. The HDHub4u chain works headless; sources that need a real
+after resolving.
+
+Mirror quality varies by host: R2 presigned and `*.workers.dev` links are
+Range-capable (fast with aria2c's 16 connections); Google-hosted
+(`video-downloads.googleusercontent.com`) and `transfer.it` links ignore Range,
+so Remote Ingest retries them as a single stream (parallel connections only earn
+429s). Prefer the `Download File`/FSL mirror when a quality offers several. The HDHub4u chain works headless; sources that need a real
 browser (Cloudflare clearance, e.g. `a.111477.xyz`) belong on a GitHub runner,
 not the VPS.
 

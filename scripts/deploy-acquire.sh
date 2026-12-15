@@ -24,16 +24,21 @@ VPS_USER="${VPS_USER:-ubuntu}"
 VPS_KEY="${VPS_KEY:-$HOME/.ssh/tenbit-vps}"
 REMOTE="${ACQUIRE_DIR:-/opt/tenbit/acquire}"
 
+# hdhub4u_bypass.py imports gmdecrypt (greenmotors decode) from a sibling
+# scripts/ dir, so that file must ship too.
 FILES=(hdhub_agent.py hdhub4u_bypass.py domains.json)
-for f in "${FILES[@]}"; do
+EXTRA=(scripts/gmdecrypt.py)
+for f in "${FILES[@]}" "${EXTRA[@]}"; do
   if [ ! -f "$SRC/$f" ]; then
     echo "missing $SRC/$f" >&2
     exit 1
   fi
 done
 
-echo "Deploying ${FILES[*]} from $SRC to $VPS_USER@$VPS_HOST:$REMOTE"
+echo "Deploying ${FILES[*]} ${EXTRA[*]} from $SRC to $VPS_USER@$VPS_HOST:$REMOTE"
+ssh -i "$VPS_KEY" "$VPS_USER@$VPS_HOST" "mkdir -p $REMOTE/scripts"
 scp -i "$VPS_KEY" "${FILES[@]/#/$SRC/}" "$VPS_USER@$VPS_HOST:$REMOTE/"
+scp -i "$VPS_KEY" "$SRC/scripts/gmdecrypt.py" "$VPS_USER@$VPS_HOST:$REMOTE/scripts/"
 
 ssh -i "$VPS_KEY" "$VPS_USER@$VPS_HOST" \
   "sudo systemctl restart tenbit-acquire.service && sleep 1 && systemctl is-active tenbit-acquire.service"
