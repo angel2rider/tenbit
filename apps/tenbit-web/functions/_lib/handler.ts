@@ -982,7 +982,7 @@ async function fetchSearchMoviesByIds(db: any, ids: string[]): Promise<any[]> {
     .prepare(
       `SELECT id, title, year, duration, resolution, rating, badges, hdr, dolby_vision,
               poster, tmdb_poster_url, tmdb_backdrop_url, content_rating
-       FROM movies WHERE id IN (${placeholders})`
+       FROM movies WHERE id IN (${placeholders}) AND id NOT LIKE 'web/%'`
     )
     .bind(...ids)
     .all();
