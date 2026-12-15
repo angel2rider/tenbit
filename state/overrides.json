@@ -1,8 +1,55 @@
 {
   "version": 1,
   "movies": {
+    "movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv": {
+      "title": "Nobody",
+      "year": 2021,
+      "tmdbId": 615457,
+      "overview": "Hutch Mansell, a suburban dad, overlooked husband, nothing neighbor — a \"nobody.\" When two thieves break into his home one night, Hutch's unknown long-simmering rage is ignited and propels him on a brutal path that will uncover dark secrets he fought to leave behind.",
+      "genres": [
+        "Action",
+        "Thriller"
+      ],
+      "rating": 7.859,
+      "poster": "https://image.tmdb.org/t/p/w500/oBgWY00bEFeZ9N25wWVyuQddbAo.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/61MrK5U4w4MVL1vfwoG12zYPJ8B.jpg",
+      "badges": [
+        "4K",
+        "720p",
+        "HDR10",
+        "HEVC",
+        "TrueHD"
+      ],
+      "contentRating": "R"
+    },
     "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv": {
       "trailer": "trailers/the-terminator.mp4"
+    },
+    "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv": {
+      "title": "#Home",
+      "year": 2021,
+      "tmdbId": 859987,
+      "overview": "The humble, technology-challenged Oliver Twist struggles to keep close with his sons as they grow up and become active on social media.",
+      "genres": [
+        "Drama",
+        "Family"
+      ],
+      "rating": 7.817,
+      "poster": "https://image.tmdb.org/t/p/w500/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/4pmn9WZgoFzXvC9eLEyA5BfMMhr.jpg"
+    },
+    "(Movies4u.Foo).Jawan.2023.1080p.Multi.Audio.EXT-CUT.WEB-DL.ESub.mkv": {
+      "title": "Jawan",
+      "year": 2023,
+      "tmdbId": 872906,
+      "overview": "An emotional journey of a prison warden, driven by a personal vendetta while keeping up to a promise made years ago, recruits inmates to commit outrageous crimes that shed light on corruption and injustice, in an attempt to get even with his past,  and that leads him to an unexpected reunion.",
+      "genres": [
+        "Action",
+        "Thriller"
+      ],
+      "rating": 7.05,
+      "poster": "https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/5LtSjMNw6j3LkG29Oa4O0iY5U8.jpg"
     },
     "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv": {
       "title": "Dhurandhar",
@@ -25,61 +72,28 @@
       ],
       "contentRating": "NR"
     },
-    "Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv": {
-      "trailer": "trailers/dune.mp4"
-    },
     "American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv": {
       "trailer": "trailers/american-psycho.mp4"
     },
-    "movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv": {
-      "title": "Nobody",
-      "year": 2021,
-      "tmdbId": 615457,
-      "overview": "Hutch Mansell, a suburban dad, overlooked husband, nothing neighbor — a \"nobody.\" When two thieves break into his home one night, Hutch's unknown long-simmering rage is ignited and propels him on a brutal path that will uncover dark secrets he fought to leave behind.",
+    "movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.DDP2.0.H.264-PMI-XDMovies.mkv": {
+      "title": "Kaithi",
+      "year": 2019,
+      "tmdbId": 587030,
+      "overview": "Dilli, a convicted criminal, is out on parole to meet his daughter. However, a drug bust sets him off on a mission to save the life of police officers.",
       "genres": [
         "Action",
-        "Thriller"
+        "Thriller",
+        "Crime"
       ],
-      "rating": 7.859,
-      "poster": "https://image.tmdb.org/t/p/w500/oBgWY00bEFeZ9N25wWVyuQddbAo.jpg",
-      "backdrop": "https://image.tmdb.org/t/p/w1280/61MrK5U4w4MVL1vfwoG12zYPJ8B.jpg",
-      "badges": [
-        "4K",
-        "720p",
-        "HDR10",
-        "HEVC",
-        "TrueHD"
-      ],
-      "contentRating": "R"
+      "rating": 7.62,
+      "poster": "https://image.tmdb.org/t/p/w500/hOF9CgPsy9aLr5GJEBESC8MEXFy.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/seTFDq1iKyJ6YHr7HePbC20DMsy.jpg"
     },
-    "(Movies4u.Foo).Jawan.2023.1080p.Multi.Audio.EXT-CUT.WEB-DL.ESub.mkv": {
-      "title": "Jawan",
-      "year": 2023,
-      "tmdbId": 872906,
-      "overview": "An emotional journey of a prison warden, driven by a personal vendetta while keeping up to a promise made years ago, recruits inmates to commit outrageous crimes that shed light on corruption and injustice, in an attempt to get even with his past,  and that leads him to an unexpected reunion.",
-      "genres": [
-        "Action",
-        "Thriller"
-      ],
-      "rating": 7.05,
-      "poster": "https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg",
-      "backdrop": "https://image.tmdb.org/t/p/w1280/5LtSjMNw6j3LkG29Oa4O0iY5U8.jpg"
+    "Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv": {
+      "trailer": "trailers/dune.mp4"
     },
     "The Social Network 2010 UHD 2160p 10bit BluRay DV HDR HEVC [Hindi DDP 5.1 + English TrueHD 7.1] x265 W4NK3R-XDMovies.mkv": {
       "trailer": "trailers/the-social-network.mp4"
-    },
-    "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv": {
-      "title": "#Home",
-      "year": 2021,
-      "tmdbId": 859987,
-      "overview": "The humble, technology-challenged Oliver Twist struggles to keep close with his sons as they grow up and become active on social media.",
-      "genres": [
-        "Drama",
-        "Family"
-      ],
-      "rating": 7.817,
-      "poster": "https://image.tmdb.org/t/p/w500/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg",
-      "backdrop": "https://image.tmdb.org/t/p/w1280/4pmn9WZgoFzXvC9eLEyA5BfMMhr.jpg"
     }
   },
   "shows": {
