@@ -609,14 +609,81 @@ def process_remote_zip(url: str, target_folder: str, bucket: str, token: str) ->
         print("Falling back to full download with aria2c...", flush=True)
         return False
 
-def process_direct_download(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str) -> bool:
+# Filesystems (ext4, NTFS, tmpfs) cap a name at 255 BYTES; stay well under.
+MAX_FILENAME_BYTES = 150
+
+CONTENT_TYPE_EXT = {
+    "video/mp4": ".mp4", "video/x-matroska": ".mkv", "video/mkv": ".mkv",
+    "video/webm": ".webm", "video/quicktime": ".mov", "video/x-msvideo": ".avi",
+    "video/mp2t": ".ts", "application/zip": ".zip",
+    "application/x-rar-compressed": ".rar", "application/x-7z-compressed": ".7z",
+    "application/gzip": ".gz", "application/x-gzip": ".gz",
+}
+
+
+def _sanitize_filename(name: str) -> str:
+    """Last path segment, filesystem-safe characters, no leading/trailing dots."""
+    name = (name or "").replace("\\", "/").split("/")[-1]
+    name = re.sub(r'[\x00-\x1f<>:"|?*]', "_", name)
+    return name.strip(" .")
+
+
+def _cap_filename(name: str, limit: int = MAX_FILENAME_BYTES) -> str:
+    """Cap a filename in BYTES, keeping the extension."""
+    if len(name.encode("utf-8")) <= limit:
+        return name
+    stem, dot, ext = name.rpartition(".")
+    if not dot or len(ext) > 10:
+        stem, ext = name, ""
+    else:
+        ext = "." + ext
+    budget = max(limit - len(ext.encode("utf-8")), 1)
+    out = stem.encode("utf-8")[:budget].decode("utf-8", "ignore").rstrip(" .")
+    return (out or "download") + ext
+
+
+def filename_from_disposition(disposition) -> str:
+    """Filename from a Content-Disposition header (RFC 5987 filename* first)."""
+    if not disposition:
+        return ""
+    m = re.search(r"filename\*=([^;]+)", disposition, re.I)
+    if m:
+        val = m.group(1).strip().strip('"')
+        if "''" in val:  # charset''percent-encoded
+            val = val.split("''", 1)[1]
+        return urllib.parse.unquote(val)
+    m = re.search(r'filename="?([^";]+)"?', disposition, re.I)
+    return m.group(1).strip() if m else ""
+
+
+def resolve_download_name(url: str, custom_filename: str = "", probe: dict | None = None) -> str:
+    """Pick the on-disk/remote filename for a download.
+
+    Order: explicit custom name -> the server's Content-Disposition -> the
+    URL basename. Opaque-token basenames (Google usercontent, signed URLs)
+    get an extension from the content type, and everything is sanitized and
+    capped so aria2 can always create the file (errno 36 "File name too
+    long" killed a whole ingest on 2026-12-15).
+    """
+    probe = probe or {}
+    name = _sanitize_filename(custom_filename)
+    if not name:
+        name = _sanitize_filename(probe.get("filename") or "")
+    if not name:
+        name = _sanitize_filename(get_clean_basename(url))
+    if not name:
+        name = f"download_{int(time.time())}.media"
+    if not Path(name).suffix:
+        name += CONTENT_TYPE_EXT.get(probe.get("content_type") or "", "") or ".media"
+    return _cap_filename(name)
+
+
+def process_direct_download(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str, probe: dict | None = None) -> bool:
     """Download using aria2c with optimized settings and process the downloaded file."""
     work_dir = Path("/tmp/aria2_downloads")
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    clean_name = Path(custom_filename.strip()).name if custom_filename else get_clean_basename(url)
-    if not clean_name:
-        clean_name = f"download_{int(time.time())}.media"
+    clean_name = resolve_download_name(url, custom_filename, probe)
 
     is_archive = any(clean_name.lower().endswith(ext) for ext in [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"])
     remote_dest = f"{target_folder.strip('/')}/{clean_name}"
@@ -663,15 +730,21 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
             url
         ]
 
-    res = subprocess.run(aria_cmd_for(16))
+    # Hosts that ignore Range (Google usercontent, MEGA userstorage, ...)
+    # cannot serve segments: 16 connections only earn 429/403s. The pre-flight
+    # already told us, so go single-stream from the start there.
+    single_stream = bool(probe) and probe.get("accepts_ranges") is False
+    if single_stream:
+        PROGRESS.log("[INFO] Host ignores Range requests - downloading single-stream.")
+    res = subprocess.run(aria_cmd_for(1 if single_stream else 16))
     if res.returncode != 0 or not output_path.exists():
-        # Some hosts (e.g. MEGA's userstorage links) reject ranged /
-        # multi-connection requests with 403 but serve a plain single GET.
-        # Retry once with one connection before giving up.
-        PROGRESS.log(
-            f"[WARN] aria2c multi-connection failed (exit {res.returncode}) - retrying with a single connection..."
-        )
-        res = subprocess.run(aria_cmd_for(1))
+        # Retry once with one connection before giving up: some hosts reject
+        # ranged / multi-connection requests but serve a plain single GET.
+        if not single_stream:
+            PROGRESS.log(
+                f"[WARN] aria2c multi-connection failed (exit {res.returncode}) - retrying with a single connection..."
+            )
+            res = subprocess.run(aria_cmd_for(1))
     if res.returncode != 0 or not output_path.exists():
         PROGRESS.log(f"[ERROR] aria2c download failed with exit code {res.returncode}")
         return False
@@ -827,26 +900,71 @@ def process_direct_download(url: str, target_folder: str, custom_filename: str, 
             output_path.unlink()
         return success
 
-def probe_remote_url(url: str):
-    """Pre-flight HTTP status for a download URL, or None if undeterminable.
+def probe_remote_url(url: str) -> dict:
+    """Pre-flight a download URL: status, Range support and filename hints.
 
     Uses a Range GET instead of HEAD on purpose: HEAD lies on some hosts
     (MEGA's userstorage links answer 200 to HEAD but 403 to the real GET),
-    so only an actual read attempt tells the truth. Servers that ignore
-    Range simply return 200 and the connection is closed after 1 KB.
+    and the reply to a ranged request also tells us whether the host
+    supports ranges (206) or ignores them (200 -- then a multi-connection
+    download only earns 429s). Servers that ignore Range are closed after
+    the first KB.
+
+    Returns {"status", "accepts_ranges", "filename", "content_type", "size"};
+    status is None when the host could not be reached at all.
     """
+    info = {"status": None, "accepts_ranges": False, "filename": "",
+            "content_type": "", "size": None}
     try:
         req = urllib.request.Request(
             url, headers={"User-Agent": USER_AGENT, "Range": "bytes=0-0"}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             resp.read(1024)
-            return resp.status
+            info["status"] = resp.status
+            info["accepts_ranges"] = resp.status == 206
+            info["filename"] = filename_from_disposition(
+                resp.headers.get("Content-Disposition")
+            )
+            info["content_type"] = (
+                (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            )
+            cr = resp.headers.get("Content-Range")
+            if cr and "/" in cr:
+                total = cr.rsplit("/", 1)[1].strip()
+                if total.isdigit():
+                    info["size"] = int(total)
+            if info["size"] is None and resp.status == 200:
+                # On a 206 the Content-Length is the range length (1), not the file.
+                cl = resp.headers.get("Content-Length")
+                if cl and cl.isdigit():
+                    info["size"] = int(cl)
     except urllib.error.HTTPError as e:
         # 416 = range not satisfiable -> the file exists but is empty
-        return 200 if e.code == 416 else e.code
+        info["status"] = 200 if e.code == 416 else e.code
     except Exception:
-        return None
+        pass
+
+    # The ranged GET can fail (429, 403 on ranges) while the host still
+    # describes the file on HEAD. Headers only -- never trust HEAD's status.
+    if not info["filename"] or not info["content_type"]:
+        try:
+            req = urllib.request.Request(url, method="HEAD",
+                                         headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                info["filename"] = info["filename"] or filename_from_disposition(
+                    resp.headers.get("Content-Disposition"))
+                if not info["content_type"]:
+                    info["content_type"] = (
+                        (resp.headers.get("Content-Type") or "")
+                        .split(";")[0].strip().lower()
+                    )
+                cl = resp.headers.get("Content-Length")
+                if info["size"] is None and cl and cl.isdigit():
+                    info["size"] = int(cl)
+        except Exception:
+            pass
+    return info
 
 
 def ingest_single_item(url: str, target_folder: str, custom_filename: str, extract_archives: bool, bucket: str, token: str) -> bool:
@@ -862,15 +980,18 @@ def ingest_single_item(url: str, target_folder: str, custom_filename: str, extra
 
     # Fail fast on a dead link before spending runner minutes (and before a
     # 6 GB sibling download hides the error at the end of the batch).
+    probe = None
     if url.lower().startswith(("http://", "https://")):
-        status = probe_remote_url(url)
+        probe = probe_remote_url(url)
+        status = probe["status"]
         if status in (401, 403, 404, 410):
             msg = f"[ERROR] Link is dead (HTTP {status}) - not starting: {get_clean_basename(url)}"
             print(msg, flush=True)
             PROGRESS.log(msg)
             return False
         if status:
-            print(f"[INFO] Pre-flight check: HTTP {status} - link is reachable.", flush=True)
+            ranges = "range-capable" if probe["accepts_ranges"] else "no Range support (single stream)"
+            print(f"[INFO] Pre-flight check: HTTP {status} - link is reachable, {ranges}.", flush=True)
     # Basename-based check: ".zip" anywhere in the URL (query string, a
     # directory named x.zip) misroutes plain video files into the zip path.
     is_zip = get_clean_basename(url).lower().endswith(".zip")
@@ -888,11 +1009,11 @@ def ingest_single_item(url: str, target_folder: str, custom_filename: str, extra
                 success = process_remote_zip(url, target_folder, bucket, token)
                 if not success:
                     print("[WARN] RemoteZip Range extraction failed, attempting direct download fallback...", flush=True)
-                    success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+                    success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token, probe)
             else:
                 print(f"[INFO] Archive size ({format_bytes(remote_size)}) fits runner SSD (<= 25 GB).", flush=True)
                 print("   Using high-speed 16-connection aria2c download & pipelined unpacking...", flush=True)
-                success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+                success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token, probe)
                 if not success:
                     print("[WARN] Direct aria2c download failed, falling back to remotezip streaming extraction...", flush=True)
                     success = process_remote_zip(url, target_folder, bucket, token)
@@ -902,10 +1023,10 @@ def ingest_single_item(url: str, target_folder: str, custom_filename: str, extra
             success = process_remote_zip(url, target_folder, bucket, token)
             if not success:
                 print("[WARN] RemoteZip failed, falling back to direct download via aria2c...", flush=True)
-                success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+                success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token, probe)
     else:
         print("[DOWNLOAD] Executing direct multi-connection download via aria2c...", flush=True)
-        success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token)
+        success = process_direct_download(url, target_folder, custom_filename, extract_archives, bucket, token, probe)
 
     return success
 

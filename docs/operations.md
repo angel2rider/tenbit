@@ -421,8 +421,10 @@ after resolving.
 Mirror quality varies by host: R2 presigned and `*.workers.dev` links are
 Range-capable (fast with aria2c's 16 connections); Google-hosted
 (`video-downloads.googleusercontent.com`) and `transfer.it` links ignore Range,
-so Remote Ingest retries them as a single stream (parallel connections only earn
-429s). Prefer the `Download File`/FSL mirror when a quality offers several. The HDHub4u chain works headless; sources that need a real
+so Remote Ingest detects that in its pre-flight and downloads them
+single-stream (parallel connections only earn 429s). Opaque-token URLs are named
+from the server's `Content-Disposition` (capped to the filesystem limit), not
+from the token. Prefer the `Download File`/FSL mirror when a quality offers several. The HDHub4u chain works headless; sources that need a real
 browser (Cloudflare clearance, e.g. `a.111477.xyz`) belong on a GitHub runner,
 not the VPS.
 
