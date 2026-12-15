@@ -202,7 +202,16 @@ pub async fn run_sync(force: bool) -> Result<(), anyhow::Error> {
             .video_files
             .iter()
             .find_map(|v| stream_to_existing.get(v.path.as_str()).copied());
-        let has_complete_existing = existing_movie.map(is_movie_complete).unwrap_or(false);
+        // A cached movie whose primary stream is a `web/` conversion mirror is a
+        // leftover from when web files were scanned as regular catalog items.
+        // Rebuild it from its real bucket files so the original stream becomes
+        // the primary entry again (the web copy layers on via webstreams.json).
+        let primary_is_web_mirror = existing_movie
+            .map(|m| m.stream.to_lowercase().starts_with("web/"))
+            .unwrap_or(false);
+        let has_complete_existing = existing_movie
+            .map(|m| is_movie_complete(m) && !primary_is_web_mirror)
+            .unwrap_or(false);
 
         if !force && all_complete && has_complete_existing {
             // Reuse existing movie entry — no probing or TMDb needed

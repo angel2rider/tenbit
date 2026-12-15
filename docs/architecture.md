@@ -77,9 +77,10 @@ tenbit/
    like `movies/Kaithi (2019)/Kaithi...mkv` resolves as **Kaithi**, not
    `Movies/Kaithi`. Direct-HF conversion mirrors under `web/` are skipped by
    both movie and TV discovery — they are overlaid onto the original entry via
-   `webstreams.json`, never added as their own catalog items. TV **show
-   folders** are discovered separately (`hf::discover_tv_shows`) and grouped
-   into seasons and episodes.
+   `webstreams.json`, never added as their own catalog items. Cached movies
+   left with a `web/` primary stream are rebuilt from their real files so the
+   original becomes primary. TV **show folders** are discovered separately
+   (`hf::discover_tv_shows`) and grouped into seasons and episodes.
 3. Each video file is **probed without downloading**: ffprobe reads remote media
    over HTTP range requests (headers + index only). Probes are cached, so
    unchanged files are never re-probed; `--force` re-probes everything.
