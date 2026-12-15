@@ -248,6 +248,13 @@ throw HTML at the UI.
   **Ingest Active** and `IngestProgressView` polls `/api/actions/ingest-progress`
   for percentage, speed, ETA and log lines; jobs can be opened
   (`/api/actions/runs/{id}/logs`) or cancelled.
+- **Acquire batching**: the Acquire view queues resolved mirrors from any
+  number of titles and dispatches them as ONE `remote-ingest.yml` run. The
+  payload is a multi-line `url` where every line is
+  `URL -> target_folder`; `parse_ingest_items()` in the runner script honours
+  the per-line mapping, so each movie lands in its own bucket folder while
+  sharing a single runner. Every queued row's folder stays editable before
+  dispatch.
 - **Cookies** (`CookiesModal`) reads `/api/cookies/youtube` (whether a file is
   set, size, timestamp) and saves a pasted Netscape cookies file to
   `/opt/tenbit/youtube-cookies.txt`. It is the fix for YouTube's
