@@ -688,6 +688,17 @@ or the workflow:
 in [credentials-and-env.md](credentials-and-env.md) → "VPS layout"; see also
 [admin-panel.md](admin-panel.md) for the tunnel setup.
 
+### Provider uploads need a reachable origin
+
+Vidara/content.st uploads are *remote adds*: the provider downloads
+`TENBIT_WORKER_URL/api/dl/<stream>` (signed with `STREAM_SIGNING_SECRET`) itself.
+If that origin does not resolve publicly, the panel answers **502** and the
+provider says `invalid url` / `Could not find that website` even though the
+API keys are fine. Check with
+`curl -I "$TENBIT_WORKER_URL/api/dl/anything"` (any HTTP answer beats no
+answer). Since `tenbit.thegt.dpdns.org` lost its DNS record, the VPS `.env`
+points at `https://tenbit-web.pages.dev`, which serves the same signed route.
+
 ## GitHub Actions (the other compute)
 
 | Workflow | Trigger | What it does |

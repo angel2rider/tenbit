@@ -31,7 +31,7 @@ owner explicitly chose hardcoding over secret management). The VPS `.env` at
 | `VIDARA_API_KEY` | `a953ba61406bb248da1c2e9e26f65661a14158d53671c4626260bf69cbba76b9` | Vidara remote uploads, status, subtitles |
 | `CONTENTST_API_KEY` | `7c089c8ac59f967ac3f7fda598307860a3b7c213783e569b` | content.st remote uploads + `/e/` embeds (`?key=`) |
 | `STREAM_SIGNING_SECRET` | `639a31569a694d977bc2e785e2a25b012e32924f19f1b636ba8738619c72af8e` | HMAC for `/api/dl` + provider upload URLs; must match `wrangler.toml`, the VPS `.env` and `run-mac.sh` |
-| `TENBIT_WORKER_URL` | `https://tenbit.thegt.dpdns.org` | provider upload source URLs (`/api/dl/...`) |
+| `TENBIT_WORKER_URL` | `https://tenbit-web.pages.dev` (must be a publicly reachable origin of the site; `tenbit.thegt.dpdns.org` stopped resolving) | provider upload source URLs (`/api/dl/...`) |
 | `GEMINI_API_KEY` | `AQ.Ab8RN6II8ZQoj0tHNV1hvdcXQyc8z2ZB7FpzqAHmOb4Zmjelqw` | filename analyzer AI pass (optional) |
 | `GEMINI_MODEL` | unset → `gemini-3.6-flash` | override when Google retires a model |
 | Google OAuth client | `client_secret_563051437889-q5qcvn8a4e64i5fh49got6g70iundv0m9.apps.googleusercontent.com.json` (in repo root) | admin panel Google login (public domain only) |
