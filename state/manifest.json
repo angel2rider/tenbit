@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generated_at": "2026-12-15T03:44:28.742533878+00:00",
-  "total_movies": 95,
+  "generated_at": "2026-12-15T04:34:13.323948985+00:00",
+  "total_movies": 105,
   "total_shows": 9,
   "total_episodes": 682,
-  "total_size": 2221332232700,
+  "total_size": 2266698181951,
   "movies": [
     {
       "id": "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv",
@@ -250,6 +250,93 @@
             "4K",
             "Atmos",
             "HEVC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The Matrix 1999 REMASTERED UHD 1080p 10bit BluRay HEVC x265 [Hindi NF DDP 5.1 640kbps + English AAC 5.1] ESub-xxxpav69-4kHdHub.mkv.mp4",
+      "title": "A Glitch in the Matrix",
+      "year": 2018,
+      "duration": 8178,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 2766915,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 2828717341,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128299,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 6,
+          "bitrate": 193166,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/The Matrix 1999 REMASTERED UHD 1080p 10bit BluRay HEVC x265 [Hindi NF DDP 5.1 640kbps + English AAC 5.1] ESub-xxxpav69-4kHdHub.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": 505806,
+      "overview": "In 'A Glitch in the Matrix', journalist David Fuller analyzes and assesses Dr. Jordan B Peterson's recent viral interview with Cathy Newman, unpacking the deeper political, psychological and archetypal levels of the clash.",
+      "genres": [
+        "Documentary"
+      ],
+      "rating": 7.3,
+      "tmdbPosterUrl": "https://image.tmdb.org/t/p/w500/qtbYBuXIYKRaajfrjTR3zp4TuBf.jpg",
+      "tmdbBackdropUrl": "https://image.tmdb.org/t/p/w1280/htYaLEQ41N2Ls7mhWvgP8JD21E3.jpg",
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-4dcc",
+          "label": "720p SDR",
+          "stream": "web/The Matrix 1999 REMASTERED UHD 1080p 10bit BluRay HEVC x265 [Hindi NF DDP 5.1 640kbps + English AAC 5.1] ESub-xxxpav69-4kHdHub.mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 2766915,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 2828717341,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128299,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 6,
+              "bitrate": 193166,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
           ]
         }
       ]
@@ -16505,6 +16592,178 @@
       ]
     },
     {
+      "id": "web/Drishyam.2013.1080p.BluRay.HIN.MAL.2.0.ESub.x264.mkv.mp4",
+      "title": "Web/Drishyam",
+      "year": 0,
+      "duration": 9854,
+      "resolution": "1694x720",
+      "codec": "h264",
+      "bitrate": 3110674,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3831695157,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 190904,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 96495,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Drishyam.2013.1080p.BluRay.HIN.MAL.2.0.ESub.x264.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-7d58",
+          "label": "720p SDR",
+          "stream": "web/Drishyam.2013.1080p.BluRay.HIN.MAL.2.0.ESub.x264.mkv.mp4",
+          "resolution": "1694x720",
+          "codec": "h264",
+          "bitrate": 3110674,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3831695157,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 190904,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 96495,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv.mp4",
+      "title": "Web/Dune - Part One",
+      "year": 0,
+      "duration": 9330,
+      "resolution": "2586x1080",
+      "codec": "h264",
+      "bitrate": 4842878,
+      "fps": 0.0,
+      "hdr": true,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 5648074868,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128304,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128475,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1440p",
+        "H264",
+        "HDR10"
+      ],
+      "versions": [
+        {
+          "id": "1440p-hdr-ec5c",
+          "label": "1440p HDR",
+          "stream": "web/Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv.mp4",
+          "resolution": "2586x1080",
+          "codec": "h264",
+          "bitrate": 4842878,
+          "fps": 23.976023976023978,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 5648074868,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128304,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128475,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1440p",
+            "H264",
+            "HDR10"
+          ]
+        }
+      ]
+    },
+    {
       "id": "web/Dune - Part Two 2024 2160p 10Bit DV HDR BluRay HEVC [Hindi AMZN DDP 5.1 - English DDP Atmos 5.1] x265 Pahe-XDMovies.mkv.mp4",
       "title": "Web/Dune - Part Two",
       "year": 0,
@@ -16729,6 +16988,91 @@
               "language": "und",
               "channels": 2,
               "bitrate": 128425,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Harry Potter and the Deathly Hallows - Part 1 (2010) [1080p].mkv.mp4",
+      "title": "Web/Harry Potter and the Deathly Hallows - Part 1",
+      "year": 0,
+      "duration": 8765,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 3176677,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3480571043,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128475,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128458,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Harry Potter and the Deathly Hallows - Part 1 (2010) [1080p].mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-91ba",
+          "label": "720p SDR",
+          "stream": "web/Harry Potter and the Deathly Hallows - Part 1 (2010) [1080p].mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 3176677,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3480571043,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128475,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128458,
               "isDefault": false
             }
           ],
@@ -17252,6 +17596,123 @@
       ]
     },
     {
+      "id": "web/Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv.mp4",
+      "title": "Web/Kantara A Legend Chapter 1",
+      "year": 0,
+      "duration": 10008,
+      "resolution": "1728x720",
+      "codec": "h264",
+      "bitrate": 3884330,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4859307716,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128356,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128365,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128356,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128388,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-974a",
+          "label": "720p SDR",
+          "stream": "web/Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv.mp4",
+          "resolution": "1728x720",
+          "codec": "h264",
+          "bitrate": 3884330,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4859307716,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128356,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128365,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128356,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128388,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
       "id": "web/Mad Max - Fury Road 2015 2160p 4K UHD SDR BluRay x265 10bit HEVC [Org Hindi BD DTS 5.1 ~ 768Kbps + English AAC 7.1] MSubs ~ Vegamovies.NL.mkv.mp4",
       "title": "Web/Mad Max - Fury Road",
       "year": 0,
@@ -17530,6 +17991,241 @@
       ]
     },
     {
+      "id": "web/Pulp.Fiction.1994.1080p.AMZN.WEB-DL.DDP5.1.H.264-PrimeFix.mkv.mp4",
+      "title": "Web/Pulp Fiction",
+      "year": 0,
+      "duration": 9379,
+      "resolution": "1694x720",
+      "codec": "h264",
+      "bitrate": 2819951,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3306082964,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/Pulp.Fiction.1994.1080p.AMZN.WEB-DL.DDP5.1.H.264-PrimeFix.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "720p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "720p-6286",
+          "label": "720p SDR",
+          "stream": "web/Pulp.Fiction.1994.1080p.AMZN.WEB-DL.DDP5.1.H.264-PrimeFix.mkv.mp4",
+          "resolution": "1694x720",
+          "codec": "h264",
+          "bitrate": 2819951,
+          "fps": 23.976023976023978,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3306082964,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "720p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/RRR.2022.1080p.NF.Hindi.TRUE-WEB-DL.5.1.ESub.x264-HDHub4u.Tv.mkv.mp4",
+      "title": "Web/RRR",
+      "year": 0,
+      "duration": 11112,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 5390929,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 7488112625,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/RRR.2022.1080p.NF.Hindi.TRUE-WEB-DL.5.1.ESub.x264-HDHub4u.Tv.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-7498",
+          "label": "1080p SDR",
+          "stream": "web/RRR.2022.1080p.NF.Hindi.TRUE-WEB-DL.5.1.ESub.x264-HDHub4u.Tv.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 5390929,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 7488112625,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Sarvam.Maya.2025.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv.mp4",
+      "title": "Web/Sarvam Maya",
+      "year": 0,
+      "duration": 8849,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 4203402,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 4649512081,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128482,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128528,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128511,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128478,
+          "isDefault": false
+        },
+        {
+          "index": 4,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 128486,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Sarvam.Maya.2025.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-09ec",
+          "label": "1080p SDR",
+          "stream": "web/Sarvam.Maya.2025.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 4203402,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 4649512081,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128482,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128528,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128511,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128478,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 128486,
+              "isDefault": false
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
       "id": "web/Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv.mp4",
       "title": "Web/Terrifier",
       "year": 0,
@@ -17695,6 +18391,59 @@
           "badges": [
             "720p",
             "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/The Avengers 2012 2160p BluRay x265 HEVC 10bit HDR EAC3 5.1 Hindi Vegamovies.NL.mkv.mp4",
+      "title": "Web/The Avengers",
+      "year": 0,
+      "duration": 8575,
+      "resolution": "1998x1080",
+      "codec": "h264",
+      "bitrate": 3413526,
+      "fps": 0.0,
+      "hdr": true,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 3659169409,
+      "audioTracks": [],
+      "subtitleTracks": [],
+      "stream": "web/The Avengers 2012 2160p BluRay x265 HEVC 10bit HDR EAC3 5.1 Hindi Vegamovies.NL.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264",
+        "HDR10"
+      ],
+      "versions": [
+        {
+          "id": "1080p-hdr-6fa7",
+          "label": "1080p HDR",
+          "stream": "web/The Avengers 2012 2160p BluRay x265 HEVC 10bit HDR EAC3 5.1 Hindi Vegamovies.NL.mkv.mp4",
+          "resolution": "1998x1080",
+          "codec": "h264",
+          "bitrate": 3413526,
+          "fps": 23.976023976023978,
+          "hdr": true,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 3659169409,
+          "audioTracks": [],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264",
+            "HDR10"
           ]
         }
       ]
@@ -18114,6 +18863,139 @@
               "channels": 2,
               "bitrate": 127888,
               "isDefault": true
+            }
+          ],
+          "subtitleTracks": [],
+          "badges": [
+            "1080p",
+            "H264"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web/Vikram.2022.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv.mp4",
+      "title": "Web/Vikram",
+      "year": 0,
+      "duration": 10269,
+      "resolution": "1920x1080",
+      "codec": "h264",
+      "bitrate": 4373768,
+      "fps": 0.0,
+      "hdr": false,
+      "dolbyVision": false,
+      "container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "fileSize": 5614706047,
+      "audioTracks": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 127667,
+          "isDefault": true
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 127590,
+          "isDefault": false
+        },
+        {
+          "index": 2,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 127686,
+          "isDefault": false
+        },
+        {
+          "index": 3,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 127646,
+          "isDefault": false
+        },
+        {
+          "index": 4,
+          "codec": "aac",
+          "language": "und",
+          "channels": 2,
+          "bitrate": 127654,
+          "isDefault": false
+        }
+      ],
+      "subtitleTracks": [],
+      "stream": "web/Vikram.2022.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv.mp4",
+      "trailer": null,
+      "poster": null,
+      "backdrop": null,
+      "tmdbId": null,
+      "overview": null,
+      "genres": null,
+      "rating": null,
+      "tmdbPosterUrl": null,
+      "tmdbBackdropUrl": null,
+      "badges": [
+        "1080p",
+        "H264"
+      ],
+      "versions": [
+        {
+          "id": "1080p-6217",
+          "label": "1080p SDR",
+          "stream": "web/Vikram.2022.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv.mp4",
+          "resolution": "1920x1080",
+          "codec": "h264",
+          "bitrate": 4373768,
+          "fps": 24.0,
+          "hdr": false,
+          "dolbyVision": false,
+          "container": "mov,mp4,m4a,3gp,3g2,mj2",
+          "fileSize": 5614706047,
+          "audioTracks": [
+            {
+              "index": 0,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 127667,
+              "isDefault": true
+            },
+            {
+              "index": 1,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 127590,
+              "isDefault": false
+            },
+            {
+              "index": 2,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 127686,
+              "isDefault": false
+            },
+            {
+              "index": 3,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 127646,
+              "isDefault": false
+            },
+            {
+              "index": 4,
+              "codec": "aac",
+              "language": "und",
+              "channels": 2,
+              "bitrate": 127654,
+              "isDefault": false
             }
           ],
           "subtitleTracks": [],
