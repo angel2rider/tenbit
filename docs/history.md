@@ -41,6 +41,7 @@ layout read [credentials-and-env.md](credentials-and-env.md).
 | 2026-12-14 | Transient failures no longer burn attempts | chained runs hit a Vidara-edge 502 storm and burned the 5-attempt cap on infrastructure errors; attempts now increment only on definitive failures (404 / ffmpeg), 502/503 joined the fetch retries (_fetch_text for playlist+master fetches), burned counters reset on the VPS |
 | 2026-12-15 | Cloudflare publishing migrated to burner account | VPS + Mac env and sync.sh retargeted (account b4c5…, KV d51c…, D1 c689…), sync.sh CF literals converted to env refs, docs ids updated; manual KV seeding retired — panel/sync publish direct to burner KV+D1 (GitHub CF_* secrets set by repo owner in UI) |
 | 2026-12-15 | D1 schema sync migration 0007 | CLI upserts expected movies.fingerprint + shows.trailer that no migration defined (old DB had manual ALTERs); 0007 adds both, applied to burner D1 and verified via VPS sync D1 publish |
+| 2026-12-15 | Ingest title & web overlay fix | folder ingests titled as `Movies/Kaithi` with TMDb errors: scanner parsed the full bucket path as the movie name; `extract_movie_name` now strips `movies/`/`web/` roots and prefers the folder name, URL probe parsing uses only the basename (content-disposition paths can't leak a directory), `discover_movies`/`discover_tv_shows` skip `web/` conversion mirrors (webstreams overlay only via `webstreams.json`); bucket state pull now merges instead of overwriting local overrides; web_streams.py fails fast on an expired HF token |
 
 ## 1. The start (2026-08-15)
 

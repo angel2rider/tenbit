@@ -235,8 +235,11 @@ pub fn discover_movies(files: &[HfFileEntry]) -> Vec<MovieFolder> {
     for file in files {
         let filename = &file.rfilename;
 
-        // Skip trailer files — they live under trailers/ and are not movies.
-        if filename.to_lowercase().starts_with("trailers/") {
+        // Skip trailers and direct-HF conversion outputs (web/ mirrors of
+        // real catalog files — the webstreams map layers them onto the
+        // original movie/episode instead of adding duplicate catalog entries).
+        let lower_filename = filename.to_lowercase();
+        if lower_filename.starts_with("trailers/") || lower_filename.starts_with("web/") {
             continue;
         }
 
@@ -574,12 +577,13 @@ pub fn discover_tv_shows(files: &[HfFileEntry]) -> Vec<TvShowFolder> {
     for file in files {
         let filename = &file.rfilename;
 
-        if filename.to_lowercase().starts_with("trailers/") {
+        let lower_filename = filename.to_lowercase();
+        if lower_filename.starts_with("trailers/") || lower_filename.starts_with("web/") {
             continue;
         }
 
         let is_video = video_extensions.iter().any(|ext| {
-            filename.to_lowercase().ends_with(&format!(".{}", ext))
+            lower_filename.ends_with(&format!(".{}", ext))
         });
 
         if !is_video {
@@ -830,7 +834,38 @@ pub fn badges_from_metadata(meta: &FilenameMetadata) -> Vec<String> {
     badges
 }
 
-/// Extract a clean movie name from a filename.
+/// Case-insensitive prefix strip (used for fixed bucket layout roots).
+fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    if s.len() >= prefix.len() && s[..prefix.len()].eq_ignore_ascii_case(prefix) {
+        Some(&s[prefix.len()..])
+    } else {
+        None
+    }
+}
+
+/// Pick the part of a bucket path that carries the movie title.
+///
+/// Bucket layouts mix flat legacy uploads (`movies/Title.Year...mkv`) with
+/// folder-based ingests (`movies/Title (Year)/file.mkv`) and direct-HF
+/// conversion outputs (`web/<original path>.mp4`). Parsing the whole path
+/// made folder uploads resolve as "movies/Title" (e.g. "Movies/Kaithi"),
+/// which TMDb can't match. Strip the layout roots and prefer the top-level
+/// folder name when one exists; otherwise use the filename.
+fn movie_name_source(filename: &str) -> &str {
+    let mut rest = filename;
+    loop {
+        if let Some(s) = strip_prefix_ci(rest, "web/") {
+            rest = s;
+        } else if let Some(s) = strip_prefix_ci(rest, "movies/") {
+            rest = s;
+        } else {
+            break;
+        }
+    }
+    rest.split('/').next().unwrap_or(rest)
+}
+
+/// Extract a clean movie name from a bucket path or filename.
 ///
 /// Handles these bucket naming patterns:
 /// - "K.G.F - Chapter 1 (2018) 1080p AMZN..."         → "K.G.F - Chapter 1"
@@ -838,12 +873,21 @@ pub fn badges_from_metadata(meta: &FilenameMetadata) -> Vec<String> {
 /// - "www.1TamilMV.cards_-_Athiradi_2026_..."         → "Athiradi"
 /// - "www.1TamilMV.rsvp_-_Marco_2024_BluRay..."        → "Marco"
 /// - "The.Godfather.1972.1080p.NF.WEB-DL.AAC2.0..."   → "The Godfather"
+/// - "movies/Kaithi (2019)/Kaithi.2019.Hindi...mkv"   → "Kaithi"
 pub(crate) fn extract_movie_name(filename: &str) -> String {
-    // Strip extension
-    let name = filename
+    let source = movie_name_source(filename);
+    // Strip a known media/archive extension. Only strip recognized suffixes so
+    // dotted folder names like "K.G.F - Chapter 1 (2018)" aren't truncated.
+    let name = source
         .rsplit_once('.')
+        .filter(|(_, ext)| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "mkv" | "mp4" | "avi" | "mov" | "webm" | "m4v" | "ts" | "zip" | "rar" | "7z"
+            )
+        })
         .map(|(n, _)| n)
-        .unwrap_or(filename);
+        .unwrap_or(source);
 
     // Normalize: replace underscores with spaces for consistent parsing
     let normalized = name.replace('_', " ");
@@ -1114,5 +1158,64 @@ mod tests {
         assert_eq!(res3.show_name, "Loki");
         assert_eq!(res3.season_number, 1);
         assert_eq!(res3.episode_number, 2);
+    }
+
+    #[test]
+    fn test_extract_movie_name_strips_bucket_folders() {
+        assert_eq!(
+            extract_movie_name("movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.DDP2.0.H.264-PMI-XDMovies.mkv"),
+            "Kaithi"
+        );
+        assert_eq!(
+            extract_movie_name("movies/Bethlehem.Kudumba.Unit.2026.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv"),
+            "Bethlehem Kudumba Unit"
+        );
+        assert_eq!(
+            extract_movie_name("web/movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.mkv.mp4"),
+            "Kaithi"
+        );
+        assert_eq!(
+            extract_movie_name("movies/K.G.F - Chapter 1 (2018)/K.G.F - Chapter 1 (2018) 1080p AMZN WEB-DL.mkv"),
+            "K.G.F - Chapter 1"
+        );
+    }
+
+    #[test]
+    fn test_discover_movies_skips_web_overlay() {
+        let files = vec![
+            HfFileEntry {
+                rfilename: "movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.mkv".into(),
+                size: Some(1),
+            },
+            HfFileEntry {
+                rfilename: "web/movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.mkv.mp4".into(),
+                size: Some(1),
+            },
+        ];
+        let folders = discover_movies(&files);
+        assert_eq!(folders.len(), 1);
+        assert_eq!(folders[0].name, "Kaithi");
+        assert_eq!(folders[0].video_files.len(), 1);
+        assert_eq!(folders[0].video_files[0].path, "movies/Kaithi (2019)/Kaithi.2019.Hindi.1080p.AMZN.WEB-DL.mkv");
+    }
+
+    #[test]
+    fn test_discover_tv_shows_skips_web_overlay() {
+        let files = vec![
+            HfFileEntry {
+                rfilename: "shows/Breaking Bad/Season 04/Breaking.Bad.S04E02.1080p.mkv".into(),
+                size: Some(1),
+            },
+            HfFileEntry {
+                rfilename: "web/shows/Breaking Bad/Season 04/Breaking.Bad.S04E02.1080p.mkv.mp4".into(),
+                size: Some(1),
+            },
+        ];
+        let shows = discover_tv_shows(&files);
+        assert_eq!(shows.len(), 1);
+        let eps = &shows[0].seasons[0].episodes;
+        assert_eq!(eps.len(), 1);
+        assert_eq!(eps[0].video_files.len(), 1);
+        assert_eq!(eps[0].video_files[0].path, "shows/Breaking Bad/Season 04/Breaking.Bad.S04E02.1080p.mkv");
     }
 }

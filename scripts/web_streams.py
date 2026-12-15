@@ -586,6 +586,34 @@ def probe(path: Path) -> dict:
     }
 
 
+def verify_hf_token() -> bool:
+    """Fail fast on an expired/revoked HF token before downloading anything."""
+    if not HF_TOKEN:
+        log("FATAL: HF_TOKEN is not set")
+        return False
+    req = request.Request(
+        "https://huggingface.co/api/whoami-v2",
+        headers={"Authorization": f"Bearer {HF_TOKEN}", "User-Agent": USER_AGENT},
+    )
+    try:
+        with request.urlopen(req, timeout=30) as resp:
+            return resp.status == 200
+    except error.HTTPError as exc:
+        if exc.code in (401, 403):
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", "replace")[:200]
+            except Exception:
+                pass
+            log(f"FATAL: HF_TOKEN rejected (HTTP {exc.code}): {body}")
+            return False
+        log(f"  (HF auth preflight returned HTTP {exc.code}; continuing)")
+        return True
+    except Exception as exc:
+        log(f"  (HF auth preflight skipped: {exc})")
+        return True
+
+
 def upload(path: Path, remote_path: str) -> None:
     dest = f"hf://buckets/{HF_BUCKET}/{remote_path}"
     log(f"  hf buckets cp -> {dest}")
@@ -601,7 +629,10 @@ def upload(path: Path, remote_path: str) -> None:
     )
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-3:]
-        raise RuntimeError("hf buckets cp failed: " + " | ".join(tail))
+        detail = " | ".join(tail)
+        if "401" in detail or "unauthorized" in detail.lower() or "expired" in detail.lower():
+            raise PermissionError("hf buckets cp auth failed: " + detail)
+        raise RuntimeError("hf buckets cp failed: " + detail)
 
 
 def _entry_better(candidate: dict, current: dict | None) -> bool:
@@ -683,6 +714,11 @@ def main() -> int:
     parser.add_argument("--keep-temp", action="store_true", help="keep the downloaded MP4")
     parser.add_argument("--max-minutes", type=int, default=300, help="stop starting new titles after N minutes so publish steps run inside the job cap (0 = unlimited)")
     args = parser.parse_args()
+
+    # Check the HF token before downloading so an expired/revoked token fails
+    # fast instead of converting titles that cannot be uploaded.
+    if not args.dry_run and not verify_hf_token():
+        return 2
 
     source_state = load_json(Path("vidara.json" if args.source == "vidara" else "contentst.json"))
     manifest = load_json(Path("manifest.json"))
@@ -798,6 +834,12 @@ def main() -> int:
                 state["updated_at"] = now_iso()
                 save_json(STATE_FILE, state)
                 publish_bucket_state()
+            except PermissionError as exc:
+                log(f"  ✗ FATAL: {exc}")
+                log("  HF token rejected — stopping batch so we don't burn runner time on doomed uploads")
+                state["updated_at"] = now_iso()
+                save_json(STATE_FILE, state)
+                return 2
             except Exception as exc:  # keep going: one bad file never stops the batch
                 failed += 1
                 entries[stream] = {

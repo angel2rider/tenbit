@@ -136,7 +136,7 @@ jobs:
           python3 scripts/web_streams.py "${ARGS[@]}"
 
       - name: Publish the State to the VPS
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && success() }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -147,7 +147,7 @@ jobs:
             'sudo bash -lc "cd /opt/tenbit && set -a && . ./.env && set +a && curl -s -X POST -H \"Authorization: Bearer \$TENBIT_ADMIN_TOKEN\" http://127.0.0.1:8788/api/publish"'
 
       - name: Backup the State to Git
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && success() }}
         run: |
           mkdir -p state
           cp webstreams.json state/ 2>/dev/null || true
@@ -166,7 +166,7 @@ jobs:
         # script marked the catalog complete. Covers dropped crons;
         # the VPS watchdog is the third layer. workflow_dispatch with
         # GITHUB_TOKEN does create a run (the one exempt event).
-        if: ${{ !inputs.dry_run && !cancelled() }}
+        if: ${{ !inputs.dry_run && !cancelled() && success() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -48,8 +48,99 @@ fn bucket() -> String {
     std::env::var("HF_BUCKET").unwrap_or_else(|_| "sacreblue/tenbit-bkp".to_string())
 }
 
+/// Recursively fill gaps in `base` from `incoming` without overwriting any
+/// value already present in `base`. Used for overrides.json, where there is
+/// no per-entry timestamp: local edits win on conflict, but entries or fields
+/// that only exist in the bucket copy are still adopted.
+fn fill_missing(base: &mut serde_json::Value, incoming: &serde_json::Value) {
+    match (base, incoming) {
+        (serde_json::Value::Object(base_map), serde_json::Value::Object(in_map)) => {
+            for (key, in_val) in in_map {
+                match base_map.get_mut(key) {
+                    Some(base_val) => fill_missing(base_val, in_val),
+                    None => {
+                        base_map.insert(key.clone(), in_val.clone());
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Timestamp string from a state JSON object (empty when absent).
+fn state_stamp(value: &serde_json::Value) -> &str {
+    value
+        .get("updated_at")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+}
+
+/// Merge an existing local state file with the bucket copy.
+///
+/// Returns the merged content to write, or `None` when either side is not
+/// valid JSON (leaving the local file untouched is always safer than
+/// clobbering it with something unparseable).
+///
+/// - `overrides.json`: field-level union, local values win conflicts.
+/// - state files with an `updated_at` stamp: the newer side wins as the base,
+///   then entries missing from the other side are filled in from it, so
+///   provider entries created locally but not yet uploaded survive a pull.
+fn merge_state_json(name: &str, local: &str, remote: &str) -> Option<String> {
+    let local_val: serde_json::Value = serde_json::from_str(local).ok()?;
+    let remote_val: serde_json::Value = serde_json::from_str(remote).ok()?;
+
+    let merged = if name == "overrides.json" {
+        let mut out = local_val.clone();
+        fill_missing(&mut out, &remote_val);
+        out
+    } else {
+        let local_stamp = state_stamp(&local_val);
+        let remote_stamp = state_stamp(&remote_val);
+        if remote_stamp > local_stamp {
+            let mut out = remote_val.clone();
+            fill_missing_maps(&mut out, &local_val);
+            out
+        } else {
+            let mut out = local_val.clone();
+            fill_missing_maps(&mut out, &remote_val);
+            out
+        }
+    };
+
+    serde_json::to_string_pretty(&merged).ok()
+}
+
+/// Merge map-valued sections (`entries`, `streams`) by adding keys missing
+/// from `base`, plus fill top-level missing fields.
+fn fill_missing_maps(base: &mut serde_json::Value, incoming: &serde_json::Value) {
+    const MAP_KEYS: [&str; 2] = ["entries", "streams"];
+    let Some(base_obj) = base.as_object_mut() else {
+        return;
+    };
+    let Some(in_obj) = incoming.as_object() else {
+        return;
+    };
+    for key in MAP_KEYS {
+        if let (Some(serde_json::Value::Object(base_map)), Some(serde_json::Value::Object(in_map))) =
+            (base_obj.get_mut(key), in_obj.get(key))
+        {
+            for (k, v) in in_map {
+                base_map.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
+    }
+    // Carry over missing top-level fields from the older side too.
+    let mut cloned_base = base_obj.clone();
+    for (k, v) in in_obj {
+        cloned_base.entry(k.clone()).or_insert_with(|| v.clone());
+    }
+    *base_obj = cloned_base;
+}
+
 /// Pull the latest shared state from the bucket into the current directory.
-/// Best-effort and non-destructive.
+/// Best-effort and non-destructive: local files are merged with the bucket
+/// copies rather than blindly overwritten.
 pub async fn pull_state_from_bucket() -> Result<()> {
     let token = match std::env::var("HF_TOKEN") {
         Ok(t) => t,
@@ -71,7 +162,28 @@ pub async fn pull_state_from_bucket() -> Result<()> {
     for name in &STATE_FILES[1..] {
         match client.download_bytes(name).await {
             Ok(Some(bytes)) => {
-                if let Err(e) = std::fs::write(name, &bytes) {
+                let remote = String::from_utf8_lossy(&bytes);
+                let existing = std::fs::read_to_string(name).ok();
+                let to_write = match existing.as_deref() {
+                    Some(local) if local == remote => continue,
+                    Some(local) => match merge_state_json(name, local, &remote) {
+                        Some(merged) => {
+                            if merged == local {
+                                continue;
+                            }
+                            merged
+                        }
+                        None => {
+                            println!(
+                                "    ~ Kept local {} (could not merge unparseable state)",
+                                name.bright_yellow()
+                            );
+                            continue;
+                        }
+                    },
+                    None => remote.to_string(),
+                };
+                if let Err(e) = std::fs::write(name, &to_write) {
                     println!(
                         "    ~ Failed to write local {}: {}",
                         name.bright_yellow(),
@@ -256,4 +368,60 @@ pub async fn git_backup() -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::merge_state_json;
+
+    #[test]
+    fn overrides_merge_keeps_local_and_adds_remote_only_entries() {
+        let local = r#"{
+            "version": 1,
+            "movies": {
+                "movies/Kaithi (2019)/Kaithi.mkv": { "title": "Kaithi", "tmdbId": 587030 }
+            },
+            "shows": {}
+        }"#;
+        let remote = r#"{
+            "version": 1,
+            "movies": {
+                "movies/Kaithi (2019)/Kaithi.mkv": { "title": "Stale", "trailer": "trailers/kaithi.mp4" },
+                "movies/Nobody (2021)/Nobody.mkv": { "title": "Nobody", "tmdbId": 615457 }
+            },
+            "shows": { "breaking-bad": { "title": "Breaking Bad" } }
+        }"#;
+        let merged = merge_state_json("overrides.json", local, remote).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        let kaithi = &v["movies"]["movies/Kaithi (2019)/Kaithi.mkv"];
+        assert_eq!(kaithi["title"], "Kaithi");
+        assert_eq!(kaithi["tmdbId"], 587030);
+        assert_eq!(kaithi["trailer"], "trailers/kaithi.mp4");
+        assert_eq!(v["movies"]["movies/Nobody (2021)/Nobody.mkv"]["tmdbId"], 615457);
+        assert_eq!(v["shows"]["breaking-bad"]["title"], "Breaking Bad");
+    }
+
+    #[test]
+    fn newer_state_wins_but_older_entries_are_kept() {
+        let local = r#"{
+            "updated_at": "2026-12-15T10:00:00Z",
+            "entries": {
+                "a": { "status": "ready" },
+                "local-only": { "status": "ready" }
+            }
+        }"#;
+        let remote = r#"{
+            "updated_at": "2026-12-15T09:00:00Z",
+            "entries": {
+                "a": { "status": "uploading" },
+                "remote-only": { "status": "ready" }
+            }
+        }"#;
+        let merged = merge_state_json("webstreams.json", local, remote).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        assert_eq!(v["updated_at"], "2026-12-15T10:00:00Z");
+        assert_eq!(v["entries"]["a"]["status"], "ready");
+        assert_eq!(v["entries"]["local-only"]["status"], "ready");
+        assert_eq!(v["entries"]["remote-only"]["status"], "ready");
+    }
 }

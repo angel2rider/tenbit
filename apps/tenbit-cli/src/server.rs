@@ -4663,6 +4663,19 @@ fn percent_decode_str(input: &str) -> String {
     String::from_utf8_lossy(&bytes).to_string()
 }
 
+/// Keep only the final path component of a reported filename so a host that
+/// sends "Movies/Kaithi.mkv" can't leak a directory into the title or upload
+/// path.
+fn basename_from_path(raw: &str) -> String {
+    let normalized = raw.replace('\\', "/");
+    normalized
+        .rsplit('/')
+        .next()
+        .unwrap_or(&normalized)
+        .trim()
+        .to_string()
+}
+
 fn extract_filename_from_header(disposition: &str) -> Option<String> {
     // 1. Check RFC 5987 / 6266 filename*=UTF-8''...
     if let Some(pos) = disposition.to_lowercase().find("filename*=") {
@@ -4674,8 +4687,9 @@ fn extract_filename_from_header(disposition: &str) -> Option<String> {
             val
         };
         let decoded = percent_decode_str(encoded.trim_matches('"'));
-        if !decoded.is_empty() {
-            return Some(decoded);
+        let clean = basename_from_path(&decoded);
+        if !clean.is_empty() {
+            return Some(clean);
         }
     }
 
@@ -4683,9 +4697,10 @@ fn extract_filename_from_header(disposition: &str) -> Option<String> {
     if let Some(pos) = disposition.to_lowercase().find("filename=") {
         let after = &disposition[pos + 9..];
         let val = after.split(';').next().unwrap_or(after).trim();
-        let clean = val.trim_matches('"').trim_matches('\'').trim();
+        let clean_raw = val.trim_matches('"').trim_matches('\'').trim();
+        let clean = basename_from_path(clean_raw);
         if !clean.is_empty() {
-            return Some(clean.to_string());
+            return Some(clean);
         }
     }
 
@@ -4714,6 +4729,10 @@ fn parse_media_metadata(
     bool,
     Option<String>,
 ) {
+    // Parse only the basename — directory prefixes would otherwise leak into
+    // the guessed title (e.g. "Movies/kaithi").
+    let basename = basename_from_path(filename);
+    let filename = basename.as_str();
     let lower = filename.to_lowercase();
     let is_archive = lower.ends_with(".zip")
         || lower.ends_with(".rar")

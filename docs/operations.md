@@ -294,7 +294,9 @@ gh workflow run web-streams.yml -f force=true             # redo ready entries
 - The workflow fetches `contentst.json` + `vidara.json` + `manifest.json` + `webstreams.json`
   from the VPS, converts/upload, then scp's `webstreams.json` back, publishes
   all seven state files (`/api/publish`) and backs the state up to
-  `state-backups`.
+  `state-backups`. The script preflights `HF_TOKEN` against `/api/whoami-v2`
+  before downloading anything; an expired/revoked token fails the job fast
+  (exit 2) and stops the self-chain instead of burning runner time on 401s.
 - It resumes: an entry marked `ready` is skipped; a `failed` one is retried only
   with `--force`. One rendition at a time; the temp MP4 is deleted after upload;
   `--limit N` stops after N successes (the runner's 6-hour timeout is the cap).
@@ -400,9 +402,10 @@ These are kept in **three places** so losing any one of them loses nothing
 
 1. **Local disk** — the working directory of whichever machine synced last
    (`/opt/tenbit` on the VPS, `apps/tenbit-cli/` on the Mac).
-2. **The HF bucket** (shared home) — `tenbit sync` **pulls** the latest state
-   files from the bucket *before* doing work, and **pushes** all six back after
-   it finishes. The admin publish path (`POST /api/publish`, every edit) pushes
+2. **The HF bucket** (shared home) — `tenbit sync` **merges** the bucket state
+   files into the local copies *before* doing work (local values win conflicts,
+   remote-only entries are kept), and **pushes** all seven back after it
+   finishes. The admin publish path (`POST /api/publish`, every edit) pushes
    too. This fixes split-brain: a machine that hasn't synced in a while starts
    from the freshest shared state, so it can never silently overwrite newer
    edits from the other machine.

@@ -62,15 +62,24 @@ tenbit/
 
 ## Data flow: ingest (`tenbit sync`)
 
-1. `state_backup::pull_state_from_bucket` pulls the freshest `overrides.json`,
-   `vidara.json`, `contentst.json`, `vidmoly.json` and `subtitles.json` — a
-   machine that has not synced in a while starts from the shared state, never
-   from stale local edits.
+1. `state_backup::pull_state_from_bucket` merges the bucket copies of
+   `overrides.json`, `vidara.json`, `contentst.json`, `vidmoly.json`,
+   `webstreams.json` and `subtitles.json` into the local files — it never
+   blindly overwrites local state. Overrides are a field-level union with local
+   values winning conflicts; timestamped state files use the newer copy as the
+   base but keep entries that exist only in the other copy. A machine that has
+   not synced in a while still picks up remote entries without clobbering
+   newer local edits (such as manual TMDb matches).
 2. `tenbit sync` lists the HF bucket tree (`/api/buckets/.../tree?recursive=1`,
    paginated). Movie **folders** are grouped by folder name; files inside are
-   classified (video, poster, nfo, trailer, subtitle). TV **show folders** are
-   discovered separately (`hf::discover_tv_shows`) and grouped into seasons and
-   episodes.
+   classified (video, poster, nfo, trailer, subtitle). Bucket-layout roots
+   (`movies/`, `web/`) are stripped before title parsing, so a folder ingest
+   like `movies/Kaithi (2019)/Kaithi...mkv` resolves as **Kaithi**, not
+   `Movies/Kaithi`. Direct-HF conversion mirrors under `web/` are skipped by
+   both movie and TV discovery — they are overlaid onto the original entry via
+   `webstreams.json`, never added as their own catalog items. TV **show
+   folders** are discovered separately (`hf::discover_tv_shows`) and grouped
+   into seasons and episodes.
 3. Each video file is **probed without downloading**: ffprobe reads remote media
    over HTTP range requests (headers + index only). Probes are cached, so
    unchanged files are never re-probed; `--force` re-probes everything.
@@ -293,8 +302,9 @@ The catalog *definition* — the seven state files — is kept in **three places
 
 1. **Local disk** (the working directory of whichever machine synced last:
    `/opt/tenbit` on the VPS, `apps/tenbit-cli/` on the Mac).
-2. **The HF bucket** — `pull_state_from_bucket` runs before each sync (so a stale
-   machine picks up the freshest state and cannot clobber newer edits);
+2. **The HF bucket** — `pull_state_from_bucket` runs before each sync and
+   merges the bucket copies non-destructively (local edits win conflicts,
+   remote-only entries are adopted), so neither machine clobbers the other;
    `push_state_to_bucket` runs after every sync and every admin publish.
 3. **Git** (`<repo>/state/`) — `git_backup` commits + pushes the files after
    each sync/publish when `TENBIT_GIT_BACKUP_DIR` is set. Both machines back
