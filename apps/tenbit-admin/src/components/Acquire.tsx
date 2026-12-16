@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import type {
   AcquireSearchResponse,
@@ -35,6 +35,59 @@ interface BatchItem {
   url: string;
   label: string;
   folder: string;
+}
+
+interface CatalogEntry {
+  title: string;
+  year?: number;
+  kind: 'Movie' | 'Series';
+  hidden: boolean;
+}
+
+/** "Prey (2022) BluRay [Hindi...] 1080p" -> { title: "Prey", year: 2022 } */
+function parseTitleYear(raw: string): { title: string; year?: number } {
+  const m = (raw || '').match(/^(.*?)\s*\((\d{4})\)/);
+  if (m) return { title: m[1].trim(), year: Number(m[2]) };
+  return { title: (raw || '').trim().replace(/\s*\[.*$/, ''), year: undefined };
+}
+
+/** Loose comparison key: lowercase alphanumerics only, single spaces. */
+function normTitle(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** The catalog entry for a title, when we already own it. A shared title with
+ *  a different known year is a different film, so it does not count. */
+function catalogEntryFor(
+  catalog: CatalogEntry[] | null,
+  title: string | undefined,
+  year?: number
+): CatalogEntry | null {
+  if (!catalog || !title) return null;
+  const n = normTitle(title);
+  if (!n) return null;
+  const hits = catalog.filter((c) => normTitle(c.title) === n);
+  if (!hits.length) return null;
+  if (year) {
+    return hits.find((c) => c.year === year) ?? hits.find((c) => !c.year) ?? null;
+  }
+  return hits[0];
+}
+
+function LibraryBadge({ entry }: { entry: CatalogEntry | null }) {
+  if (!entry) return null;
+  return (
+    <span
+      className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+        entry.hidden
+          ? 'bg-amber-500/15 text-amber-300'
+          : 'bg-emerald-500/15 text-emerald-300'
+      }`}
+      title={entry.hidden ? 'Already in the catalog, but hidden' : 'Already in the catalog'}
+    >
+      {entry.hidden ? 'Hidden' : 'In library'} · {entry.kind}
+    </span>
+  );
 }
 
 function scoreClass(score: number): string {
@@ -84,6 +137,31 @@ export default function Acquire() {
   const [batch, setBatch] = useState<BatchItem[]>([]);
   const [dispatching, setDispatching] = useState(false);
   const [dispatchMsg, setDispatchMsg] = useState<{ text: string; error?: boolean } | null>(null);
+
+  // The catalog, fetched once, so search results can be checked against what
+  // is already in the library (null while loading / when the panel is offline).
+  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const entries: CatalogEntry[] = [];
+      const [mv, sv] = await Promise.allSettled([api.movies(), api.shows()]);
+      if (mv.status === 'fulfilled') {
+        for (const m of mv.value.movies) {
+          entries.push({ title: m.title, year: m.year || undefined, kind: 'Movie', hidden: m.hidden });
+        }
+      }
+      if (sv.status === 'fulfilled') {
+        for (const s of sv.value.shows) {
+          entries.push({ title: s.title, year: s.firstAirYear || undefined, kind: 'Series', hidden: s.hidden });
+        }
+      }
+      if (alive) setCatalog(entries);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const batchHas = useMemo(() => new Set(batch.map((b) => b.url)), [batch]);
 
@@ -242,7 +320,13 @@ export default function Acquire() {
                   {m.score.toFixed(2)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-warm">{m.title}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm text-warm">{m.title}</span>
+                    {(() => {
+                      const { title, year } = parseTitleYear(m.title);
+                      return <LibraryBadge entry={catalogEntryFor(catalog, title, year)} />;
+                    })()}
+                  </span>
                   <span className="block truncate font-mono text-[10px] text-warm-subtle/60">{m.url}</span>
                 </span>
               </button>
@@ -307,9 +391,16 @@ export default function Acquire() {
             <div>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate font-display text-lg text-warm">
-                    {resolveRes.title || resolveRes.match?.title || resolveRes.query}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate font-display text-lg text-warm">
+                      {resolveRes.title || resolveRes.match?.title || resolveRes.query}
+                    </h3>
+                    {(() => {
+                      const raw = resolveRes.match?.title || resolveRes.title || '';
+                      const { title, year } = parseTitleYear(raw);
+                      return <LibraryBadge entry={catalogEntryFor(catalog, title, year)} />;
+                    })()}
+                  </div>
                   {resolveRes.fallback && (
                     <p className="mt-0.5 text-[11px] uppercase tracking-widest text-amber-300/80">
                       via {resolveRes.fallback}

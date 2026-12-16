@@ -254,7 +254,10 @@ throw HTML at the UI.
   `URL -> target_folder`; `parse_ingest_items()` in the runner script honours
   the per-line mapping, so each movie lands in its own bucket folder while
   sharing a single runner. Every queued row's folder stays editable before
-  dispatch.
+  dispatch. Search results are checked against the catalog (fetched once from
+  `/api/movies` + `/api/shows`) and carry an **In library** (or **Hidden**)
+  badge per movie/series, matched on normalized title + year so a remake or a
+  same-named different film is not flagged.
 - **Cookies** (`CookiesModal`) reads `/api/cookies/youtube` (whether a file is
   set, size, timestamp) and saves a pasted Netscape cookies file to
   `/opt/tenbit/youtube-cookies.txt`. It is the fix for YouTube's
