@@ -1,0 +1,655 @@
+{
+  "account": {
+    "login": "TheGT",
+    "email": "vivekpereiraalbert@gmail.com",
+    "balance": "0.000000",
+    "storage_used": 209629715371,
+    "storage_limit": 0,
+    "files_total": 69,
+    "registered": "2026-12-08T13:59:51.726Z"
+  },
+  "account_cached_at": "2026-12-12T18:02:02.773340042+00:00",
+  "entries": {
+    "Harry Potter and the Philosopher's Stone (2001) [1080p].mkv": {
+      "file_code": "pbfr945kqg3",
+      "embed_url": "https://content.st/e/pbfr945kqg3",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:22.210942313+00:00",
+      "updated_at": "2026-12-08T15:22:22.210945910+00:00",
+      "checked_at": "2026-12-09T13:13:30.126203559+00:00"
+    },
+    "Top.Gun.Maverick.2022.IMAX.2160p.AMZN.WEB-DL.x265.10bit.HDR10Plus.DDP5.1.Atmos-NOGRP.mkv": {
+      "file_code": "2e7pc8jdpqr",
+      "embed_url": "https://content.st/e/2e7pc8jdpqr",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.594253985+00:00",
+      "updated_at": "2026-12-10T17:16:27.594254696+00:00",
+      "checked_at": "2026-12-12T18:02:02.773407289+00:00"
+    },
+    "movies/Bethlehem.Kudumba.Unit.2026.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv": {
+      "file_code": "pdxpqac3d6h",
+      "embed_url": "https://content.st/e/pdxpqac3d6h",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.365601420+00:00",
+      "updated_at": "2026-12-08T15:22:20.365602161+00:00",
+      "checked_at": "2026-12-09T13:13:30.126237513+00:00"
+    },
+    "Avengers-Infinity War 2018 IMAX 1080p 10bit DSNP WEB-DL Org BD 5.1 Hindi-English Atmos H.265-TombDoc.mkv": {
+      "file_code": "gyusskx9hxh",
+      "embed_url": "https://content.st/e/gyusskx9hxh",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.365597763+00:00",
+      "updated_at": "2026-12-08T15:22:20.365598555+00:00",
+      "checked_at": "2026-12-09T13:13:30.126241140+00:00"
+    },
+    "Mad Max - Fury Road 2015 2160p 4K UHD SDR BluRay x265 10bit HEVC [Org Hindi BD DTS 5.1 ~ 768Kbps + English AAC 7.1] MSubs ~ Vegamovies.NL.mkv": {
+      "file_code": "v473zk3k6eh",
+      "embed_url": "https://content.st/e/v473zk3k6eh",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.290075972+00:00",
+      "updated_at": "2026-12-08T15:22:23.290076704+00:00",
+      "checked_at": "2026-12-10T17:04:15.139018420+00:00"
+    },
+    "The.Dark.Knight.2008.2160p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv": {
+      "file_code": "m3hac429bq2",
+      "embed_url": "https://content.st/e/m3hac429bq2",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.594247353+00:00",
+      "updated_at": "2026-12-10T17:16:27.594248475+00:00",
+      "checked_at": "2026-12-12T18:02:02.773427026+00:00"
+    },
+    "Avengers.Age.of.Ultron.2015.1080p.BluRay.x265.10Bit.DD+7.1-Pahe.in.mkv": {
+      "file_code": "pvq5bsdede4",
+      "embed_url": "https://content.st/e/pvq5bsdede4",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:19.967283016+00:00",
+      "updated_at": "2026-12-08T15:22:19.967284138+00:00",
+      "checked_at": "2026-12-09T13:13:30.126190544+00:00"
+    },
+    "movies/Dhurandhar The Revenge Raw and Undekha (2026)/Dhurandhar.The.Revenge.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv": {
+      "file_code": "skvzcjypqu9",
+      "embed_url": "https://content.st/e/skvzcjypqu9",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.952933704+00:00",
+      "updated_at": "2026-12-08T15:22:20.952934575+00:00",
+      "checked_at": "2026-12-09T13:13:30.126242943+00:00"
+    },
+    "Harry Potter and the Chamber of Secrets (2002) [1080p].mkv": {
+      "file_code": "yu2xbg5patg",
+      "embed_url": "https://content.st/e/yu2xbg5patg",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.607004210+00:00",
+      "updated_at": "2026-12-08T15:22:21.607004901+00:00",
+      "checked_at": "2026-12-09T13:13:30.126231422+00:00"
+    },
+    "movies/Fighter (2024)/Fighter.2024.1080p.NF.WEB-DL.DDP5.1.x264-Telly.mkv": {
+      "file_code": "vkvuaxvcvnq",
+      "embed_url": "https://content.st/e/vkvuaxvcvnq",
+      "status": "uploading",
+      "canplay": false,
+      "requested_at": "2026-12-15T18:20:40.923775467+00:00",
+      "updated_at": "2026-12-15T18:20:40.923792890+00:00",
+      "checked_at": "2026-12-15T18:20:40.923793902+00:00"
+    },
+    "Blade.Runner.2049.2017.1080p.Blu-Ray.DUAL.x264.AAC.ESub-SkymoviesHD.Nexus.mkv": {
+      "file_code": "utmz66c9524",
+      "embed_url": "https://content.st/e/utmz66c9524",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.365604305+00:00",
+      "updated_at": "2026-12-08T15:22:20.365605047+00:00",
+      "checked_at": "2026-12-09T13:13:30.126201565+00:00"
+    },
+    "Thor - Ragnarok (2017) UHD 2160p HDR 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 7.1] x265 (Tigole-XDMovies).mkv": {
+      "file_code": "z2ejq7s4n7d",
+      "embed_url": "https://content.st/e/z2ejq7s4n7d",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.594216985+00:00",
+      "updated_at": "2026-12-10T17:16:27.594220892+00:00",
+      "checked_at": "2026-12-10T19:51:53.883555769+00:00"
+    },
+    "Manjummel.Boys.2024.HQ.2160p.DSNP.WEB.DL.HEVC.Multi.DDP5.1.Atmos.768k-DDH.mkv": {
+      "file_code": "gb5ujcf6j28",
+      "embed_url": "https://content.st/e/gb5ujcf6j28",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.577798378+00:00",
+      "updated_at": "2026-12-08T15:22:23.577801754+00:00",
+      "checked_at": "2026-12-10T17:04:15.139029551+00:00"
+    },
+    "K.G.F- Chapter 2 2022.MULTI.4K.SDR.HEVC.WEBRip.DDP5.1-[Vegamovies.NL] DUS-IcTv_.mkv": {
+      "file_code": "29eh5aguuf3",
+      "embed_url": "https://content.st/e/29eh5aguuf3",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.003925781+00:00",
+      "updated_at": "2026-12-08T15:22:23.003926663+00:00",
+      "checked_at": "2026-12-10T17:04:15.139048767+00:00"
+    },
+    "Ford v Ferrari 2019 1080p 10bit DS4K MA WEBRip HEVC x265 [ BD Hindi DD 5.1 ~ 448kbps + English DDP5.1 Atmos ] ESub ~ LUCi ~ StOiC.mkv": {
+      "file_code": "t7wc8njfhe7",
+      "embed_url": "https://content.st/e/t7wc8njfhe7",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.606990955+00:00",
+      "updated_at": "2026-12-08T15:22:21.606995093+00:00",
+      "checked_at": "2026-12-09T13:13:30.126195664+00:00"
+    },
+    "movies/Dhurandhar Raw and Undekha (2026)/Dhurandhar.Raw.and.Undekha.2026.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-XDMovies.com.mkv": {
+      "file_code": "r8vcxzaddgb",
+      "embed_url": "https://content.st/e/r8vcxzaddgb",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.952916401+00:00",
+      "updated_at": "2026-12-08T15:22:20.952919888+00:00",
+      "checked_at": "2026-12-09T13:13:30.126244667+00:00"
+    },
+    "www.1TamilMV.lc_-_Ghajini_2005_Remastered_Tamil_TRUE_WEB-DL_-_4K_-_2160p_-_AVC_-_DD5.1_-_192Kbps__AAC_2.0_-_8.3GB_-_ESub.mkv": {
+      "file_code": "vv9bcr4pxed",
+      "embed_url": "https://content.st/e/vv9bcr4pxed",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.607000723+00:00",
+      "updated_at": "2026-12-08T15:22:21.607001625+00:00",
+      "checked_at": "2026-12-09T13:13:30.126227284+00:00"
+    },
+    "movies/The Dictator (2012) Unrated 1080p BluRay [Hindi DDP 5.1 + English DTS] x264 (decibeL-XDMovies).mkv": {
+      "file_code": "gzbwrubem7d",
+      "embed_url": "https://content.st/e/gzbwrubem7d",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.594251080+00:00",
+      "updated_at": "2026-12-10T17:16:27.594251881+00:00",
+      "checked_at": "2026-12-12T18:02:02.773421787+00:00"
+    },
+    "Avengers Endgame 2019 2160p HDR BluRay 10Bit DDP5.1 Hindi - AAC7.1 English x265 ESUBS Tigole.mkv": {
+      "file_code": "gfrk4r9tc36",
+      "embed_url": "https://content.st/e/gfrk4r9tc36",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.365588786+00:00",
+      "updated_at": "2026-12-08T15:22:20.365592263+00:00",
+      "checked_at": "2026-12-09T13:13:30.126222575+00:00"
+    },
+    "Harry Potter and the Prisoner of Azkaban (2004) [1080p].mkv": {
+      "file_code": "9xrgz45b6vx",
+      "embed_url": "https://content.st/e/9xrgz45b6vx",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:22.210950138+00:00",
+      "updated_at": "2026-12-08T15:22:22.210950970+00:00",
+      "checked_at": "2026-12-09T13:13:30.126192778+00:00"
+    },
+    "Drishyam.2.Hindi.2022.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.mkv": {
+      "file_code": "enydkh7a5zw",
+      "embed_url": "https://content.st/e/enydkh7a5zw",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:16:48.907234481+00:00",
+      "updated_at": "2026-12-08T15:16:48.907238368+00:00",
+      "checked_at": "2026-12-09T13:13:30.126229228+00:00"
+    },
+    "Athiradi.2026.1080p.SONYLIV.WEB-DL.MULTi.DDP5.1.Atmos.H.264-PMi-XDMovies.com.mkv": {
+      "file_code": "4yqc4k99yw8",
+      "embed_url": "https://content.st/e/4yqc4k99yw8",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:19.967280211+00:00",
+      "updated_at": "2026-12-08T15:22:19.967280952+00:00",
+      "checked_at": "2026-12-09T13:13:30.126205312+00:00"
+    },
+    "The Terminator (1984) 1080p 10bit BluRay HEVC [Hindi-Tamil DD 2.0 + English DD 5.1] x265 [TombDoc-XDMovies].mkv": {
+      "file_code": "enrgcvwcs3n",
+      "embed_url": "https://content.st/e/enrgcvwcs3n",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:11.978931114+00:00",
+      "updated_at": "2026-12-10T17:16:11.978931965+00:00",
+      "checked_at": "2026-12-10T18:21:24.586564700+00:00"
+    },
+    "American.Psycho.2000.1080p.AMZN.WEB-DL.DDP5.1.H.264-XDMovies.mkv": {
+      "file_code": "xjapunc9ax5",
+      "embed_url": "https://content.st/e/xjapunc9ax5",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:19.967276293+00:00",
+      "updated_at": "2026-12-08T15:22:19.967277175+00:00",
+      "checked_at": "2026-12-09T13:13:30.126262300+00:00"
+    },
+    "Terrifier.2016.Uncut.1080p.BluRay.DD5.1.x264-playHD.mkv": {
+      "file_code": "nvwsxzmfysx",
+      "embed_url": "https://content.st/e/nvwsxzmfysx",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.275671711+00:00",
+      "updated_at": "2026-12-10T17:16:27.275673073+00:00",
+      "checked_at": "2026-12-12T18:02:02.773405576+00:00"
+    },
+    "Eyes.Wide.Shut.1999.1080p.UHD.BluRay.x265.HDR.DV.DD%2B5.1-Pahe.in.mkv": {
+      "file_code": "awfpmmn4jet",
+      "embed_url": "https://content.st/e/awfpmmn4jet",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.284380926+00:00",
+      "updated_at": "2026-12-08T15:22:21.284381648+00:00",
+      "checked_at": "2026-12-09T13:13:30.126220692+00:00"
+    },
+    "Kantara.2022.1080p.DS4K.WEB-DL.HIN-KAN.x264.AAC.5.1.ESub-SkymoviesHD.mkv": {
+      "file_code": "pz3j36eb8wr",
+      "embed_url": "https://content.st/e/pz3j36eb8wr",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.290046477+00:00",
+      "updated_at": "2026-12-08T15:22:23.290049813+00:00",
+      "checked_at": "2026-12-09T13:13:30.126174925+00:00"
+    },
+    "Pulp.Fiction.1994.1080p.AMZN.WEB-DL.DDP5.1.H.264-PrimeFix.mkv": {
+      "file_code": "2c3qc2g7twt",
+      "embed_url": "https://content.st/e/2c3qc2g7twt",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:24.231761201+00:00",
+      "updated_at": "2026-12-08T15:22:24.231761892+00:00",
+      "checked_at": "2026-12-09T13:13:30.126252882+00:00"
+    },
+    "Interstellar (2014) IMAX 1080p 10bit BluRay HEVC [Hindi DDP 5.1 + English DDP 5.1] x265 (WiKi-XDMovies).mkv": {
+      "file_code": "ucfktew8w9y",
+      "embed_url": "https://content.st/e/ucfktew8w9y",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:22.210956550+00:00",
+      "updated_at": "2026-12-08T15:22:22.210957261+00:00",
+      "checked_at": "2026-12-09T13:13:30.126211314+00:00"
+    },
+    "www.1TamilMV.promo_-_Pallichattambi_2026_TRUE_WEB-DL_-_4K_SDR_-_HEVC_-_Tam__Mal__Tel__Hin__Kan_-_DD5.1_-_256Kbps__AAC_-_8.5GB_-_ESub.mkv": {
+      "file_code": "tucx9vx9pc2",
+      "embed_url": "https://content.st/e/tucx9vx9pc2",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.876244280+00:00",
+      "updated_at": "2026-12-08T15:22:23.876245032+00:00",
+      "checked_at": "2026-12-10T17:04:15.139011316+00:00"
+    },
+    "The.Social.Network.2010.1080p.BluRay.Hindi.English.ESubs.MoviesMod.com.mkv": {
+      "file_code": "9zn5ymxg83b",
+      "embed_url": "https://content.st/e/9zn5ymxg83b",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:11.978923700+00:00",
+      "updated_at": "2026-12-10T17:16:11.978927297+00:00",
+      "checked_at": "2026-12-10T18:21:24.586589176+00:00"
+    },
+    "The Avengers 2012 2160p BluRay x265 HEVC 10bit HDR EAC3 5.1 Hindi Vegamovies.NL.mkv": {
+      "file_code": "ask892r8hmq",
+      "embed_url": "https://content.st/e/ask892r8hmq",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:12.579352456+00:00",
+      "updated_at": "2026-12-10T17:16:12.579356464+00:00",
+      "checked_at": "2026-12-12T18:02:02.773418991+00:00"
+    },
+    "RRR.2022.1080p.NF.Hindi.TRUE-WEB-DL.5.1.ESub.x264-HDHub4u.Tv.mkv": {
+      "file_code": "r45en2z2tgt",
+      "embed_url": "https://content.st/e/r45en2z2tgt",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:24.231763886+00:00",
+      "updated_at": "2026-12-08T15:22:24.231764567+00:00",
+      "checked_at": "2026-12-10T17:04:15.139042876+00:00"
+    },
+    "The Shawshank Redemption (1994) 1080p BluRay [Hindi DDP 2.0 + English DDP 5.1] x264 (Hallowed-XDMovies).mkv": {
+      "file_code": "dnmta4ywpv5",
+      "embed_url": "https://content.st/e/dnmta4ywpv5",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.275668954+00:00",
+      "updated_at": "2026-12-10T17:16:27.275669646+00:00",
+      "checked_at": "2026-12-12T18:02:02.773403512+00:00"
+    },
+    "The Wolf of Wall Street (2013) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 5.1 + English AAC 5.1] x265 (afm72-XDMovies).mkv": {
+      "file_code": "kbak25m7z47",
+      "embed_url": "https://content.st/e/kbak25m7z47",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:12.579394346+00:00",
+      "updated_at": "2026-12-10T17:16:12.579395929+00:00",
+      "checked_at": "2026-12-12T18:02:02.773408672+00:00"
+    },
+    "The Matrix 1999 REMASTERED UHD 1080p 10bit BluRay HEVC x265 [Hindi NF DDP 5.1 640kbps + English AAC 5.1] ESub-xxxpav69-4kHdHub.mkv": {
+      "file_code": "37rq5wyxn7x",
+      "embed_url": "https://content.st/e/37rq5wyxn7x",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:12.279879348+00:00",
+      "updated_at": "2026-12-10T17:16:12.279883155+00:00",
+      "checked_at": "2026-12-12T18:02:02.773415926+00:00"
+    },
+    "Dune - Part Two 2024 2160p 10Bit DV HDR BluRay HEVC [Hindi AMZN DDP 5.1 - English DDP Atmos 5.1] x265 Pahe-XDMovies.mkv": {
+      "file_code": "cu5tpm98xpm",
+      "embed_url": "https://content.st/e/cu5tpm98xpm",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.284377209+00:00",
+      "updated_at": "2026-12-08T15:22:21.284378061+00:00",
+      "checked_at": "2026-12-09T13:13:30.126216844+00:00"
+    },
+    "John Wick - Chapter 4 (2023) 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DD 5.1 + English AAC 7.1] x265 (Vyndros-XDMovies).mkv": {
+      "file_code": "euhqwxz3pjd",
+      "embed_url": "https://content.st/e/euhqwxz3pjd",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.003919139+00:00",
+      "updated_at": "2026-12-08T15:22:23.003919930+00:00",
+      "checked_at": "2026-12-09T13:13:30.126218558+00:00"
+    },
+    "Harry Potter and the Deathly Hallows - Part 2 (2011) [1080p].mkv": {
+      "file_code": "5ct8qhsjkc5",
+      "embed_url": "https://content.st/e/5ct8qhsjkc5",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.899671927+00:00",
+      "updated_at": "2026-12-08T15:22:21.899675594+00:00",
+      "checked_at": "2026-12-09T13:13:30.126257561+00:00"
+    },
+    "Premalu.2024.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-XDMovies.mkv": {
+      "file_code": "tgnjxtguvf5",
+      "embed_url": "https://content.st/e/tgnjxtguvf5",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:24.231750972+00:00",
+      "updated_at": "2026-12-08T15:22:24.231754779+00:00",
+      "checked_at": "2026-12-10T17:04:15.139013621+00:00"
+    },
+    "Harry Potter and the Half-Blood Prince (2009) [1080p].mkv": {
+      "file_code": "nm3cmkhx9hq",
+      "embed_url": "https://content.st/e/nm3cmkhx9hq",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.899682697+00:00",
+      "updated_at": "2026-12-08T15:22:21.899683449+00:00",
+      "checked_at": "2026-12-09T13:13:30.126260456+00:00"
+    },
+    "Terrifier 2 2022 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ Tigole.mkv": {
+      "file_code": "4fefampbrmm",
+      "embed_url": "https://content.st/e/4fefampbrmm",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:12.279911880+00:00",
+      "updated_at": "2026-12-10T17:16:12.279912671+00:00",
+      "checked_at": "2026-12-10T21:22:12.085107296+00:00"
+    },
+    "The.Truman.Show.1998.1080p.Bluray.DTS.x264-PerfectionHD.mkv": {
+      "file_code": "kpx874dz7ev",
+      "embed_url": "https://content.st/e/kpx874dz7ev",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.275665979+00:00",
+      "updated_at": "2026-12-10T17:16:27.275666750+00:00",
+      "checked_at": "2026-12-12T18:02:02.773424582+00:00"
+    },
+    "movies/Sarvam.Maya.2025.1080p.JHS.WEB-DL.MULTi.DDP5.1.H.265-PMi-XDMovies.mkv": {
+      "file_code": "243pa8atm4v",
+      "embed_url": "https://content.st/e/243pa8atm4v",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:11.978934310+00:00",
+      "updated_at": "2026-12-10T17:16:11.978935021+00:00",
+      "checked_at": "2026-12-10T18:21:24.586576312+00:00"
+    },
+    "The.Prestige.2006.1080p.10bit.DS4K.MA.WEBRip.[Org.DDP2.0-Hindi+DDP5.1-English].ESub.HEVC-The.PunisheR.mkv": {
+      "file_code": "pu7q2v9feqx",
+      "embed_url": "https://content.st/e/pu7q2v9feqx",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:11.978937255+00:00",
+      "updated_at": "2026-12-10T17:16:11.978938007+00:00",
+      "checked_at": "2026-12-10T18:21:24.586590458+00:00"
+    },
+    "Fight Club (1999) 1080p [Hindi DD 2.0 + English DTS 5.1] x264 (CtrlHD-HiQVE).mkv": {
+      "file_code": "hqeqhn46h6n",
+      "embed_url": "https://content.st/e/hqeqhn46h6n",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.284383892+00:00",
+      "updated_at": "2026-12-08T15:22:21.284384683+00:00",
+      "checked_at": "2026-12-09T13:13:30.126207145+00:00"
+    },
+    "Home.2021.2160p.AMZN.WEB-DL.DDP5.1.HEVC-Telly.mkv": {
+      "file_code": "m5m2rp7rcx6",
+      "embed_url": "https://content.st/e/m5m2rp7rcx6",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:07.764268009+00:00",
+      "updated_at": "2026-12-08T15:22:07.764271475+00:00",
+      "checked_at": "2026-12-09T13:13:30.126255717+00:00"
+    },
+    "(Movies4u.Foo).Jawan.2023.1080p.Multi.Audio.EXT-CUT.WEB-DL.ESub.mkv": {
+      "file_code": "5ef65hdzhax",
+      "embed_url": "https://content.st/e/5ef65hdzhax",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.003911835+00:00",
+      "updated_at": "2026-12-08T15:22:23.003915242+00:00",
+      "checked_at": "2026-12-09T13:13:30.126239337+00:00"
+    },
+    "Drishyam 3 (2026) DS4K Dual Audio (Hindi (HQ Dub) + Malayalam) Movie HD ESub 1080p HEVC 10bit - MoviesDrives.CV.mkv": {
+      "file_code": "j95d8hrvtqg",
+      "embed_url": "https://content.st/e/j95d8hrvtqg",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.952940036+00:00",
+      "updated_at": "2026-12-08T15:22:20.952940737+00:00",
+      "checked_at": "2026-12-09T13:13:30.126224379+00:00"
+    },
+    "Oppenheimer.2023.IMAX.2160p.4K.UHD.SDR.BluRay.x265.10bit.HEVC.[Org.AMZN.Hindi.DDP.5.1.~.640Kbps.+.English.AAC.5.1].ESub.Vegamovies.To.mkv": {
+      "file_code": "wen3zujt4p6",
+      "embed_url": "https://content.st/e/wen3zujt4p6",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.876240523+00:00",
+      "updated_at": "2026-12-08T15:22:23.876241305+00:00",
+      "checked_at": "2026-12-09T13:13:30.126181487+00:00"
+    },
+    "The.Godfather.1972.1080p.NF.WEB-DL.AAC2.0.DV.HDR.H.265-PrimeFix.mkv": {
+      "file_code": "46beysjmkv9",
+      "embed_url": "https://content.st/e/46beysjmkv9",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:12.279915196+00:00",
+      "updated_at": "2026-12-10T17:16:12.279915967+00:00",
+      "checked_at": "2026-12-10T19:51:53.883564776+00:00"
+    },
+    "Drishyam.2013.1080p.BluRay.HIN.MAL.2.0.ESub.x264.mkv": {
+      "file_code": "9dazb7mce33",
+      "embed_url": "https://content.st/e/9dazb7mce33",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:20.952937150+00:00",
+      "updated_at": "2026-12-08T15:22:20.952937942+00:00",
+      "checked_at": "2026-12-09T13:13:30.126184202+00:00"
+    },
+    "Dune - Part One 2021 2160p 10Bit HDR BluRay HEVC [Hindi NF DDP 5.1 - English DDP 7.1] x265 Pahe-XDMovies.mkv": {
+      "file_code": "cpwa9x47qjh",
+      "embed_url": "https://content.st/e/cpwa9x47qjh",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.284370046+00:00",
+      "updated_at": "2026-12-08T15:22:21.284373693+00:00",
+      "checked_at": "2026-12-09T13:13:30.126247041+00:00"
+    },
+    "Kantara.A.Legend.Chapter.1.2025.1080p.AMZN.WEB-DL.DDP5.1.H.265-XDMovies.com.mkv": {
+      "file_code": "8dbj4cbbaru",
+      "embed_url": "https://content.st/e/8dbj4cbbaru",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.290072035+00:00",
+      "updated_at": "2026-12-08T15:22:23.290073317+00:00",
+      "checked_at": "2026-12-10T17:04:15.139025102+00:00"
+    },
+    "Harry Potter and the Deathly Hallows - Part 1 (2010) [1080p].mkv": {
+      "file_code": "4nnqwm3camn",
+      "embed_url": "https://content.st/e/4nnqwm3camn",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.607007978+00:00",
+      "updated_at": "2026-12-08T15:22:21.607008769+00:00",
+      "checked_at": "2026-12-09T13:13:30.126214801+00:00"
+    },
+    "movies/Nobody (2021)/Nobody 2021 1080p 10bit BluRay HEVC x265 [ NF Hindi DDP5.1 ~ 640kbps + English AAC7.1 ] ESub ~ TigoleLUCi-XDMovies.mkv": {
+      "file_code": "nb5s8mk7nuq",
+      "embed_url": "https://content.st/e/nb5s8mk7nuq",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.577853321+00:00",
+      "updated_at": "2026-12-08T15:22:23.577854062+00:00",
+      "checked_at": "2026-12-10T17:04:15.139027417+00:00"
+    },
+    "movies/Prey (2022)/Prey.2022.1080p.WEB-DL.AAC.5.1.ESub.x264-HDHub4u.TV.mkv": {
+      "file_code": "m9c6b4g4xrk",
+      "embed_url": "https://content.st/e/m9c6b4g4xrk",
+      "status": "uploading",
+      "canplay": false,
+      "requested_at": "2026-12-15T18:26:14.413472583+00:00",
+      "updated_at": "2026-12-15T18:26:14.413475819+00:00",
+      "checked_at": "2026-12-15T18:26:14.413476701+00:00"
+    },
+    "Terrifier 3 (2024) DS4K 1080p 10bit BluRay HEVC x265 [Hindi AMZN DDP 2.0 224kbps + English DDP 5.1] ESub ~ R∆G∆ ~ DarQ.mkv": {
+      "file_code": "wms33wbncwm",
+      "embed_url": "https://content.st/e/wms33wbncwm",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:12.279908534+00:00",
+      "updated_at": "2026-12-10T17:16:12.279909405+00:00",
+      "checked_at": "2026-12-10T20:52:06.530128607+00:00"
+    },
+    "Inception 2010 1080p 10bit BluRay HEVC [Hindi-Tamil-Telugu DDP 2.0 + English AAC 5.1] x265 Tigole-XDMovies.mkv": {
+      "file_code": "84vee3ybw42",
+      "embed_url": "https://content.st/e/84vee3ybw42",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:22.210953615+00:00",
+      "updated_at": "2026-12-08T15:22:22.210954356+00:00",
+      "checked_at": "2026-12-09T13:13:30.126186947+00:00"
+    },
+    "Harry Potter and the Goblet of Fire (2005) [1080p].mkv": {
+      "file_code": "kmutynxg769",
+      "embed_url": "https://content.st/e/kmutynxg769",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.899679582+00:00",
+      "updated_at": "2026-12-08T15:22:21.899680373+00:00",
+      "checked_at": "2026-12-09T13:13:30.126199801+00:00"
+    },
+    "movies/12th Fail (2023)/12th.Fail.2023.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-PrimeFix.mkv": {
+      "file_code": "52rg9yszua2",
+      "embed_url": "https://content.st/e/52rg9yszua2",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:19.967268568+00:00",
+      "updated_at": "2026-12-08T15:22:19.967272396+00:00",
+      "checked_at": "2026-12-09T13:13:30.126233245+00:00"
+    },
+    "Harry Potter and the Order of the Phoenix (2007) [1080p].mkv": {
+      "file_code": "327mrktavuq",
+      "embed_url": "https://content.st/e/327mrktavuq",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:21.899685643+00:00",
+      "updated_at": "2026-12-08T15:22:21.899686324+00:00",
+      "checked_at": "2026-12-09T13:13:30.126197848+00:00"
+    },
+    "K.G.F - Chapter 1 (2018) 1080p AMZN WEB-DL AVC x264 [Tamil DD+ 5.1 - 640kbps)] ESub.mkv": {
+      "file_code": "vtbnczqr9uk",
+      "embed_url": "https://content.st/e/vtbnczqr9uk",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.003922836+00:00",
+      "updated_at": "2026-12-08T15:22:23.003923687+00:00",
+      "checked_at": "2026-12-09T13:13:30.126209249+00:00"
+    },
+    "movies/Predator/Predator.1987.1080p.BluRay.Hindi.English.DD2.0.x264.ESubs.Untouch.mkv": {
+      "file_code": "9qsnph94ssr",
+      "embed_url": "https://content.st/e/9qsnph94ssr",
+      "status": "uploading",
+      "canplay": false,
+      "requested_at": "2026-12-15T18:55:41.492526496+00:00",
+      "updated_at": "2026-12-15T18:55:41.492530093+00:00",
+      "checked_at": "2026-12-15T18:55:41.492531375+00:00"
+    },
+    "Marco.2024.HQ.1080p.Hindi.WEB-DL.DD5.1.x264-HDHub4u.Tv.mkv": {
+      "file_code": "vvzdx3cp658",
+      "embed_url": "https://content.st/e/vvzdx3cp658",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.577805682+00:00",
+      "updated_at": "2026-12-08T15:22:23.577848201+00:00",
+      "checked_at": "2026-12-10T17:04:15.139015875+00:00"
+    },
+    "Michael.2026.1080p.FAND.WEB-DL.DDP5.1.Atmos.HEVC-KyoGo.mkv": {
+      "file_code": "8kqqwzzvrbd",
+      "embed_url": "https://content.st/e/8kqqwzzvrbd",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.577850536+00:00",
+      "updated_at": "2026-12-08T15:22:23.577851227+00:00",
+      "checked_at": "2026-12-10T17:04:15.139038718+00:00"
+    },
+    "Om.Shanti.Om.2007.1080p.NF.WEB-DL.DDP5.1.H.265-XDMovies.mkv": {
+      "file_code": "9rd53t7vy7h",
+      "embed_url": "https://content.st/e/9rd53t7vy7h",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.876235864+00:00",
+      "updated_at": "2026-12-08T15:22:23.876237287+00:00",
+      "checked_at": "2026-12-09T13:13:30.126213077+00:00"
+    },
+    "Premam.2015.1080p.AMZN.WEB-DL.DDP2.0.H.264-XDMovies.mkv": {
+      "file_code": "umqwn8b5csp",
+      "embed_url": "https://content.st/e/umqwn8b5csp",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:24.231757925+00:00",
+      "updated_at": "2026-12-08T15:22:24.231758696+00:00",
+      "checked_at": "2026-12-10T17:04:15.139045951+00:00"
+    },
+    "Vikram.2022.1080p.JHS.WEB-DL.MULTi.DDP5.1.Atmos.H.265-PMi-XDMovies.mkv": {
+      "file_code": "smhcwwar4aa",
+      "embed_url": "https://content.st/e/smhcwwar4aa",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-10T17:16:27.275658435+00:00",
+      "updated_at": "2026-12-10T17:16:27.275662232+00:00",
+      "checked_at": "2026-12-12T18:02:02.773410636+00:00"
+    },
+    "Manichithrathazhu.1993.1080p.JHS.WEB-DL.AAC2.0.H.264-PMi-XDMovies.mkv": {
+      "file_code": "23kf9zdmjps",
+      "embed_url": "https://content.st/e/23kf9zdmjps",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.290078808+00:00",
+      "updated_at": "2026-12-08T15:22:23.290079499+00:00",
+      "checked_at": "2026-12-09T13:13:30.126251079+00:00"
+    },
+    "Obsession (2026) 2160p 10bit HDR DV MA WEBRip HEVC x265 [ AMZN Hindi DDP5.1 + English AAC5.1 ] ESub ~ LUCi ~ PSA.mkv": {
+      "file_code": "cs2suaxuaf8",
+      "embed_url": "https://content.st/e/cs2suaxuaf8",
+      "status": "ready",
+      "canplay": true,
+      "requested_at": "2026-12-08T15:22:23.876228160+00:00",
+      "updated_at": "2026-12-08T15:22:23.876232278+00:00",
+      "checked_at": "2026-12-10T17:04:15.139004534+00:00"
+    }
+  },
+  "updated_at": "2026-12-15T18:55:41.492533630+00:00",
+  "last_sync": "2026-12-12T18:02:02.779021390+00:00"
+}
